@@ -1,1 +1,1 @@
-{"surum":"7.8.0","tarih":"24.11.2026","notlar":"Google Sheets ucus aktarim onizlemesi artik YENI / DEGISTI / AYNI olarak isaretliyor ve ozet sayi veriyor."}
+{"surum": "7.9.0", "tarih": "04.12.2026", "notlar": "Ucus ve vardiya aktarimi artik giris anahtari soran ortak arka uctan geliyor; eski acik Apps Script adresleri kullanilmiyor."}

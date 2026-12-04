@@ -826,14 +826,9 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(0,198,255,0.12)
       <span>📋 Turkey Roster — Google Sheets'ten Vardiya Aktar</span>
     </div>
     <p style="font-size:0.8rem;color:var(--muted);margin-bottom:10px;">
-      Turkey Roster Google Sheets linkini girin.<br>
-      <strong style="color:var(--warning);">Önce:</strong> Google Sheets → <strong>Dosya → Paylaş → Web'de yayınla</strong> → Sayfayı seçin → CSV → Yayınla. Çıkan URL'yi veya normal sayfanın URL'sini buraya yapıştırın.
+      Vardiyalar Turkey Roster tablosundan (CALISMA PROGRAMI 2026), giriş yaptığınız hesapla güvenli bağlantı üzerinden çekilir; adres girmeniz gerekmez.
     </p>
     <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
-      <input type="text" id="roster-gs-url" 
-        value="https://script.google.com/macros/s/AKfycbzojV_Nm2MQdgsG-HBlGokLeYNHlpLK4sEdDcXn3f-01B7-sAmy6l9IpDVpgsmDKGjUjQ/exec"
-        placeholder="https://script.google.com/macros/s/.../exec" 
-        style="flex:1;min-width:280px;padding:9px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:0.85rem;">
       <button class="btn btn-primary" onclick="rosterGSSyncBaslat()">📥 Vardiyaları Çek</button>
     </div>
     <label style="display:flex;align-items:center;gap:7px;font-size:0.78rem;color:var(--muted);margin-bottom:8px;cursor:pointer;user-select:none;">
@@ -847,12 +842,11 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(0,198,255,0.12)
   <div class="card">
     <div class="card-title">📊 Google Sheets'ten Uçuş Aktar</div>
     <p style="font-size:0.8rem;color:var(--muted);margin-bottom:12px;">
-      Apps Script URL'sini yapıştırın (<code style="font-size:0.78rem;color:var(--accent)">...macros/s/.../exec</code>).<br>
+      Uçuşlar FLIGHT WATCH 2026'dan, giriş yaptığınız hesapla güvenli bağlantı üzerinden çekilir; adres girmeniz gerekmez.<br>
       Saat UTC+3'e çevrilir. TECH tespiti otomatik yapılır (5 saat kural). Bugünden eski tarihler atlanır.
     </p>
     <div style="display:flex;gap:8px;margin-bottom:10px;">
-      <input type="text" id="gs-link" placeholder="https://script.google.com/macros/s/.../exec" 
-        style="flex:1;padding:9px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:0.85rem;">
+      <input type="hidden" id="gs-link">
       <button class="btn btn-primary" onclick="gsSyncBaslat()">📥 Aktar</button>
     </div>
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
@@ -6522,12 +6516,9 @@ function vardiyaOnar(){
 }
 
 (function init(){
-  // Kayıtlı GS linkini yükle
-  const savedLink=localStorage.getItem('gs_link');
-  if(savedLink){
-    const el=document.getElementById('gs-link');
-    if(el) el.value=savedLink;
-  }
+  // Eski uçuş aktarım adresi artık kullanılmıyor (kimlikli arka uca geçildi):
+  // bu tarayıcıda kayıtlıysa silinir.
+  try{ localStorage.removeItem('gs_link'); }catch(e){}
   const now=new Date();CY=now.getFullYear();CM=now.getMonth();
   initDefaultVT();
   setDateVal('u-tarih',todayStr());
@@ -6825,56 +6816,75 @@ function fbLogin(){
 // ============================================================
 let _gsOnizlemeListe=[];
 
-function gsSyncBaslat(){
-  const link=document.getElementById('gs-link').value.trim();
-  const durum=document.getElementById('gs-durum');
-  if(!link){durum.textContent='❌ Link giriniz.';durum.style.color='var(--danger)';return;}
-
-  // Apps Script URL mi yoksa normal Sheets linki mi?
-  let fetchUrl;
-  if(link.includes('script.google.com/macros')){
-    // Doğrudan Apps Script URL
-    fetchUrl=link;
-  } else {
-    // Normal Sheets linki → CSV export
-    const idMatch=link.match(/\/d\/([a-zA-Z0-9_-]+)/);
-    const gidMatch=link.match(/gid=([0-9]+)/);
-    if(!idMatch){durum.textContent='❌ Geçersiz link.';durum.style.color='var(--danger)';return;}
-    fetchUrl=`https://docs.google.com/spreadsheets/d/${idMatch[1]}/export?format=csv&gid=${gidMatch?gidMatch[1]:'0'}`;
+// ── Kimlikli arka uç (CoLet ve ApiX ile ortak Apps Script) ──
+/* Uçuş ve vardiya verisi, adresi bilen herkese açık eski Apps Script
+   adreslerinden değil, giriş anahtarı soran ortak arka uçtan gelir.
+   Arka uç her isteği giriş yapan kişinin Firebase anahtarıyla doğrular.
+   Adresi Firestore'daki uatr_ayar/genel kaydında durur (CoLet kurulum
+   sayfasında kaydedilen adres); dosyanın içinde değildir. */
+let _uatrApiAdres=null;
+async function uatrApiAdresi(){
+  if(_uatrApiAdres) return _uatrApiAdres;
+  if(!window._fbUser) throw new Error('Giriş yapılmamış.');
+  const snap=await window._fbGetDoc(window._fbDoc(window._fbDb,'uatr_ayar','genel'));
+  const a=snap.exists()?String(snap.data().appsScriptUrl||''):'';
+  if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(a)) throw new Error('Arka uç adresi bulunamadı (Firestore: uatr_ayar/genel).');
+  _uatrApiAdres=a;
+  return a;
+}
+/* Yalnızca okuma işlemleri için: takılırsa 3 kereye kadar yeniden dener. */
+async function uatrApi(islem, veri){
+  const url=await uatrApiAdresi();
+  let sonHata=null;
+  for(let deneme=1;deneme<=3;deneme++){
+    const kesici=new AbortController();
+    const zamanlayici=setTimeout(()=>kesici.abort(),30000);
+    try{
+      const govde=Object.assign({},veri||{},{action:islem,token:await window._fbUser.getIdToken()});
+      let r;
+      try{
+        r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
+          body:JSON.stringify(govde),cache:'no-store',credentials:'omit',signal:kesici.signal});
+      }catch(e){
+        if(e&&e.name==='AbortError') throw e;
+        throw new Error('Sunucuya ulaşılamadı. İnternet bağlantısını kontrol edin.');
+      }
+      if(!r.ok) throw new Error('Sunucu yanıt vermedi (HTTP '+r.status+').');
+      const d=await r.json();
+      if(d&&d.yetki===false){
+        const h=new Error('Yetkisiz: oturum geçersiz ya da bu hesabın erişimi yok. Çıkış yapıp yeniden girin.');
+        h.kalici=true; throw h;
+      }
+      if(!d||d.ok!==true){ const h=new Error((d&&d.error)||'Sunucudan beklenmeyen yanıt geldi.'); h.kalici=true; throw h; }
+      return d;
+    }catch(e){
+      if(e&&e.kalici) throw e;
+      sonHata=(e&&e.name==='AbortError')?new Error('Sunucu 30 saniye içinde yanıt vermedi.'):e;
+      if(deneme<3) console.warn('[UATR] '+islem+' yeniden deneniyor: '+sonHata.message);
+    }finally{
+      clearTimeout(zamanlayici);
+    }
   }
+  throw sonHata;
+}
+/* FLIGHT WATCH 2026 → FW sayfasının tamamı (eski Apps Script adresinin
+   verdiği satır listesiyle aynı biçimde). */
+async function fwTablosuGetir(){
+  const d=await uatrApi('fwtablo');
+  if(!Array.isArray(d.satirlar)) throw new Error('Sunucudan beklenmeyen yanıt geldi.');
+  return d.satirlar;
+}
 
+function gsSyncBaslat(){
+  const durum=document.getElementById('gs-durum');
   durum.textContent='⏳ Yükleniyor...';durum.style.color='var(--muted)';
   document.getElementById('gs-onizleme').style.display='none';
 
-  // Arkadaş bilgisayarında çalışmıyorsa: Sheets'in "Herkese açık" olduğundan emin ol
-  // file:// protokolünde CORS hatası olabilir — sunucudan aç veya Apps Script URL kullan
-  console.log('[GS] Fetch başlıyor:', fetchUrl);
-  fetch(fetchUrl, {mode:'cors', credentials:'omit'})
-    .then(r=>{
-      console.log('[GS] HTTP status:', r.status, 'ok:', r.ok, 'type:', r.type);
-      if(!r.ok) throw new Error('HTTP '+r.status+' hatası. Tablo herkese açık mı?');
-      return r.text();
-    })
-    .then(raw=>{
-      console.log('[GS] Veri uzunluğu:', raw.length, 'İlk 200 karakter:', raw.slice(0,200));
-      // Google login sayfası HTML gelmiş mi kontrol et
-      if(raw.trim().startsWith('<!DOCTYPE')||raw.trim().startsWith('<html')){
-        throw new Error('Google giriş sayfası döndü — tablonun paylaşım ayarını "Bağlantıya sahip olan herkes görüntüleyebilir" yapın.');
-      }
-      // Apps Script JSON mu CSV mi?
-      let ucuslar;
-      if(fetchUrl.includes('script.google.com')){
-        let data;
-        try{ data=JSON.parse(raw); }
-        catch(e){ throw new Error('Apps Script yanıtı JSON değil: '+raw.slice(0,100)); }
-        console.log('GS Data rows:', data.length);
-        if(data[0]) console.log('Row 0 (header):', JSON.stringify(data[0]));
-        if(data[1]) console.log('Row 1:', JSON.stringify(data[1]));
-        ucuslar=gsParseJSON(data);
-        console.log('Parsed ucuslar:', ucuslar.length);
-      } else {
-        ucuslar=gsParseCSV(raw);
-      }
+  fwTablosuGetir()
+    .then(data=>{
+      console.log('GS Data rows:', data.length);
+      let ucuslar=gsParseJSON(data);
+      console.log('Parsed ucuslar:', ucuslar.length);
       if(!ucuslar.length){durum.textContent='⚠️ Bugün ve sonrası için uçuş bulunamadı.';durum.style.color='var(--warning)';return;}
       // İptal olanları önizlemeden çıkar, sadece normal uçuşları göster
       const normalUcuslar = ucuslar.filter(u=>!u._iptal);
@@ -6887,11 +6897,8 @@ function gsSyncBaslat(){
       durum.style.color='var(--success)';
     })
     .catch(err=>{
-      console.error('[GS] Fetch hatası:', err);
-      let msg=err.message||'Bilinmeyen hata';
-      if(msg.includes('Failed to fetch')||msg.includes('NetworkError')||msg.toLowerCase().includes('cors')||msg.includes('Load failed')){
-        msg='Bağlantı kurulamadı — Sheets herkese açık değil veya file:// protokolü sorunu. Tarayıcı konsoluna bakın.';
-      }
+      console.error('[GS] Uçuş aktarım hatası:', err);
+      const msg=err.message||'Bilinmeyen hata';
       durum.textContent='❌ '+msg;
       durum.style.color='var(--danger)';
     });
@@ -7299,10 +7306,7 @@ function gsOnaylaVeEkle(){
 
 
 function gsDebugRow(){
-  const link=document.getElementById('gs-link').value.trim();
-  if(!link){alert('Önce URL girin');return;}
-  fetch(link).then(r=>r.text()).then(raw=>{
-    const data=JSON.parse(raw);
+  fwTablosuGetir().then(data=>{
     // Header satırını bul
     let headerIdx=-1;
     for(let i=0;i<Math.min(6,data.length);i++){
@@ -7348,9 +7352,6 @@ function gsOtoToggle(cb){
     }, 60000); // Her dakika kontrol et
     durum.textContent='⏱ Aktif — saat başı senkronize edilecek';
     durum.style.color='var(--success)';
-    // URL'yi localStorage'a kaydet
-    const link=document.getElementById('gs-link').value.trim();
-    if(link) localStorage.setItem('gs_link',link);
   } else {
     clearInterval(_gsOtoTimer);
     _gsOtoTimer=null;
@@ -7359,13 +7360,9 @@ function gsOtoToggle(cb){
 }
 
 function gsOtoSync(skipManuelKoru=false){
-  const link=document.getElementById('gs-link').value.trim()||localStorage.getItem('gs_link')||'';
-  if(!link) return;
   const durum=document.getElementById('gs-oto-durum');
-  fetch(link)
-    .then(r=>r.text())
-    .then(raw=>{
-      const data=JSON.parse(raw);
+  fwTablosuGetir()
+    .then(data=>{
       const ucuslar=gsParseJSON(data);
       if(!ucuslar.length) return;
       if(skipManuelKoru){
@@ -8120,36 +8117,16 @@ function rosterOnizlemeHTML(liste){
 }
 
 function rosterGSSyncBaslat(){
-  const link=(document.getElementById('roster-gs-url').value||'').trim();
   const durum=document.getElementById('roster-gs-durum');
   const onizleme=document.getElementById('roster-gs-onizleme');
-  if(!link){durum.textContent='Linki girin.';durum.style.color='var(--danger)';return;}
-  CFG.rosterGSUrl=link;save();
-  // Apps Script URL mi yoksa Sheets linki mi?
-  let fetchUrl;
-  if(link.includes('script.google.com/macros')){
-    fetchUrl=link; // Apps Script URL — direkt kullan
-  } else {
-    const idMatch=link.match(/\/d\/([a-zA-Z0-9_-]+)/);
-    const gidMatch=link.match(/gid=([0-9]+)/);
-    if(!idMatch){durum.textContent='Geçersiz link. Apps Script (script.google.com) veya Sheets linki girin.';durum.style.color='var(--danger)';return;}
-    if(link.includes('/pub?')){ fetchUrl=link; }
-    else { fetchUrl='https://docs.google.com/spreadsheets/d/'+idMatch[1]+'/pub?output=csv&gid='+(gidMatch?gidMatch[1]:'0'); }
-  }
   durum.textContent='Yükleniyor...';durum.style.color='var(--muted)';
   onizleme.style.display='none';
-  fetch(fetchUrl,{mode:'cors',credentials:'omit'})
-    .then(r=>{
-      if(!r.ok) throw new Error("HTTP "+r.status+" — Tabloyu: Dosya > Paylas > Web'de yayinla ile yayinlayin.");
-      return r.text();
-    })
-    .then(raw=>{
-      if(raw.trim().startsWith('<')){
-        throw new Error('Erisim engellendi. Apps Script URL kullanin.');
-      }
+  /* Turkey Roster tablosu, kimlikli ortak arka uçtan gelir (uatrApi). Cevap,
+     eski Apps Script adresinin verdiğiyle aynı yapıdadır: sheetName, disp, data. */
+  uatrApi('roster')
+    .then(parsed=>{
       let liste;
-      try{
-        const parsed=JSON.parse(raw);
+      {
         let rows=null;
         // Tercih: disp (getDisplayValues) — Excel tarih bozmasini onler
         if(parsed&&Array.isArray(parsed.disp)&&parsed.disp.length){
@@ -8169,9 +8146,6 @@ function rosterGSSyncBaslat(){
         else if(Array.isArray(parsed)) rows=parsed;
         else throw new Error('Beklenmeyen JSON format');
         liste=parseRosterRows(rows);
-      } catch(e){
-        console.log('[ROSTER] JSON degil, CSV deneniyor:',e.message);
-        liste=parseRosterSheet(raw);
       }
       if(!liste.length){durum.textContent='Hiç vardiya bulunamadı.';durum.style.color='var(--warning)';return;}
       const perMap={};
@@ -8184,10 +8158,7 @@ function rosterGSSyncBaslat(){
     })
     .catch(err=>{
       console.log('[ROSTER] HATA:',err.message, err);
-      let msg=err.message||'Bilinmeyen hata';
-      if(msg.includes('Failed to fetch')||msg.includes('NetworkError')||msg.includes('Load failed')){
-        msg='Baglanti hatasi — file:// protokolu Apps Script isteklerini engelliyor olabilir. Sayfayi http://localhost:8080 uzerinden acin veya tarayici guncelleme gerekiyor.';
-      }
+      const msg=err.message||'Bilinmeyen hata';
       durum.textContent='HATA: '+msg;
       durum.style.color='var(--danger)';
     });
@@ -8249,8 +8220,8 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '7.8.0';
-const SURUM_TARIH = '24.11.2026';
+const APP_SURUM = '7.9.0';
+const SURUM_TARIH = '04.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
 
