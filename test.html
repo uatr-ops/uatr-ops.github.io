@@ -736,8 +736,13 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(0,198,255,0.12)
         <div id="tk-modal-baslik" style="font-weight:700;font-size:1rem;"></div>
         <div id="tk-modal-alt" style="font-size:0.78rem;color:var(--muted);margin-top:2px;"></div>
       </div>
-      <button class="btn btn-outline" style="margin-left:auto;padding:6px 12px;"
-              onclick="tkModalKapat()">✕ Kapat & Kaydet</button>
+      <div style="margin-left:auto;display:flex;gap:7px;align-items:center;">
+        <span style="font-size:0.68rem;color:var(--muted);">Enter: kaydet · Esc: kapat</span>
+        <button class="btn btn-success" style="padding:6px 13px;"
+                onclick="tkModalKaydet()">💾 Kaydet</button>
+        <button class="btn btn-outline" style="padding:6px 12px;"
+                onclick="tkModalKapat()">✕ Kapat</button>
+      </div>
     </div>
     <div style="padding:18px 20px;">
       <div id="tk-modal-items"></div>
@@ -6630,6 +6635,8 @@ function tkModalAc(uatr, alanKod){
   var a = tkAlanBul(alanKod);
   if(!a) return;
   _tkAcik = { uatr:uatr, alanKod:alanKod };
+  tkModalYedekAl(uatr, alanKod);
+  tkModalTuslariBagla();
 
   document.getElementById('tk-modal-baslik').textContent = a.ad;
   document.getElementById('tk-modal-alt').textContent =
@@ -6723,22 +6730,77 @@ function tkModalOzetGuncelle(){
   document.getElementById('tk-modal-ozet').textContent = ozet || '(boş)';
 }
 
-function tkModalKapat(){
-  if(_tkAcik){
-    if(_tkAcik.permi){
-      var pm = pmAl(_tkAcik.uatr);
-      pm.not = document.getElementById('tk-modal-not').value;
-      pmOzetGuncelle(_tkAcik.uatr);
-    } else {
-      var k = tkKayitAl(_tkAcik.uatr);
-      var alan = k.alanlar[_tkAcik.alanKod];
-      alan.not  = document.getElementById('tk-modal-not').value;
-      alan.ozet = tkOzetUret(alan, _tkAcik.alanKod);
-    }
-    if(typeof save === 'function') save();
+/* Pencere acilirken kaydin kopyasi alinir. KAYDET basilmazsa (Kapat / Esc /
+   disariya tiklama) bu kopya geri yuklenir — yaptigin degisiklikler
+   kaydedilmemis olur. "Tarihleri Güncelle" ile ucak/firma kaydina yazilan
+   tarihler bunun disindadir; onlar ayrica onay sorarak yazilir.        */
+var _tkYedek = null;
+
+/* Enter = KAYDET, Esc = KAPAT. Cok satirli not kutusunda Enter satir
+   atlar; oradan kaydetmek icin Ctrl+Enter kullanilir.                */
+function tkModalTuslariBagla(){
+  document.removeEventListener('keydown', tkModalTus, true);
+  document.addEventListener('keydown', tkModalTus, true);
+}
+function tkModalTus(e){
+  var pencere = document.getElementById('tk-modal');
+  if(!pencere || pencere.style.display === 'none' || !_tkAcik) return;
+  if(document.getElementById('pm-onay')) return;   /* onay penceresi onde */
+  if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); tkModalKapat(); return; }
+  if(e.key === 'Enter'){
+    var cokSatirli = e.target && e.target.tagName === 'TEXTAREA';
+    if(cokSatirli && !(e.ctrlKey || e.metaKey)) return;
+    e.preventDefault(); e.stopPropagation(); tkModalKaydet();
   }
+}
+
+function tkModalYedekAl(uatr, alanKod){
+  var k = tkKayitAl(uatr);
+  try{
+    _tkYedek = { uatr:uatr, alanKod:alanKod || null,
+                 permi: JSON.stringify(k.permi || null),
+                 alan:  alanKod ? JSON.stringify(k.alanlar[alanKod] || null) : null };
+  }catch(e){ _tkYedek = null; }
+}
+
+function tkModalNotuAl(){
+  if(!_tkAcik) return;
+  var deger = (document.getElementById('tk-modal-not')||{}).value || '';
+  if(_tkAcik.permi){
+    pmAl(_tkAcik.uatr).not = deger;
+    pmOzetGuncelle(_tkAcik.uatr);
+  } else {
+    var k = tkKayitAl(_tkAcik.uatr);
+    var alan = k.alanlar[_tkAcik.alanKod];
+    alan.not  = deger;
+    alan.ozet = tkOzetUret(alan, _tkAcik.alanKod);
+  }
+}
+
+/* KAYDET — degisiklikler kalir */
+function tkModalKaydet(){
+  tkModalNotuAl();
+  _tkYedek = null;
+  if(typeof save === 'function') save();
   document.getElementById('tk-modal').style.display = 'none';
   _tkAcik = null;
+  _pmTarihDuzenle = false;
+  tkRender();
+}
+
+/* KAPAT — kaydetmeden cikar, pencere acildigi andaki hale doner */
+function tkModalKapat(){
+  if(_tkYedek && _tkAcik && _tkYedek.uatr === _tkAcik.uatr){
+    var k = tkKayitAl(_tkYedek.uatr);
+    try{
+      k.permi = _tkYedek.permi ? JSON.parse(_tkYedek.permi) : k.permi;
+      if(_tkYedek.alanKod && _tkYedek.alan) k.alanlar[_tkYedek.alanKod] = JSON.parse(_tkYedek.alan);
+    }catch(e){}
+  }
+  _tkYedek = null;
+  document.getElementById('tk-modal').style.display = 'none';
+  _tkAcik = null;
+  _pmTarihDuzenle = false;
   tkRender();
 }
 
@@ -6790,6 +6852,12 @@ var EVRAK_TANIM = {
              kisa:'Özel kategoride değilse', dipnot:'OPSPEC' },
   GASA:    { ad:'General Aviation Specific Approval (GASA)',
              kisa:'T7 tescil — özel (PVT) operatör' },
+  RABINQ:  { ad:'RAB INQUIRY — Brezilya CAA (ANAC) tescil sorgusu',
+             kisa:'Brezilya tescillerinde ARC yerine. Çıktısı AW evrağının altına yüklenir',
+             dipnot:'RABINQ' },
+  FAAINQ:  { ad:'FAA INQUIRY — N-Number tescil sorgusu',
+             kisa:'N tescillerinde ARC yerine. Çıktısı AW evrağının altına yüklenir',
+             dipnot:'FAAINQ' },
   SEATMAP: { ad:'Seat Map / Seat Chart / VIP Configuration of the Aircraft',
              kisa:'Koltuk kapasitesi 20 ve üzeri uçaklarda zorunlu. Tescil (REG) ' +
                   'sertifikası ile birlikte yüklenir',
@@ -6834,11 +6902,22 @@ var EVRAK_DIPNOT = {
        'NCC DECLARATION, RVSM veya MEL belgesi gibi bir doküman varsa, lease / management / ' +
        'service agreement istenmeyebilir.',
   IMZA: 'Operatör tarafından imzalanmalı ve (varsa) kaşelenmelidir.',
+  RABINQ: 'BREZILYA CAA INQUIRY EVRAGININ CIKTISI .pdf FORMATINDA AW EVRAĞININ ALTINA ' +
+       'YUKLENMELIDIR.\n\nhttps://aeronaves.anac.gov.br/aeronaves/cons_rab_resposta2.asp\n\n' +
+       'Brezilya tescillerinde (PP, PR, PS, PT, PU) ARC istenmez; yerine bu sorgu çıktısı ' +
+       'kullanılır.',
+  FAAINQ: 'FAA INQUIRY EVRAGININ CIKTISI .pdf FORMATINDA AW EVRAĞININ ALTINA ' +
+       'YUKLENMELIDIR.\n\nhttps://registry.faa.gov/aircraftinquiry/Search/NNumberInquiry\n\n' +
+       'N tescillerinde ARC istenmez; yerine bu sorgu çıktısı kullanılır.',
   SEATMAP: 'Koltuk kapasitesi 20 ve üzeri olan uçaklarda SHGM, uçağın kabin düzenini ' +
        'gösteren bir belge ister: Seat Map, Seat Chart ya da VIP Configuration of the ' +
        'Aircraft. Üçünden biri yeterlidir.\n\n' +
        'Kuyruk Kaydında Tescil (Registration) Sertifikası ile BİRLİKTE yüklenmelidir. ' +
        'Kuyruk kaydı tamamlandıktan sonra tekrar istenmez.\n\n' +
+       'NEDEN: CAA, uçağın genel havacılık kapsamında konfigüre edildiğine dair delil ' +
+       'ister. Örneğin B777 tipi bir uçak özel (PVT) uçuyor ve sahibi içini 64 kişilik ' +
+       'yaptırmış olabilir; CAA bu durumda uçağın gerçek koltuk kapasitesini ve iç ' +
+       'düzenini görmek ister.\n\n' +
        'Koltuk sayısı uçak kaydındaki KOLTUK alanından okunur; o alan boşsa bu belge ' +
        'listede görünmez — uçak kaydını VERİ sekmesinden tamamlayın.'
 };
@@ -6852,19 +6931,19 @@ var UCAK_EVRAK = {
        N tescilde OPSPEC YOKTUR — yerine FAA'den LOA (LOA-2) gelir.
        T7 + PVT: GAAC degil GASA istenir.                              */
     /* N tescilde GAAC / GASA benzeri bir onay YOKTUR — yerini LOA alir. */
-    N:     ['AW','REG','SEATMAP','NOISE','INS','LOA','LEASE','AUTH','FPDL'],
-    OE:    ['AW','ARC','REG','SEATMAP','NOISE','INS','OPSPEC','LEASE','AUTH','FPDL','GAAC'],
-    T7:    ['AW','REG','SEATMAP','NOISE','INS','OPSPEC','LEASE','AUTH','FPDL','GASA'],
-    OTHER: ['AW','ARC','REG','SEATMAP','NOISE','INS','OPSPEC','LEASE','AUTH','FPDL','GAAC']
+    N:     ['AW','RABINQ','FAAINQ','REG','SEATMAP','NOISE','INS','LOA','LEASE','AUTH','FPDL'],
+    OE:    ['AW','RABINQ','FAAINQ','ARC','REG','SEATMAP','NOISE','INS','OPSPEC','LEASE','AUTH','FPDL','GAAC'],
+    T7:    ['AW','RABINQ','FAAINQ','REG','SEATMAP','NOISE','INS','OPSPEC','LEASE','AUTH','FPDL','GASA'],
+    OTHER: ['AW','RABINQ','FAAINQ','ARC','REG','SEATMAP','NOISE','INS','OPSPEC','LEASE','AUTH','FPDL','GAAC']
   },
   /* AIR TAXI: FPDL istenmez (yalniz PVT icin), SGHA eklenir.
      T7 + Air Taxi: GAAC gerekmez.                                     */
   airtaxi: {
     /* N tescilde GAAC / GASA YOKTUR. */
-    N:     ['AW','REG','SEATMAP','NOISE','INS','LOA','LEASE','AUTH','SGHA'],
-    OE:    ['AW','ARC','REG','SEATMAP','NOISE','INS','OPSPEC','LEASE','AUTH','GAAC','SGHA'],
-    T7:    ['AW','REG','SEATMAP','NOISE','INS','OPSPEC','LEASE','AUTH','SGHA'],
-    OTHER: ['AW','ARC','REG','SEATMAP','NOISE','INS','OPSPEC','LEASE','AUTH','GAAC','SGHA']
+    N:     ['AW','RABINQ','FAAINQ','REG','SEATMAP','NOISE','INS','LOA','LEASE','AUTH','SGHA'],
+    OE:    ['AW','RABINQ','FAAINQ','ARC','REG','SEATMAP','NOISE','INS','OPSPEC','LEASE','AUTH','GAAC','SGHA'],
+    T7:    ['AW','RABINQ','FAAINQ','REG','SEATMAP','NOISE','INS','OPSPEC','LEASE','AUTH','SGHA'],
+    OTHER: ['AW','RABINQ','FAAINQ','ARC','REG','SEATMAP','NOISE','INS','OPSPEC','LEASE','AUTH','GAAC','SGHA']
   }
 };
 
@@ -6896,6 +6975,10 @@ function tescilGrubu(reg){
 
 /* Bir evrak neden istenmiyor? Sebep kodu doner, yoksa null. */
 function evrakKaldirmaSebebi(kod, pm, uatr){
+  var br0 = (typeof pmBrezilyaMi === 'function') && pmBrezilyaMi(pmTescil(uatr));
+  if(kod === 'ARC' && br0)                       return 'ARCBREZILYA';
+  if(kod === 'RABINQ' && !br0)                   return 'TESCILSORGU';
+  if(kod === 'FAAINQ' && (pm.tescilGrup !== 'N')) return 'TESCILSORGU';
   if(kod === 'SEATMAP'){
     var kt0 = pmKoltukSayisi(uatr);
     if(kt0 === null)                                  return 'KOLTUKYOK';
@@ -6918,6 +7001,13 @@ var KALDIRMA_ADI = {
 };
 
 /* Bir evrak bu ucus icin gerekli mi? Kosullu kaldirmalar burada. */
+/* Kaydin tescili (uatr'den). */
+function pmTescil(uatr){
+  if(!uatr) return '';
+  var k = tkKayitAl(uatr);
+  return k ? (k.reg || '') : '';
+}
+
 /* Ucagin koltuk sayisi — ucak kaydindan. Bilinmiyorsa null. */
 function pmKoltukSayisi(uatr){
   if(!uatr || typeof evUcakBul !== 'function') return null;
@@ -6932,6 +7022,13 @@ function evrakGerekli(kod, pm, uatr){
   var grup = pm.tescilGrup || 'OTHER';
   var liste = (UCAK_EVRAK[pm.opTipi] || UCAK_EVRAK.private)[grup] || [];
   if(liste.indexOf(kod) < 0) return false;
+
+  /* Tescil sorgusu: Brezilya'da RAB INQUIRY, ABD'de FAA INQUIRY — ikisi de
+     ARC'nin yerini alir, ciktisi AW evrakinin altina yuklenir.          */
+  var brMi = (typeof pmBrezilyaMi === 'function') && pmBrezilyaMi(pmTescil(uatr));
+  if(kod === 'RABINQ' && !brMi) return false;
+  if(kod === 'FAAINQ' && grup !== 'N') return false;
+  if(kod === 'ARC'    && brMi)  return false;
 
   /* SEATMAP: yalniz 20 ve uzeri koltuklu ucaklarda, kuyruk kaydi
      tamamlanana kadar istenir. Koltuk sayisi bilinmiyorsa gosterilmez. */
@@ -7200,6 +7297,8 @@ function pmModalAc(uatr){
   var pm = pmAl(uatr);
   _tkAcik = { uatr:uatr, alanKod:'permi', permi:true };
   _pmTarihDuzenle = false;      /* her acilista kilitli baslar */
+  tkModalYedekAl(uatr, 'permi');
+  tkModalTuslariBagla();
 
   document.getElementById('tk-modal-baslik').textContent = 'PERMISSION — SHGM Otomasyon';
   document.getElementById('tk-modal-alt').textContent =
@@ -7282,20 +7381,6 @@ function pmModalCiz(uatr){
        'style="color:var(--accent);word-break:break-all;">'+imzaAdres+'</a>'+
        '</div>';
 
-  /* Brezilya tescilleri (PP / PR / PS / PT / PU): ANAC'in RAB sorgusu
-     ayrica istenir — e-imza dogrulamasinin yerine gecmez, ona eklenir. */
-  if(pmBrezilyaMi(k.reg)){
-    var rabAdres = 'https://aeronaves.anac.gov.br/aeronaves/cons_rab_resposta2.asp';
-    h += '<div style="margin:0 0 10px;padding:8px 11px;background:rgba(255,159,10,.10);'+
-         'border-left:3px solid var(--warning);border-radius:4px;font-size:0.72rem;'+
-         'line-height:1.55;">'+
-         '* BREZILYA CAA INQUIRY EVRAGININ CIKTISI .pdf FORMATINDA OTOMASYON '+
-         'SISTEMINE YUKLENMELIDIR.<br>'+
-         '<a href="'+rabAdres+'" target="_blank" rel="noopener" '+
-         'style="color:var(--accent);word-break:break-all;">'+rabAdres+'</a>'+
-         '</div>';
-  }
-
   var kodlar = (UCAK_EVRAK[pm.opTipi] || UCAK_EVRAK.private)[pm.tescilGrup] || [];
   var gosterilen = kodlar.filter(function(kod){ return evrakGerekli(kod, pm, uatr); });
   var kaldirilan = kodlar.filter(function(kod){ return !evrakGerekli(kod, pm, uatr); });
@@ -7334,6 +7419,14 @@ function pmModalCiz(uatr){
          'border-left:3px solid var(--success);border-radius:4px;font-size:0.72rem;">';
     kaldirilan.forEach(function(kod){
       var seb = evrakKaldirmaSebebi(kod, pm, uatr);
+      if(seb === 'TESCILSORGU'){
+        h += '<div><b>'+kod+'</b> — bu tescil grubunda istenmiyor</div>';
+        return;
+      }
+      if(seb === 'ARCBREZILYA'){
+        h += '<div><b>ARC</b> — Brezilya tescilinde istenmiyor; yerine RAB INQUIRY</div>';
+        return;
+      }
       if(seb === 'KOLTUKYOK'){
         h += '<div><b>'+kod+'</b> — uçağın koltuk sayısı kayıtlı değil; '+
              'VERİ sekmesinden tamamlanınca 20+ ise istenecek</div>';
@@ -11631,6 +11724,8 @@ function tkAcDocsAc(uatr){
   var k = tkKayitAl(uatr);
   var u = (typeof evUcakBul === 'function') ? evUcakBul(k.reg) : null;
   _tkAcik = { uatr:uatr, alanKod:'acdocs' };
+  tkModalYedekAl(uatr, 'acdocs');
+  tkModalTuslariBagla();
 
   var h = '';
   if(u){
