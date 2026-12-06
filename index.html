@@ -8976,6 +8976,144 @@ function pmKararUret(uatr){
 }
 
 /* PERMISSION ve A/C DOCS hucrelerinin ikisi de ayni karari gosterir */
+/* ==================== EVRAK BITIS UYARISI ====================
+   Ucusun KALKIS gunu ile evrak bitis tarihlerini karsilastirir ve
+   A/C DOCS hucresine yazilacak metni + rengi uretir.
+
+   Evrak yenileme 3-4 is gunu surdugu icin esik PAY_GUN gundur:
+     bitis <= kalkis            -> ucakta KOYU TURUNCU, firmada KIRMIZI
+     kalkis < bitis < +PAY_GUN  -> KEHRIBAR (pay yetmiyor)
+     bitis >= kalkis + PAY_GUN  -> YESIL (en yakin bitis yine yazilir)
+   Firma ve kuyruk evraklari HER ZAMAN birlikte bakilir: ucagin AW ve
+   sigortasi saglam olsa bile firmanin HMMS'i bitmisse uyari kirmizidir. */
+
+var TK_EVRAK_PAY_GUN = 4;        /* yesil icin gereken en az gun payi */
+
+var TK_EV_AY = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+/* Turkce bulunma eki — "DEC'TE", "JAN'DA" */
+var TK_EV_AY_EK = { JAN:'DA', FEB:'DE', MAR:'TA', APR:'DA', MAY:'DA', JUN:'DA',
+                 JUL:'DA', AUG:'DA', SEP:'TE', OCT:'TA', NOV:'DA', DEC:'TE' };
+
+function tkEvGunAy(iso){
+  var m = String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if(!m) return '';
+  return m[3] + ' ' + TK_EV_AY[parseInt(m[2],10)-1];
+}
+function tkEvGunAyEkli(iso){
+  var g = tkEvGunAy(iso);
+  if(!g) return '';
+  var ay = g.split(' ')[1];
+  return g + "'" + (TK_EV_AY_EK[ay] || 'DA');
+}
+/* iki ISO tarih arasindaki tam gun farki (b - a) */
+function tkEvGunFark(a, b){
+  if(!a || !b) return null;
+  var x = new Date(a + 'T00:00:00'), y = new Date(b + 'T00:00:00');
+  if(isNaN(x) || isNaN(y)) return null;
+  return Math.round((y - x) / 86400000);
+}
+
+/* Bir evrak satirinin ISO bitis tarihi: once permi kaydindaki elle girilen
+   deger, yoksa ucak/firma kaydindaki tarih.                               */
+function tkEvrakBitis(uatr, t){
+  var pm = (typeof pmAl === 'function') ? pmAl(uatr) : null;
+  var elle = (pm && pm.tarihler) ? String(pm.tarihler[t.kod] || '').trim() : '';
+  if(elle){
+    var iso = (typeof tkTarihGir === 'function') ? tkTarihGir(elle) : '';
+    if(iso) return iso;
+  }
+  if(!t.kaynak) return '';
+  var k = tkKayitAl(uatr);
+  var u = (typeof evUcakBul === 'function') ? evUcakBul(k.reg || '') : null;
+  var parca = t.kaynak.split('.');
+  var kayit = null;
+  if(parca[0] === 'ucak')  kayit = u;
+  if(parca[0] === 'firma') kayit = (u && typeof evFirmaBul === 'function')
+                                   ? evFirmaBul(u.firmaKod, u.firmaAd) : null;
+  if(!kayit) return '';
+  var d = String(kayit[parca[1]] || '');
+  return /^\d{4}-\d{2}-\d{2}/.test(d) ? d.slice(0,10) : '';
+}
+
+/* A/C DOCS hucresi icin uyari uretir. Ucus tarihi yoksa null doner. */
+function tkEvrakUyari(uatr, taban){
+  var k = tkKayitAl(uatr);
+  if(k.status === 'I') return null;                 /* bilgi kaydi — serbest not */
+  /* Kiyas gunu: ucak Turkiye'den ayrilana kadar evrak gecerli olmali */
+  var gun = k._depISO || k._arrISO || '';
+  if(!gun) return null;
+
+  var pm = (typeof pmAl === 'function') ? pmAl(uatr) : null;
+  var airTaxi = !!(pm && pm.opTipi === 'airtaxi');
+  var bugun = (typeof todayStr === 'function') ? todayStr() : '';
+
+  var kritik = [], dar = [], eksik = [], hepsi = [], enYakin = null;
+
+  PERMI_TARIH.forEach(function(t){
+    if(!t.kaynak || !t.kisa) return;                /* lease: kaynagi yok */
+    var taraf = t.kaynak.split('.')[0];             /* 'ucak' | 'firma' */
+    var iso = tkEvrakBitis(uatr, t);
+    if(!iso){
+      var gerek = (t.zorunlu === true) || (t.zorunlu === 'airtaxi' && airTaxi);
+      if(gerek) eksik.push({ ad:t.kisa, taraf:taraf });
+      hepsi.push(t.kisa + ': —');
+      return;
+    }
+    hepsi.push(t.kisa + ': ' + tkEvGunAy(iso));
+    var fark = tkEvGunFark(gun, iso);                 /* + ise ucustan sonra biter */
+    if(enYakin === null || iso < enYakin.iso) enYakin = { iso:iso, ad:t.kisa };
+    if(fark === null) return;
+    if(fark <= 0){
+      var gecmisMi = bugun && iso < bugun;
+      kritik.push({ ad:t.kisa, iso:iso, taraf:taraf, gecmis:gecmisMi });
+    } else if(fark < TK_EVRAK_PAY_GUN){
+      dar.push({ ad:t.kisa, iso:iso, taraf:taraf, fark:fark });
+    }
+  });
+
+  var baz = (taban && taban.yazi) ? String(taban.yazi).trim() : '';
+  var ipucu = 'Kalkış: ' + tkEvGunAy(gun) + '\n' + hepsi.join('\n');
+
+  /* --- 1) EKSIK TARIH --- */
+  if(eksik.length){
+    var e = eksik[0];
+    var yaziE = (baz ? baz + ' — ' : '') + e.ad + ' YAPILACAK' +
+                (eksik.length > 1 ? ' (+' + (eksik.length-1) + ')' : '');
+    return { yazi:yaziE, ipucu:ipucu,
+             renk: e.taraf === 'firma' ? { bg:'#dc2626', fg:'#fff1f2' }
+                                       : { bg:'#c2410c', fg:'#fff7ed' } };
+  }
+
+  /* --- 2) UCUSA YETISMEYEN EVRAK --- */
+  if(kritik.length){
+    /* Firma evraki varsa onu one al — operator kapanirsa kuyruk da durur */
+    kritik.sort(function(a,b){ return (a.taraf==='firma'?0:1) - (b.taraf==='firma'?0:1); });
+    var c = kritik[0];
+    var fiil = c.gecmis ? 'BITMIS' : 'BITIYOR';
+    var yaziK = (baz ? baz + ' AMA ' : '') + c.ad + ' ' + tkEvGunAyEkli(c.iso) + ' ' + fiil +
+                (kritik.length > 1 ? ' (+' + (kritik.length-1) + ')' : '');
+    return { yazi:yaziK, ipucu:ipucu,
+             renk: c.taraf === 'firma' ? { bg:'#dc2626', fg:'#fff1f2' }
+                                       : { bg:'#c2410c', fg:'#fff7ed' } };
+  }
+
+  /* --- 3) PAY DAR (ucustan sonra ama 4 gunden once biter) --- */
+  if(dar.length){
+    var d = dar[0];
+    var yaziD = (baz ? baz + ' — ' : '') + d.ad + ' ' + tkEvGunAyEkli(d.iso) +
+                ' BITIYOR (uçuştan ' + d.fark + ' gün sonra)';
+    return { yazi:yaziD, ipucu:ipucu, renk:{ bg:'#b45309', fg:'#fffbeb' } };
+  }
+
+  /* --- 4) HER SEY RAHAT --- */
+  if(enYakin){
+    return { yazi: 'OK ' + (baz ? baz + ' ' : '') + enYakin.ad + ' ' +
+                   tkEvGunAyEkli(enYakin.iso) + ' BITIYOR',
+             ipucu: ipucu, renk:{ bg:'#16a34a', fg:'#f0fdf4' } };
+  }
+  return null;
+}
+
 function pmKararHucresi(uatr, alan){
   /* Elle yazilan not IKI yerde olabilir: PERMISSION penceresindeki
      MANUEL NOT kutusu (pm.not) ve alanin kendi notu (alan.not).
@@ -9579,12 +9717,12 @@ var PERMI_ASAMA = [
      ucak.<alan>  -> EVU kaydi (o ucagin TUM seferlerini etkiler)
    kaynagi olmayan alan yalniz bu kayitta durur.                      */
 var PERMI_TARIH = [
-  { kod:'ruhsat',  ad:'Firma Ruhsat Bitiş', kaynak:'firma.lisans'  },
-  { kod:'yetki',   ad:'Yetki Bitiş',        kaynak:'firma.otorite' },
-  { kod:'anlasma', ad:'Anlaşma Bitiş',      kaynak:'firma.anlasma' },
-  { kod:'hmms',    ad:'HMMS Bitiş',         kaynak:'firma.sigorta' },
-  { kod:'aw',      ad:'AW Bitiş',           kaynak:'ucak.aw'       },
-  { kod:'sigorta', ad:'3. Şahıs Sigorta Bitiş', kaynak:'ucak.sigorta3' },
+  { kod:'ruhsat',  ad:'Firma Ruhsat Bitiş', kaynak:'firma.lisans',  kisa:'RUHSAT',  zorunlu:true  },
+  { kod:'yetki',   ad:'Yetki Bitiş',        kaynak:'firma.otorite', kisa:'YETKI',   zorunlu:true  },
+  { kod:'anlasma', ad:'Anlaşma Bitiş',      kaynak:'firma.anlasma', kisa:'ANLASMA', zorunlu:false },
+  { kod:'hmms',    ad:'HMMS Bitiş',         kaynak:'firma.sigorta', kisa:'HMMS',    zorunlu:'airtaxi' },
+  { kod:'aw',      ad:'AW Bitiş',           kaynak:'ucak.aw',       kisa:'AW',      zorunlu:true  },
+  { kod:'sigorta', ad:'3. Şahıs Sigorta Bitiş', kaynak:'ucak.sigorta3', kisa:'3. SAHIS SIGORTA', zorunlu:true },
   { kod:'lease',   ad:'Lease Bitiş' }
 ];
 
@@ -11842,9 +11980,27 @@ function tkRender(sadeceGovde){
         /* PERMISSION ve A/C DOCS: ikisi de permi karar zincirini gosterir
            ve ikisi de ayni pencereyi acar. */
         var bilgiKaydi = (k.status === 'I');
+        var hucreIpucu = '';
         if((s.kod === 'permi' || s.kod === 'acdocs') && !bilgiKaydi){
           var kr = pmKararHucresi(u, alan);
           ozet = kr.yazi; renk = kr.renk;
+          /* A/C DOCS: evrak bitis tarihleri ucus gunuyle karsilastirilir.
+             Elle "OK" yazilmissa renk yesil kalir — ama FIRMA evraki
+             bitmisse kirmizi gosterilir, o not ile gizlenmemeli.        */
+          if(s.kod === 'acdocs' && typeof tkEvrakUyari === 'function'){
+            var ev = tkEvrakUyari(u, kr);
+            if(ev){
+              /* "Elle OK" = kullanicinin kendi yazdigi not OK ile basliyor.
+                 Rengin yesil olmasi yetmez: otomatik karar da yesil olabilir. */
+              var pmK = (typeof pmAl === 'function') ? pmAl(u) : null;
+              var notMetni = String((pmK && pmK.not) || (alan && alan.not) || '').trim();
+              var elleOk = /^OK\b/i.test(notMetni);
+              var firmaKirmizi = (ev.renk.bg === '#dc2626');
+              ozet = ev.yazi;
+              renk = (elleOk && !firmaKirmizi) ? kr.renk : ev.renk;
+              hucreIpucu = ev.ipucu || '';
+            }
+          }
         }
         /* Bilgi (I) kaydinda uçak evrakı takibi yapilmaz: bu iki sutun
            serbest not kutusudur, yazilan dogrudan hucrede gorunur.      */
@@ -11857,7 +12013,8 @@ function tkRender(sadeceGovde){
                     : (bilgiKaydi && (s.kod === 'permi' || s.kod === 'acdocs'))
                       ? 'tkAlanNotAc(\'' + u + '\',\'' + s.kod + '\')'
                       : 'tkModalAc(\'' + u + '\',\'' + s.kod + '\')';
-        return '<td onclick="' + tiklama + '" title="Tıkla: düzenle" ' +
+        return '<td onclick="' + tiklama + '" title="' +
+               (hucreIpucu ? tkEsc(hucreIpucu) + '&#10;&#10;' : '') + 'Tıkla: düzenle" ' +
                'style="cursor:pointer;font-size:0.82rem;max-width:230px;background:' + renk.bg +
                ';color:' + renk.fg + ';white-space:normal;line-height:1.45;">' +
                (ozet ? tkEsc(ozet) : '<span style="opacity:.35">+</span>') + '</td>';
@@ -12954,7 +13111,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '7.9.9';
+const APP_SURUM = '8.0.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
