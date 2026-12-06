@@ -6501,17 +6501,30 @@ function pmKararUret(uatr){
 
 /* PERMISSION ve A/C DOCS hucrelerinin ikisi de ayni karari gosterir */
 function pmKararHucresi(uatr, alan){
-  var yazi = pmKararUret(uatr);
-  var elle = (alan && alan.not ? String(alan.not).trim() : '');
+  /* Elle yazilan not IKI yerde olabilir: PERMISSION penceresindeki
+     MANUEL NOT kutusu (pm.not) ve alanin kendi notu (alan.not).
+     Eskiden yalnizca alan.not okunuyordu; MANUEL NOT'a yazilan hicbir
+     sey hucreye yansimiyordu — otomatik uyari silinemiyordu.         */
+  var pm = (typeof pmAl === 'function') ? pmAl(uatr) : null;
+  var elle = String((pm && pm.not) || '').trim();
+  if(!elle) elle = (alan && alan.not ? String(alan.not).trim() : '');
+
+  /* Elle not "OK" ile BASLIYORSA karar kullanicinindir: otomatik uyari
+     hic gosterilmez ve hucre yesil olur. Buyuk/kucuk harf farketmez.
+     Sondaki OK bu etkiyi YAPMAZ — "PERMI NO CAG140 OK" turuncu kalir. */
+  if(/^OK\b/i.test(elle)) return { yazi:elle, renk:{ bg:'#16a34a', fg:'#f0fdf4' } };
+
+  var oto = pmKararUret(uatr);
   /* Eski surumde overflight uyarisi elle not olarak yazilmisti; artik
      kararin kendisi soyluyor — ayni cumle iki kez gorunmesin.         */
-  if(elle && /OVERFLIGHT PERM/i.test(yazi)){
+  if(elle && /OVERFLIGHT PERM/i.test(oto)){
     elle = elle.split(' / ')
                .filter(function(x){ return !/OVERFLIGHT PERM/i.test(x); })
                .join(' / ').trim();
   }
-  if(elle) yazi = elle + ' / ' + yazi;
-  return { yazi:yazi, renk:pmKararRenk(yazi) };
+  /* Renk HER ZAMAN otomatik karardan gelir; elle notun icindeki bir
+     "OK" kelimesi hucreyi yesile cevirmez.                            */
+  return { yazi: elle ? (elle + ' / ' + oto) : oto, renk: pmKararRenk(oto) };
 }
 
 /* --------- TABLO --------- */
@@ -6751,17 +6764,26 @@ var EVRAK_TANIM = {
              kisa:'Tescil sahibi ile operatör arasında',
              dipnot:'LEASE' },
   LOA:     { ad:'Letter of Authorization (FAA) — LOA-1 ve LOA-2',
-             kisa:'Sadece N tescil. Temin edilirse LEASE gerekmez',
+             kisa:'Sadece N tescil. Kuyruk Kaydında REG sertifikası ile birlikte MUTLAKA ' +
+                  'yüklenir. SHGM öncelikle bunu görmek ister; LEASE son çaredir',
              dipnot:'LOA' },
-  AUTH:    { ad:'Authorization Letter', kisa:'Operatör imzalı ve kaşeli olmalı',
-             dipnot:'IMZA' },
+  AUTH:    { ad:'Authorization Letter',
+             kisa:'Operatör imzalı ve kaşeli olmalı. Sadece Firma Başvurusunda kullanılır. ' +
+                  'Kuyruk Başvurusu için gerekli değildir',
+             dipnot:'IMZA', sadeceFirma:true },
   FPDL:    { ad:'Flight Purpose Declaration Letter',
-             kisa:'Operatörün AOC belgesi yoksa zorunlu; imzalı ve kaşeli',
-             dipnot:'IMZA' },
+             kisa:'Operatörün AOC belgesi yoksa zorunlu; imzalı ve kaşeli. Sadece Firma ' +
+                  'Başvurusunda kullanılır. Kuyruk Başvurusu için gerekli değildir',
+             dipnot:'IMZA', sadeceFirma:true },
   GAAC:    { ad:'General Aviation Approval / Private Flight Ops Approval',
              kisa:'Özel / iş uçuşu ise' },
   OPSPEC:  { ad:'Operation Specifications Certificate',
-             kisa:'Özel kategoride değilse', dipnot:'OPSPEC' }
+             kisa:'Özel kategoride değilse', dipnot:'OPSPEC' },
+  GASA:    { ad:'General Aviation Specific Approval (GASA)',
+             kisa:'T7 tescil — özel (PVT) operatör' },
+  SGHA:    { ad:'SGHA — Standard Ground Handling Agreement (Yer Hizmetleri Anlaşması)',
+             kisa:'Sadece Firma Başvurusunda kullanılır. Kuyruk Başvurusu için gerekli değildir',
+             sadeceFirma:true }
 };
 
 /* Dipnotlar — evrak satirinin altinda acilir */
@@ -6775,18 +6797,28 @@ var EVRAK_DIPNOT = {
        'hazırlanmış sertifikalar kabul edilir; diğer formatlar SHGM tarafından reddedilir.',
   LEASE: 'SHGM, uçağın tescil sahibi ile operatör arasında anlaşma ister. Tescil sahibi ile ' +
        'operatör arasında üçüncü taraf operatör veya şirketler varsa, onlarla yapılan ' +
-       'anlaşmalar da gereklidir.\n\n' +
+       'anlaşmalar da gereklidir. Tescil (Registration) Sertifikasında belirtilen uçak ' +
+       'sahibi ile Operatör arasındaki anlaşmalar zinciri tamamlanmalıdır.\n\n' +
        'SHGM bu sözleşmelerde belirli fiyat bilgilerinin ve özel detayların karartılmasına ' +
        'izin verir; ancak şirket isimleri, uçak bilgileri (tescil numarası, seri numarası) ' +
        've imza detayları karartılamaz.',
-  LOA: 'FAA tarafından düzenlenen Letter of Authorization. Part 91 ibaresi özel uçuş, ' +
-       'Part 135 ibaresi ticari (air taxi) uçuş anlamına gelir. RVSM (Reduced Vertical ' +
-       'Separation Minimum — azaltılmış dikey ayırma minimumu) kısmını da içerir ve ' +
-       'operatörün filosundaki tescilleri gösterir. Temin edilirse SHGM ayrıca ' +
-       'LEASE / MANAGEMENT / SERVICE AGREEMENT istemez.',
+  LOA: 'FAA tarafından düzenlenen Letter of Authorization (LOA-2). Part 91 ibaresi özel uçuş, ' +
+       'Part 135 ibaresi ticari (air taxi) uçuş anlamına gelir. Belgenin içinde RVSM ' +
+       '(Reduced Vertical Separation Minimum — azaltılmış dikey ayırma minimumu) ve MEL ' +
+       '(Minimum Equipment List — asgari teçhizat listesi) bölümleri bulunur ve operatörün ' +
+       'filosundaki tescilleri gösterir.\n\n' +
+       'N tesciller için LoA RVSM GEREKLİDİR. Yalnızca bu sayfa imzalı olarak gönderilmişse ' +
+       'bu da yeterlidir. SHGM öncelikle LoA görmek ister; LEASE / MANAGEMENT / SERVICE ' +
+       'AGREEMENT son çaredir ve LoA temin edildiğinde istenmez.\n\n' +
+       'OPERATÖR TİPİ belgenin üzerinde yazar: "Air Taxi" ya da "Part 135" ibaresi ticari ' +
+       '(Air Taxi), "Private" ya da "Part 91" ibaresi özel (PVT) operatör demektir. ' +
+       'Operatör tipini buradan doğrulayın.\n\n' +
+       'YÜKLEME ZAMANI: Firma Başvurusunda da yüklenebilir, ancak KUYRUK KAYDINDA ' +
+       'Tescil (Registration) Sertifikası ile BİRLİKTE mutlaka yüklenmelidir. ' +
+       'Bu yüzden firma onayından sonra da listede kalır.',
   OPSPEC: 'Uçağa ait Operations Specifications belgesi varsa, ya da ilgili sivil havacılık ' +
        'otoritesi tarafından düzenlenmiş, uçağın operatör adına kayıtlı olduğunu teyit eden ' +
-       'NCC DECLARATION veya RVSM belgesi gibi bir doküman varsa, lease / management / ' +
+       'NCC DECLARATION, RVSM veya MEL belgesi gibi bir doküman varsa, lease / management / ' +
        'service agreement istenmeyebilir.',
   IMZA: 'Operatör tarafından imzalanmalı ve (varsa) kaşelenmelidir.'
 };
@@ -6794,12 +6826,26 @@ var EVRAK_DIPNOT = {
 /* Tescil grubuna gore gerekli evraklar — PRIVATE operatorler icin */
 var UCAK_EVRAK = {
   private: {
+    /* Sira: ... INS -> OPSPEC -> LEASE. OPSPEC her zaman LEASE'ten once
+       gelir, cunku OPSPEC geldiginde LEASE istenmeyebiliyor.
+       T7 (San Marino) tescillerde ARC YOKTUR — AW yenilenir.
+       N tescilde OPSPEC YOKTUR — yerine FAA'den LOA (LOA-2) gelir.
+       T7 + PVT: GAAC degil GASA istenir.                              */
+    /* N tescilde GAAC / GASA benzeri bir onay YOKTUR — yerini LOA alir. */
     N:     ['AW','REG','NOISE','INS','LOA','LEASE','AUTH','FPDL'],
-    OE:    ['AW','ARC','REG','NOISE','INS','LEASE','AUTH','FPDL','GAAC','OPSPEC'],
-    T7:    ['AW','ARC','REG','NOISE','INS','LEASE','AUTH','FPDL','GAAC','OPSPEC'],
-    OTHER: ['AW','ARC','REG','NOISE','INS','LEASE','AUTH','FPDL','GAAC','OPSPEC']
+    OE:    ['AW','ARC','REG','NOISE','INS','OPSPEC','LEASE','AUTH','FPDL','GAAC'],
+    T7:    ['AW','REG','NOISE','INS','OPSPEC','LEASE','AUTH','FPDL','GASA'],
+    OTHER: ['AW','ARC','REG','NOISE','INS','OPSPEC','LEASE','AUTH','FPDL','GAAC']
+  },
+  /* AIR TAXI: FPDL istenmez (yalniz PVT icin), SGHA eklenir.
+     T7 + Air Taxi: GAAC gerekmez.                                     */
+  airtaxi: {
+    /* N tescilde GAAC / GASA YOKTUR. */
+    N:     ['AW','REG','NOISE','INS','LOA','LEASE','AUTH','SGHA'],
+    OE:    ['AW','ARC','REG','NOISE','INS','OPSPEC','LEASE','AUTH','GAAC','SGHA'],
+    T7:    ['AW','REG','NOISE','INS','OPSPEC','LEASE','AUTH','SGHA'],
+    OTHER: ['AW','ARC','REG','NOISE','INS','OPSPEC','LEASE','AUTH','GAAC','SGHA']
   }
-  /* airtaxi listesi henuz tanimlanmadi — verildiginde buraya eklenecek */
 };
 
 /* Tescilden grup tespiti: N123AB -> N, OE-LGA -> OE, T7-ROYAL -> T7 */
@@ -6813,6 +6859,12 @@ function tescilYaz(reg){
          .toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
 
+/* Brezilya tescil on ekleri: PP, PR, PS, PT, PU */
+function pmBrezilyaMi(reg){
+  var r = String(reg || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return /^P[PRSTU][A-Z0-9]/.test(r);
+}
+
 function tescilGrubu(reg){
   var r = String(reg||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
   if(!r) return 'OTHER';
@@ -6824,6 +6876,8 @@ function tescilGrubu(reg){
 
 /* Bir evrak neden istenmiyor? Sebep kodu doner, yoksa null. */
 function evrakKaldirmaSebebi(kod, pm){
+  var t0 = EVRAK_TANIM[kod];
+  if(t0 && t0.sadeceFirma && pm.asamalar && pm.asamalar['firma']) return 'FIRMAONAY';
   if(kod !== 'LEASE') return null;
   var grup = pm.tescilGrup || 'OTHER';
   if(grup === 'N' && pm.evraklar['LOA'] === 'geldi')  return 'LOA';
@@ -6848,6 +6902,11 @@ function evrakGerekli(kod, pm){
 
   /* OpSpec / NCC / RVSM varsa LEASE istenmeyebilir */
   if(kod === 'LEASE' && pm.evraklar['OPSPEC'] === 'geldi') return false;
+
+  /* Yalnizca FIRMA BASVURUSUNDA istenen evraklar (AUTH, FPDL, SGHA):
+     firma kaydi onaylandiysa kuyruk basvurusunda artik istenmez.      */
+  var t = EVRAK_TANIM[kod];
+  if(t && t.sadeceFirma && pm.asamalar && pm.asamalar['firma']) return false;
 
   return true;
 }
@@ -6901,14 +6960,54 @@ var PERMI_ASAMA = [
 ];
 
 /* Tarih alanlari — bitis takibi */
+/* kaynak: bu tarih hangi kayittan okunur / nereye yazilir.
+     firma.<alan> -> EVF kaydi (operatorun TUM ucaklarini etkiler)
+     ucak.<alan>  -> EVU kaydi (o ucagin TUM seferlerini etkiler)
+   kaynagi olmayan alan yalniz bu kayitta durur.                      */
 var PERMI_TARIH = [
-  { kod:'ruhsat',  ad:'Firma Ruhsat Bitiş' },
-  { kod:'yetki',   ad:'Yetki Bitiş' },
-  { kod:'anlasma', ad:'Anlaşma Bitiş' },
-  { kod:'aw',      ad:'AW Bitiş' },
-  { kod:'sigorta', ad:'Sigorta Bitiş' },
+  { kod:'ruhsat',  ad:'Firma Ruhsat Bitiş', kaynak:'firma.lisans'  },
+  { kod:'yetki',   ad:'Yetki Bitiş',        kaynak:'firma.otorite' },
+  { kod:'anlasma', ad:'Anlaşma Bitiş',      kaynak:'firma.anlasma' },
+  { kod:'hmms',    ad:'HMMS Bitiş',         kaynak:'firma.sigorta' },
+  { kod:'aw',      ad:'AW Bitiş',           kaynak:'ucak.aw'       },
+  { kod:'sigorta', ad:'3. Şahıs Sigorta Bitiş', kaynak:'ucak.sigorta3' },
   { kod:'lease',   ad:'Lease Bitiş' }
 ];
+
+/* Kaynaktaki tarihi GG.AA.YYYY olarak doner (yoksa bos) */
+function pmKaynakTarih(uatr, kaynak){
+  if(!kaynak) return '';
+  var k = tkKayitAl(uatr);
+  var u = (typeof evUcakBul === 'function') ? evUcakBul(k.reg || '') : null;
+  var parca = kaynak.split('.');
+  var kayit = null;
+  if(parca[0] === 'ucak')  kayit = u;
+  if(parca[0] === 'firma') kayit = (u && typeof evFirmaBul === 'function')
+                                   ? evFirmaBul(u.firmaKod, u.firmaAd) : null;
+  if(!kayit) return '';
+  var iso = kayit[parca[1]] || '';
+  var m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? (m[3] + '.' + m[2] + '.' + m[1]) : '';
+}
+
+/* Girilen tarihi uçak / firma kaydina yazar. Firma kaydina yazilan tarih
+   o operatorun TUM ucaklarini, ucak kaydina yazilan ise o ucagin TUM
+   seferlerini kendiliginden etkiler — hepsi ayni kayittan okuyor.     */
+function pmKaynagaYaz(uatr, kaynak, gg){
+  if(!kaynak) return false;
+  var iso = (typeof tkTarihGir === 'function') ? tkTarihGir(gg) : '';
+  if(gg && !iso) return false;
+  var k = tkKayitAl(uatr);
+  var u = (typeof evUcakBul === 'function') ? evUcakBul(k.reg || '') : null;
+  var parca = kaynak.split('.');
+  var kayit = null;
+  if(parca[0] === 'ucak')  kayit = u;
+  if(parca[0] === 'firma') kayit = (u && typeof evFirmaBul === 'function')
+                                   ? evFirmaBul(u.firmaKod, u.firmaAd) : null;
+  if(!kayit) return false;
+  kayit[parca[1]] = iso;
+  return true;
+}
 
 function pmVarsayilan(){
   return {
@@ -7056,6 +7155,7 @@ function pmModalAc(uatr){
   var k  = tkKayitAl(uatr);
   var pm = pmAl(uatr);
   _tkAcik = { uatr:uatr, alanKod:'permi', permi:true };
+  _pmTarihDuzenle = false;      /* her acilista kilitli baslar */
 
   document.getElementById('tk-modal-baslik').textContent = 'PERMISSION — SHGM Otomasyon';
   document.getElementById('tk-modal-alt').textContent =
@@ -7063,6 +7163,7 @@ function pmModalAc(uatr){
   document.getElementById('tk-modal-not').value = pm.not || '';
   document.getElementById('tk-modal-not').oninput = function(){
     pm.not = this.value; pmOzetGuncelle(uatr);
+    if(typeof tkRender === 'function') tkRender();
   };
 
   pmModalCiz(uatr);
@@ -7072,6 +7173,7 @@ function pmModalAc(uatr){
 
 function pmModalCiz(uatr){
   var pm = pmAl(uatr);
+  var k  = tkKayitAl(uatr);
   var h = '';
 
   /* 1) Operator tipi ve tescil */
@@ -7122,6 +7224,34 @@ function pmModalCiz(uatr){
        '<span style="font-size:0.8rem;font-weight:700;">Uçak Evrakları</span>'+
        '<span style="font-size:0.72rem;color:var(--muted);">'+grupAd+'</span></div>';
 
+  /* E-imza dogrulama: OE (Avusturya) tescilde Austro Control, digerlerinde AB
+     DSS dogrulama sayfasinin ekran goruntusu istenir.                      */
+  var imzaAdres = (pm.tescilGrup === 'OE')
+    ? 'https://www.austrocontrol.at/en/aviation_authority/safety/certificate_verification'
+    : 'https://ec.europa.eu/digital-building-blocks/DSS/webapp-demo/validation';
+  h += '<div style="margin:0 0 10px;padding:8px 11px;background:rgba(255,159,10,.10);'+
+       'border-left:3px solid var(--warning);border-radius:4px;font-size:0.72rem;'+
+       'line-height:1.55;">'+
+       '* E-IMZALI TUM EVRAKLARIN IMZA DOGRULAMA SAYFASINA AIT EKRAN GORUNTUSUDE '+
+       '.pdf FORMATINDA OTOMASYON SISTEMINE YUKLENMELIDIR.<br>'+
+       '<a href="'+imzaAdres+'" target="_blank" rel="noopener" '+
+       'style="color:var(--accent);word-break:break-all;">'+imzaAdres+'</a>'+
+       '</div>';
+
+  /* Brezilya tescilleri (PP / PR / PS / PT / PU): ANAC'in RAB sorgusu
+     ayrica istenir — e-imza dogrulamasinin yerine gecmez, ona eklenir. */
+  if(pmBrezilyaMi(k.reg)){
+    var rabAdres = 'https://aeronaves.anac.gov.br/aeronaves/cons_rab_resposta2.asp';
+    h += '<div style="margin:0 0 10px;padding:8px 11px;background:rgba(255,159,10,.10);'+
+         'border-left:3px solid var(--warning);border-radius:4px;font-size:0.72rem;'+
+         'line-height:1.55;">'+
+         '* BREZILYA CAA INQUIRY EVRAGININ CIKTISI .pdf FORMATINDA OTOMASYON '+
+         'SISTEMINE YUKLENMELIDIR.<br>'+
+         '<a href="'+rabAdres+'" target="_blank" rel="noopener" '+
+         'style="color:var(--accent);word-break:break-all;">'+rabAdres+'</a>'+
+         '</div>';
+  }
+
   var kodlar = (UCAK_EVRAK[pm.opTipi] || UCAK_EVRAK.private)[pm.tescilGrup] || [];
   var gosterilen = kodlar.filter(function(kod){ return evrakGerekli(kod, pm); });
   var kaldirilan = kodlar.filter(function(kod){ return !evrakGerekli(kod, pm); });
@@ -7160,6 +7290,10 @@ function pmModalCiz(uatr){
          'border-left:3px solid var(--success);border-radius:4px;font-size:0.72rem;">';
     kaldirilan.forEach(function(kod){
       var seb = evrakKaldirmaSebebi(kod, pm);
+      if(seb === 'FIRMAONAY'){
+        h += '<div><b>'+kod+'</b> — firma kaydı onaylandı; kuyruk başvurusunda istenmiyor</div>';
+        return;
+      }
       var ad  = seb ? (KALDIRMA_ADI[seb] || seb) : '';
       h += '<div><b>'+kod+'</b> — '+
            (ad ? tkEsc(ad)+' temin edildiğinden gerekmiyor'
@@ -7168,22 +7302,41 @@ function pmModalCiz(uatr){
     h += '</div>';
   }
 
-  /* 4) Bitis tarihleri */
-  h += '<div style="font-size:0.8rem;font-weight:700;margin:14px 0 7px;">Bitiş Tarihleri</div>';
+  /* 4) Bitis tarihleri — bos birakilan alan ucak/firma kaydindan okunur */
+  var duzenlenir = !!_pmTarihDuzenle;
+  h += '<div style="display:flex;align-items:center;gap:10px;margin:14px 0 7px;flex-wrap:wrap;">'+
+       '<span style="font-size:0.8rem;font-weight:700;">Bitiş Tarihleri</span>'+
+       (duzenlenir
+         ? '<span style="font-size:0.72rem;color:var(--success);font-weight:700;">'+
+           '✏️ düzenleniyor — girdiğin tarihler uçak ve firma kayıtlarına yazılır</span>'+
+           '<button onclick="pmTarihDuzenleKapat(\''+uatr+'\')" '+
+           'style="margin-left:auto;padding:3px 10px;border-radius:5px;cursor:pointer;'+
+           'font-size:0.72rem;border:1px solid var(--border);background:transparent;'+
+           'color:var(--muted);">Bitir</button>'
+         : '<button onclick="pmTarihGuncelleSor(\''+uatr+'\')" '+
+           'style="padding:3px 10px;border-radius:5px;cursor:pointer;font-size:0.72rem;'+
+           'border:1px solid var(--accent);background:transparent;color:var(--accent);">'+
+           '🗓 Tarihleri Güncelle</button>')+
+       '</div>';
   h += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;">';
   PERMI_TARIH.forEach(function(t){
-    var v = pm.tarihler[t.kod] || '';
+    var kaynakDeger = pmKaynakTarih(uatr, t.kaynak);
+    var v = pm.tarihler[t.kod] || kaynakDeger || '';
+    var kaynaktan = !pm.tarihler[t.kod] && !!kaynakDeger;
     var g = pmGunKaldi(v);
     var renk = 'var(--border)';
     if(g !== null){ renk = (g < 0) ? 'var(--danger)' : (g <= 30 ? 'var(--warning)' : 'var(--success)'); }
     h += '<div>'+
          '<div style="font-size:0.7rem;color:var(--muted);margin-bottom:3px;">'+t.ad+
            (g!==null ? ' <b style="color:'+renk+';">('+(g<0?Math.abs(g)+' gün geçti':g+' gün)')+'</b>' : '')+
+           (kaynaktan ? ' <span title="Uçak / firma kaydından okundu" style="opacity:.6;">·kayıttan</span>' : '')+
          '</div>'+
-         '<input type="text" value="'+tkEsc(v)+'" placeholder="GG.AA.YYYY" '+
+         '<input type="text" value="'+tkEsc(v)+'" placeholder="GG.AA.YYYY · 8 · 8.12" '+
+         (duzenlenir ? '' : 'readonly ')+
          'onchange="pmTarihDegis(\''+uatr+'\',\''+t.kod+'\',this.value)" '+
          'style="width:100%;padding:6px 8px;border-radius:5px;border:1px solid '+renk+';'+
-         'background:var(--surface2);color:var(--text);font-size:0.8rem;">'+
+         'background:var(--surface2);color:var(--text);font-size:0.8rem;'+
+         (duzenlenir ? '' : 'opacity:.75;cursor:default;')+'">'+
          '</div>';
   });
   h += '</div>';
@@ -7259,27 +7412,92 @@ function pmEvrakDegis(uatr, kod, durum){
   pm.evraklar[kod] = durum;
   pmModalCiz(uatr); pmOzetGuncelle(uatr);
 }
+var _pmTarihDuzenle = false;   /* "Tarihleri Güncelle" acik mi */
+
 function pmTarihDegis(uatr, kod, deger){
   var pm = pmAl(uatr);
-  pm.tarihler[kod] = String(deger||'').trim();
+  var ham = String(deger||'').trim();
+  var t = null;
+  PERMI_TARIH.forEach(function(x){ if(x.kod === kod) t = x; });
+  /* Kisayol kabul edilir: 8 / 8.12 / 8.12.27 */
+  var iso = (typeof tkTarihGir === 'function') ? tkTarihGir(ham) : '';
+  if(ham && !iso){ alert('Tarih anlaşılmadı: ' + ham + '\n\nÖrnek: 8 · 8.12 · 08.12.2027'); return; }
+  var gg = iso ? (typeof tkTarihKutuya === 'function' ? tkTarihKutuya(iso) : ham) : '';
+  pm.tarihler[kod] = gg;
+  /* Duzenleme acikken ucak / firma kaydina da yazilir */
+  if(_pmTarihDuzenle && t && t.kaynak){
+    if(pmKaynagaYaz(uatr, t.kaynak, gg)){
+      /* Kaynaga yazildi — kayit artik kaynaktan okunsun, kopya tutulmasin */
+      pm.tarihler[kod] = '';
+      if(typeof evKaydet === 'function') evKaydet();
+    }
+  }
+  if(typeof save === 'function') save();
   pmModalCiz(uatr); pmOzetGuncelle(uatr);
+  if(typeof tkRender === 'function') tkRender();
+}
+
+/* "Tarihleri Güncelle" — once onay sorar (ENTER = EVET, ESC / disari = HAYIR) */
+function pmTarihGuncelleSor(uatr){
+  var eski = document.getElementById('pm-onay');
+  if(eski) eski.remove();
+  var d = document.createElement('div');
+  d.id = 'pm-onay';
+  d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10000;' +
+    'display:flex;align-items:center;justify-content:center;padding:20px;';
+  d.innerHTML =
+    '<div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;' +
+    'padding:20px 22px;max-width:460px;width:100%;box-shadow:0 18px 50px rgba(0,0,0,.5);">' +
+    '<div style="font-size:0.95rem;font-weight:700;margin-bottom:8px;">Tarihleri güncelle</div>' +
+    '<div style="font-size:0.85rem;line-height:1.55;color:var(--text);">' +
+    'Uçağa ve Operatöre ait kayıtları güncelleyeceksiniz. Devam etmek istiyor musunuz?' +
+    '<div style="font-size:0.76rem;color:var(--muted);margin-top:7px;">' +
+    'Firma tarihleri o operatörün tüm uçaklarında, uçak tarihleri o uçağın tüm ' +
+    'seferlerinde geçerli olur.</div></div>' +
+    '<div style="display:flex;gap:8px;margin-top:16px;">' +
+    '<button id="pm-onay-evet" class="btn btn-success">EVET <span style="opacity:.6;font-weight:400;">(Enter)</span></button>' +
+    '<button id="pm-onay-hayir" class="btn btn-outline">HAYIR <span style="opacity:.6;font-weight:400;">(Esc)</span></button>' +
+    '</div></div>';
+  document.body.appendChild(d);
+
+  function kapat(){
+    document.removeEventListener('keydown', tus, true);
+    var e = document.getElementById('pm-onay'); if(e) e.remove();
+  }
+  function evet(){ kapat(); _pmTarihDuzenle = true; pmModalCiz(uatr); }
+  function tus(ev){
+    if(ev.key === 'Enter'){ ev.preventDefault(); ev.stopPropagation(); evet(); }
+    else if(ev.key === 'Escape'){ ev.preventDefault(); ev.stopPropagation(); kapat(); }
+  }
+  d.addEventListener('click', function(ev){ if(ev.target === d) kapat(); });
+  document.getElementById('pm-onay-evet').onclick  = evet;
+  document.getElementById('pm-onay-hayir').onclick = kapat;
+  document.addEventListener('keydown', tus, true);
+  setTimeout(function(){ var b = document.getElementById('pm-onay-evet'); if(b) b.focus(); }, 20);
+}
+
+function pmTarihDuzenleKapat(uatr){
+  _pmTarihDuzenle = false;
+  pmModalCiz(uatr);
 }
 
 function pmOzetGuncelle(uatr){
   var pm = pmAl(uatr);
+  var k  = tkKayitAl(uatr);
+  /* Onizleme, hucrenin birebir aynisini gosterir — rengiyle birlikte. */
+  var h  = pmKararHucresi(uatr, k.alanlar['permi']);
   var d  = pmDurumUret(pm, uatr);
-  var metin = d.metin;
-  if(pm.not && pm.not.trim()) metin = pm.not.trim() + ' / ' + metin;
   var tarihNot = d.tarih.map(function(t){
     return t.ad.replace(' Bitiş','') + ' ' + t.tarih +
            (t.seviye==='bitti' ? ' BITTI' : ' (' + t.gun + ' gün)');
   }).join(' · ');
   document.getElementById('tk-modal-ozet').innerHTML =
-    tkEsc(metin) + (tarihNot ? '<div style="font-size:0.75rem;color:var(--warning);margin-top:4px;">⚠️ '+
+    '<span style="display:inline-block;padding:4px 9px;border-radius:5px;background:' +
+    h.renk.bg + ';color:' + h.renk.fg + ';">' + tkEsc(h.yazi) + '</span>' +
+    (tarihNot ? '<div style="font-size:0.75rem;color:var(--warning);margin-top:5px;">⚠️ '+
     tkEsc(tarihNot)+'</div>' : '');
-  // Kayit alanina yaz
-  var k = tkKayitAl(uatr);
-  k.alanlar['permi'].ozet = metin + (tarihNot ? ' | ' + tarihNot : '');
+  k.alanlar['permi'].ozet  = h.yazi + (tarihNot ? ' | ' + tarihNot : '');
+  k.alanlar['acdocs'].ozet = k.alanlar['permi'].ozet;
 }
 
 
