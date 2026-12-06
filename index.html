@@ -28,6 +28,28 @@ main{padding:16px;max-width:1600px;margin:0 auto;}
 .stat-value{font-size:1.6rem;font-weight:700;font-family:'Noto Sans Mono',monospace;font-variant-numeric:tabular-nums;letter-spacing:-0.5px;}
 .stat-label{font-size:0.75rem;color:var(--muted);margin-top:2px;}
 .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:8px;}
+/* UCUS TALEBI formu — her alanin genisligi ayri ayarlanir (24 sutunluk agirlik) */
+.form-grid-bacak{display:grid;grid-template-columns:repeat(24,1fr);gap:8px 7px;}
+.form-grid-bacak label{font-size:0.72rem;letter-spacing:.4px;}
+.form-grid-bacak input,.form-grid-bacak select{font-size:0.92rem;padding:6px 7px;}
+.form-grid-bacak .g-no{grid-column:span 5;}
+.form-grid-bacak .g-reg{grid-column:span 5;}
+.form-grid-bacak .g-yer{grid-column:span 4;}
+.form-grid-bacak .g-hav{grid-column:span 10;}
+.form-grid-bacak .g-tip{grid-column:span 6;}
+.form-grid-bacak .g-tar{grid-column:span 5;}
+.form-grid-bacak .g-saat{grid-column:span 4;}
+.form-grid-bacak .g-sure{grid-column:span 3;}
+.form-grid-bacak .g-pax{grid-column:span 3;}
+.form-grid-bacak .g-ekip{grid-column:span 3;}
+.form-grid-bacak .g-uatr{grid-column:span 5;}
+.form-grid-bacak .g-op{grid-column:span 9;}
+.form-grid-bacak .g-not{grid-column:span 10;}
+.form-grid-bacak .g-koord{grid-column:span 24;}
+@media (max-width:1200px){
+  .form-grid-bacak{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));}
+  .form-grid-bacak>*{grid-column:auto;}
+}
 .form-group{display:flex;flex-direction:column;gap:3px;}
 label{font-size:0.87rem;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted);}
 input,select{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:7px 9px;color:var(--text);font-family:'Space Grotesk',sans-serif;font-size:1.02rem;outline:none;transition:border-color .2s;width:100%;}
@@ -533,17 +555,19 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(0,198,255,0.12)
     <div id="ucus-talep-body">
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;" id="ucus-double-grid">
       <!-- Birinci bacak -->
-      <div style="border:1px solid var(--border);border-radius:8px;padding:10px;">
+      <div style="border:1px solid var(--border);border-radius:8px;padding:10px;" id="birinci-bacak">
         <div style="font-size:0.65rem;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--accent);margin-bottom:8px;display:flex;align-items:center;gap:8px;">
           1. Bacak
-          <label style="display:flex;align-items:center;gap:4px;cursor:pointer;font-weight:400;font-size:0.68rem;color:var(--muted);text-transform:none;letter-spacing:0;" title="Sadece 1. bacak girilecek, 2. bacak yok">
-            <input type="checkbox" id="tek-bacak-cb" onchange="tekBacakToggle()" style="cursor:pointer;accent-color:var(--accent);width:13px;height:13px;"> Tek Bacak
+          <label style="display:flex;align-items:center;gap:4px;cursor:pointer;font-weight:400;font-size:0.68rem;color:var(--muted);text-transform:none;letter-spacing:0;" title="Sadece iniş — kalkışına hizmet verilmeyecek (ARRIVAL ONLY)">
+            <input type="checkbox" id="tek-bacak-cb" onchange="tekBacakToggle(1)" style="cursor:pointer;accent-color:var(--accent);width:13px;height:13px;"> Tek Bacak
           </label>
         </div>
-        <div class="form-grid">
-          <div class="form-group"><label>TESCİL</label><input type="text" id="u-no" placeholder="TC-ABC" oninput="syncBackak()"></div>
-          <div class="form-group"><label>Havalimanı (ICAO)</label><select id="u-havalimanı" onchange="syncBackak();koordineFormTazele('u');koordineFormTazele('u2')"><option value="">-- Seçin --</option></select></div>
-          <div class="form-group">
+        <div class="form-grid form-grid-bacak">
+          <div class="form-group g-no"><label>Uçuş No</label><input type="text" id="u-no" placeholder="TK1234" oninput="syncBackak()"></div>
+          <div class="form-group g-reg"><label>Tescil</label><input type="text" id="u-reg" placeholder="9HGKM" style="text-transform:uppercase;" oninput="syncBackak()"></div>
+          <div class="form-group g-yer"><label>Geldiği Yer</label><input type="text" id="u-yer" placeholder="ICAO" maxlength="4" style="text-transform:uppercase;"></div>
+          <div class="form-group g-hav"><label>Havalimanı (ICAO)</label><select id="u-havalimanı" onchange="syncBackak();koordineFormTazele('u');koordineFormTazele('u2')"><option value="">-- Seçin --</option></select></div>
+          <div class="form-group g-tip">
             <label>Tip</label>
             <select id="u-tip" onchange="tipDegisti()">
               <option value="inis">ARR (İniş)</option>
@@ -552,15 +576,15 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(0,198,255,0.12)
               <option value="tech_out">TECH Stop (Kalkış)</option>
             </select>
           </div>
-          <div class="form-group"><label>Tarih</label><input type="text" placeholder="GG.AA.YYYY" id="u-tarih" onblur="normalizeDateInput(this);koordineFormTazele('u')"></div>
-          <div class="form-group"><label>Uçuş Saati (24s)</label><input type="text" placeholder="SS:DD" id="u-saat" oninput="techSureHesapla()"></div>
-          <div class="form-group"><label>Operasyon Süresi (dk)</label><input type="number" id="u-sure" placeholder="ARR=90, DEP=120" min="10" max="600"></div>
-          <div class="form-group"><label>PAX</label><input type="number" id="u-pax" placeholder="Yolcu sayısı" min="0"></div>
-          <div class="form-group"><label>EKİP</label><input type="number" id="u-ekip" placeholder="Ekip sayısı" min="0"></div>
-          <div class="form-group"><label>UATR</label><input type="text" id="u-uatr" placeholder="UATR kodu..." oninput="syncBackak()"></div>
-          <div class="form-group"><label>Operator</label><input type="text" id="u-operator" placeholder="Operator adı..."></div>
-          <div class="form-group"><label>Not</label><input type="text" id="u-not" placeholder="VIP, özel..."></div>
-          <div style="display:flex;align-items:center;gap:8px;margin-top:2px;">
+          <div class="form-group g-tar"><label>Tarih</label><input type="text" placeholder="GG.AA.YYYY" id="u-tarih" onblur="normalizeDateInput(this);koordineFormTazele('u')"></div>
+          <div class="form-group g-saat"><label>Saat</label><input type="text" placeholder="SS:DD" id="u-saat" oninput="techSureHesapla()"></div>
+          <div class="form-group g-sure"><label>Ops (dk)</label><input type="number" id="u-sure" placeholder="90" min="10" max="600"></div>
+          <div class="form-group g-pax"><label>PAX</label><input type="number" id="u-pax" placeholder="0" min="0"></div>
+          <div class="form-group g-ekip"><label>EKİP</label><input type="number" id="u-ekip" placeholder="0" min="0"></div>
+          <div class="form-group g-uatr"><label>UATR</label><input type="text" id="u-uatr" placeholder="UATR..." oninput="syncBackak()"></div>
+          <div class="form-group g-op"><label>Operator</label><input type="text" id="u-operator" placeholder="Operator adı..." oninput="syncBackak()"></div>
+          <div class="form-group g-not"><label>Not</label><input type="text" id="u-not" placeholder="VIP, özel..."></div>
+          <div class="g-koord" style="display:flex;align-items:center;gap:8px;margin-top:2px;">
             <input type="checkbox" id="u-koordine" onchange="this._elle=true" style="accent-color:var(--accent);width:14px;height:14px;cursor:pointer;">
             <label style="margin:0;cursor:pointer;font-size:0.82rem;color:var(--muted);" for="u-koordine">🔗 KOORDİNE</label>
           </div>
@@ -568,11 +592,18 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(0,198,255,0.12)
       </div>
       <!-- İkinci bacak -->
       <div style="border:1px dashed rgba(0,198,255,0.3);border-radius:8px;padding:10px;" id="ikinci-bacak">
-        <div style="font-size:0.65rem;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-bottom:8px;" id="ikinci-bacak-title">2. Bacak</div>
-        <div class="form-grid">
-          <div class="form-group"><label>TESCİL</label><input type="text" id="u2-no" placeholder="TC-ABC" oninput="this._manualEdit=true"></div>
-          <div class="form-group"><label>Havalimanı (ICAO)</label><select id="u2-havalimanı" onchange="this._manualEdit=true;koordineFormTazele('u2')"><option value="">-- Seçin --</option></select></div>
-          <div class="form-group">
+        <div style="font-size:0.65rem;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-bottom:8px;display:flex;align-items:center;gap:8px;" id="ikinci-bacak-title">
+          2. Bacak
+          <label style="display:flex;align-items:center;gap:4px;cursor:pointer;font-weight:400;font-size:0.68rem;color:var(--muted);text-transform:none;letter-spacing:0;" title="Sadece kalkış — inişine hizmet verilmeyecek (DEPARTURE ONLY)">
+            <input type="checkbox" id="tek-bacak2-cb" onchange="tekBacakToggle(2)" style="cursor:pointer;accent-color:var(--accent);width:13px;height:13px;"> Tek Bacak
+          </label>
+        </div>
+        <div class="form-grid form-grid-bacak">
+          <div class="form-group g-no"><label>Uçuş No</label><input type="text" id="u2-no" placeholder="TK1234" oninput="this._manualEdit=true"></div>
+          <div class="form-group g-reg"><label>Tescil</label><input type="text" id="u2-reg" placeholder="9HGKM" style="text-transform:uppercase;" oninput="this._manualEdit=true"></div>
+          <div class="form-group g-yer"><label>Gideceği Yer</label><input type="text" id="u2-yer" placeholder="ICAO" maxlength="4" style="text-transform:uppercase;"></div>
+          <div class="form-group g-hav"><label>Havalimanı (ICAO)</label><select id="u2-havalimanı" onchange="this._manualEdit=true;koordineFormTazele('u2')"><option value="">-- Seçin --</option></select></div>
+          <div class="form-group g-tip">
             <label>Tip</label>
             <select id="u2-tip">
               <option value="inis">ARR (İniş)</option>
@@ -581,15 +612,15 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(0,198,255,0.12)
               <option value="tech_out">TECH Stop (Kalkış)</option>
             </select>
           </div>
-          <div class="form-group"><label>Tarih</label><input type="text" placeholder="GG.AA.YYYY" id="u2-tarih" onblur="normalizeDateInput(this);koordineFormTazele('u2')"></div>
-          <div class="form-group"><label>Uçuş Saati (24s)</label><input type="text" placeholder="SS:DD" id="u2-saat" oninput="techSureHesapla()"></div>
-          <div class="form-group"><label>Operasyon Süresi (dk)</label><input type="number" id="u2-sure" placeholder="ARR=90, DEP=120" min="10" max="600"></div>
-          <div class="form-group"><label>PAX</label><input type="number" id="u2-pax" placeholder="Yolcu sayısı" min="0"></div>
-          <div class="form-group"><label>EKİP</label><input type="number" id="u2-ekip" placeholder="Ekip sayısı" min="0"></div>
-          <div class="form-group"><label>UATR</label><input type="text" id="u2-uatr" placeholder="UATR kodu..." oninput="this._manualEdit=true"></div>
-          <div class="form-group"><label>Operator</label><input type="text" id="u2-operator" placeholder="Operator adı..."></div>
-          <div class="form-group"><label>Not</label><input type="text" id="u2-not" placeholder="VIP, özel..."></div>
-          <div style="display:flex;align-items:center;gap:8px;margin-top:2px;">
+          <div class="form-group g-tar"><label>Tarih</label><input type="text" placeholder="GG.AA.YYYY" id="u2-tarih" onblur="normalizeDateInput(this);koordineFormTazele('u2')"></div>
+          <div class="form-group g-saat"><label>Saat</label><input type="text" placeholder="SS:DD" id="u2-saat" oninput="techSureHesapla()"></div>
+          <div class="form-group g-sure"><label>Ops (dk)</label><input type="number" id="u2-sure" placeholder="120" min="10" max="600"></div>
+          <div class="form-group g-pax"><label>PAX</label><input type="number" id="u2-pax" placeholder="0" min="0"></div>
+          <div class="form-group g-ekip"><label>EKİP</label><input type="number" id="u2-ekip" placeholder="0" min="0"></div>
+          <div class="form-group g-uatr"><label>UATR</label><input type="text" id="u2-uatr" placeholder="UATR..." oninput="this._manualEdit=true"></div>
+          <div class="form-group g-op"><label>Operator</label><input type="text" id="u2-operator" placeholder="Operator adı..." oninput="this._manualEdit=true"></div>
+          <div class="form-group g-not"><label>Not</label><input type="text" id="u2-not" placeholder="VIP, özel..."></div>
+          <div class="g-koord" style="display:flex;align-items:center;gap:8px;margin-top:2px;">
             <input type="checkbox" id="u2-koordine" onchange="this._elle=true" style="accent-color:var(--accent);width:14px;height:14px;cursor:pointer;">
             <label style="margin:0;cursor:pointer;font-size:0.82rem;color:var(--muted);" for="u2-koordine">🔗 KOORDİNE</label>
           </div>
@@ -1374,7 +1405,9 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(0,198,255,0.12)
       <div>
         <div style="font-size:0.75rem;color:var(--accent);font-weight:700;margin-bottom:8px;letter-spacing:.05em;" id="ue-leg1-title">1. BACAK — İNİŞ (ARR)</div>
         <div class="form-grid" id="ue-leg1-grid">
-          <div class="form-group"><label>TESCİL</label><input type="text" id="ue-no"></div>
+          <div class="form-group"><label>Uçuş No</label><input type="text" id="ue-no"></div>
+          <div class="form-group"><label>Tescil</label><input type="text" id="ue-reg" placeholder="9HGKM" style="text-transform:uppercase;"></div>
+          <div class="form-group"><label>Geldiği / Gideceği Yer</label><input type="text" id="ue-yer" placeholder="ICAO" maxlength="4" style="text-transform:uppercase;"></div>
           <div class="form-group"><label>Havalimanı (ICAO)</label><select id="ue-havalimanı" onchange="const e2=document.getElementById('ue2-havalimanı');if(e2)e2.value=this.value;"></select></div>
           <div class="form-group"><label>Tip</label><select id="ue-tip"><option value="inis">ARR (İniş)</option><option value="kalkis">DEP (Kalkış)</option><option value="tech_in">TECH Stop (İniş)</option><option value="tech_out">TECH Stop (Kalkış)</option></select></div>
           <div class="form-group"><label>Tarih</label><input type="text" placeholder="GG.AA.YYYY" id="ue-tarih" onblur="normalizeDateInput(this)"></div>
@@ -1403,7 +1436,9 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(0,198,255,0.12)
           </label>
         </div>
         <div class="form-grid">
-          <div class="form-group"><label>TESCİL</label><input type="text" id="ue2-no"></div>
+          <div class="form-group"><label>Uçuş No</label><input type="text" id="ue2-no"></div>
+          <div class="form-group"><label>Tescil</label><input type="text" id="ue2-reg" placeholder="9HGKM" style="text-transform:uppercase;"></div>
+          <div class="form-group"><label>Geldiği / Gideceği Yer</label><input type="text" id="ue2-yer" placeholder="ICAO" maxlength="4" style="text-transform:uppercase;"></div>
           <div class="form-group"><label>Havalimanı (ICAO)</label><select id="ue2-havalimanı"></select></div>
           <div class="form-group"><label>Tip</label><select id="ue2-tip"><option value="inis">ARR (İniş)</option><option value="kalkis">DEP (Kalkış)</option><option value="tech_in">TECH Stop (İniş)</option><option value="tech_out">TECH Stop (Kalkış)</option></select></div>
           <div class="form-group"><label>Tarih</label><input type="text" placeholder="GG.AA.YYYY" id="ue2-tarih" onblur="normalizeDateInput(this)"></div>
@@ -2016,25 +2051,35 @@ function tipDegisti(){
 }
 
 // Tek bacak checkbox toggle (yeni uçuş formu)
-function tekBacakToggle(){
-  const cb=document.getElementById('tek-bacak-cb');
-  const ikinci=document.getElementById('ikinci-bacak');
-  if(!ikinci) return;
-  if(cb.checked){
-    ikinci.style.opacity='0.35';
-    ikinci.style.pointerEvents='none';
-    document.getElementById('ucus-double-grid').style.gridTemplateColumns='1fr';
-  } else {
-    ikinci.style.opacity='1';
-    ikinci.style.pointerEvents='';
-    document.getElementById('ucus-double-grid').style.gridTemplateColumns='1fr 1fr';
+/* Tek Bacak — iki kutucuk ayni anda secili olamaz.
+   1. bacaktaki secili: ARRIVAL ONLY (kalkisa hizmet yok) -> 2. bacak kapali
+   2. bacaktaki secili: DEPARTURE ONLY (inise hizmet yok) -> 1. bacak kapali
+   Kutucuklar baslik satirinda oldugu icin kapali bacakta da tiklanabilir;
+   boylece isaret her zaman geri alinabilir.                              */
+function tekBacakToggle(hangi){
+  const cb1=document.getElementById('tek-bacak-cb');
+  const cb2=document.getElementById('tek-bacak2-cb');
+  const b1 =document.getElementById('birinci-bacak');
+  const b2 =document.getElementById('ikinci-bacak');
+  const grid=document.getElementById('ucus-double-grid');
+  if(!cb1||!cb2||!b1||!b2) return;
+  if(hangi===1 && cb1.checked) cb2.checked=false;
+  if(hangi===2 && cb2.checked) cb1.checked=false;
+
+  function ayarla(panel, pasif){
+    panel.style.opacity = pasif ? '0.4' : '1';
+    const alanlar = panel.querySelector('.form-grid-bacak');
+    if(alanlar) alanlar.style.pointerEvents = pasif ? 'none' : '';
   }
+  ayarla(b2, cb1.checked);     /* 1. bacak tek ise 2. bacak kapanir */
+  ayarla(b1, cb2.checked);     /* 2. bacak tek ise 1. bacak kapanir */
+  if(grid) grid.style.gridTemplateColumns = (cb1.checked||cb2.checked) ? '1fr' : '1fr 1fr';
 }
 
 // Edit modal'da 2. bacağı devre dışı bırakma
 function ueLeg2DisableToggle(){
   const cb=document.getElementById('ue-leg2-disable-cb');
-  const fields=['ue2-no','ue2-havalimanı','ue2-tip','ue2-tarih','ue2-saat','ue2-sure','ue2-pax','ue2-ekip','ue2-uatr','ue2-not','ue2-personel'];
+  const fields=['ue2-no','ue2-reg','ue2-yer','ue2-havalimanı','ue2-tip','ue2-tarih','ue2-saat','ue2-sure','ue2-pax','ue2-ekip','ue2-uatr','ue2-not','ue2-personel'];
   const disabled=cb.checked;
   fields.forEach(id=>{const el=document.getElementById(id);if(el){el.disabled=disabled;el.style.opacity=disabled?'0.4':'1';}});
   // Çerçeve rengini değiştir
@@ -2043,6 +2088,16 @@ function ueLeg2DisableToggle(){
 }
 
 // 1. bacaktan 2. bacağa uçuş no / havalimanı / UATR kopyala
+/* Tablolarda TESCIL sutunu: gercek tescil varsa onu goster, yoksa ucus no.
+   Ikisi de varsa ucus no altta kucuk puntoyla kalir — bilgi kaybolmasin. */
+function ucTescilHucresi(u){
+  const reg=(u.reg||'').trim(), no=(u.ucusNo||'').trim();
+  const ust=reg||no||'-';
+  const alt=(reg&&no&&reg!==no)?no:'';
+  return `<strong style="font-family:'Noto Sans Mono',monospace;font-size:0.88rem">${ust}</strong>`+
+         (alt?`<div style="font-family:'Noto Sans Mono',monospace;font-size:0.70rem;color:var(--muted);">${alt}</div>`:'');
+}
+
 function syncBackak(){
   const no=document.getElementById('u-no').value;
   const hv=document.getElementById('u-havalimanı').value;
@@ -2053,6 +2108,14 @@ function syncBackak(){
   if(el2no&&!el2no._manualEdit) el2no.value=no;
   if(el2hv&&!el2hv._manualEdit) el2hv.value=hv;
   if(el2uatr&&!el2uatr._manualEdit) el2uatr.value=uatr;
+  /* Tescil iki bacakta da ayni ucaktir — elle degistirilmediyse kopyalanir */
+  const el2reg=document.getElementById('u2-reg');
+  const reg=(document.getElementById('u-reg')||{}).value||'';
+  if(el2reg&&!el2reg._manualEdit) el2reg.value=reg;
+  /* Operator de ayni firmadir — elle degistirilene kadar sol taraftakini izler */
+  const el2op=document.getElementById('u2-operator');
+  const op=(document.getElementById('u-operator')||{}).value||'';
+  if(el2op&&!el2op._manualEdit) el2op.value=op;
 }
 
 // ============================================================
@@ -4287,42 +4350,69 @@ function ucakEkleVeAta(){
     const koordKutu=document.getElementById(pfx+'-koordine');
     const koordine=!!(koordKutu&&koordKutu.checked);
     const koordineManuel=!!(koordKutu&&koordKutu._elle);
-    return{no,icao,tip,tarih,saat,sure,pax:pax?parseInt(pax):null,ekip:ekip?parseInt(ekip):null,uatr,not,operator,_koordine:koordine,_koordineManuel:koordineManuel};
+    /* GELDIGI YER / GIDECEGI YER — ucusun diger ucundaki meydan */
+    const yer=(document.getElementById(pfx+'-yer')?.value||'')
+              .trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
+    /* TESCIL — CHECKLIST REG sutunu bunu kullanir (ucus no degil) */
+    const reg=(document.getElementById(pfx+'-reg')?.value||'')
+              .trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
+    return{no,icao,tip,tarih,saat,sure,pax:pax?parseInt(pax):null,ekip:ekip?parseInt(ekip):null,uatr,not,operator,yer,reg,_koordine:koordine,_koordineManuel:koordineManuel};
   }
 
-  const b1=getOne('u');if(!b1)return;
-  const{bas:bas1,bit:bit1}=opZaman({tip:b1.tip,saat:b1.saat,sure:b1.sure});
-  if(!b1._koordineManuel) b1._koordine=koordineGerekliMi(b1.icao,b1.tarih);
-  const s1=atamaBul(b1.icao,b1.tarih,bas1,bit1,null,!!b1._koordine);
-  const ucak1={id:Date.now().toString(),ucusNo:b1.no,havalimanıICAO:b1.icao,tip:b1.tip,tarih:b1.tarih,saat:b1.saat,sure:b1.sure,pax:b1.pax,ekip:b1.ekip,uatr:b1.uatr,operator:b1.operator||'',not:b1.not,atananPersonelId:s1?s1.pId:null,_koordine:!!b1._koordine,_koordineManuel:!!b1._koordineManuel};
-  U.push(ucak1);
+  /* Nereden/nereye bilgisini ucusa isle — FW den gelen kayitlarla ayni
+     bicimde, boylece A/P sutunu ve ichat permi kontrolu calisir.      */
+  function yerAta(o,b){
+    if(b.tip==='inis'||b.tip==='tech_in'){ o._from=b.yer||''; o._to=b.icao||''; }
+    else                                 { o._from=b.icao||''; o._to=b.yer||''; }
+    o._ichat = /^LT/.test(o._from) && /^LT/.test(o._to);
+  }
 
+  /* Hangi bacaklar girilecek?
+     1. bacaktaki Tek Bacak -> sadece 1. bacak (ARRIVAL ONLY)
+     2. bacaktaki Tek Bacak -> sadece 2. bacak (DEPARTURE ONLY)        */
+  const sadece1=!!document.getElementById('tek-bacak-cb')?.checked;
+  const sadece2=!!document.getElementById('tek-bacak2-cb')?.checked;
+
+  let b1=null, ucak1=null, s1=null, bas1=0, bit1=0;
   let msg='';
-  const tipStr1=tipLabel(b1.tip);
-  if(s1&&s1.warn)msg+=`<div class="alert alert-warning" style="cursor:pointer" onclick="flashUcakRow('${ucak1.id}','danger')">⚠️ <strong>${b1.no}</strong> ${tipStr1} → <strong>${s1.pAd}</strong>. Uyarı: ${s1.warn}</div>`;
-  else if(s1)msg+=`<div class="alert alert-success" style="cursor:pointer" onclick="flashUcakRow('${ucak1.id}','success')">✅ <strong>${b1.no}</strong> ${tipStr1} (${b1.icao}) → <strong>${s1.pAd}</strong> Op: ${m2s(bas1)}–${m2s(bit1)}</div>`;
-  if(s1?.zorunluUyari)msg+=`<div class="alert alert-danger" style="cursor:pointer;font-size:0.75rem" onclick="flashUcakRow('${ucak1.id}','danger')">${s1.zorunluUyari}</div>`;
-  else if(!s1)msg+=`<div class="alert alert-danger" style="cursor:pointer" onclick="flashUcakRow('${ucak1.id}','danger')">⚠️ <strong>${b1.no}</strong> ${tipStr1} için uygun personel bulunamadı!</div>`;
 
-  // 2. bacak — tek bacak seçiliyse atla
-  const tekBacak=document.getElementById('tek-bacak-cb')?.checked;
-  if(!tekBacak && document.getElementById('u2-no').value.trim()){
+  if(!sadece2){
+    b1=getOne('u');if(!b1)return;
+    ({bas:bas1,bit:bit1}=opZaman({tip:b1.tip,saat:b1.saat,sure:b1.sure}));
+    if(!b1._koordineManuel) b1._koordine=koordineGerekliMi(b1.icao,b1.tarih);
+    s1=atamaBul(b1.icao,b1.tarih,bas1,bit1,null,!!b1._koordine);
+    ucak1={id:Date.now().toString(),ucusNo:b1.no,reg:b1.reg||'',havalimanıICAO:b1.icao,tip:b1.tip,tarih:b1.tarih,saat:b1.saat,sure:b1.sure,pax:b1.pax,ekip:b1.ekip,uatr:b1.uatr,operator:b1.operator||'',not:b1.not,atananPersonelId:s1?s1.pId:null,_koordine:!!b1._koordine,_koordineManuel:!!b1._koordineManuel};
+    yerAta(ucak1,b1);
+    U.push(ucak1);
+
+    const tipStr1=tipLabel(b1.tip);
+    if(s1&&s1.warn)msg+=`<div class="alert alert-warning" style="cursor:pointer" onclick="flashUcakRow('${ucak1.id}','danger')">⚠️ <strong>${b1.no}</strong> ${tipStr1} → <strong>${s1.pAd}</strong>. Uyarı: ${s1.warn}</div>`;
+    else if(s1)msg+=`<div class="alert alert-success" style="cursor:pointer" onclick="flashUcakRow('${ucak1.id}','success')">✅ <strong>${b1.no}</strong> ${tipStr1} (${b1.icao}) → <strong>${s1.pAd}</strong> Op: ${m2s(bas1)}–${m2s(bit1)}</div>`;
+    if(s1?.zorunluUyari)msg+=`<div class="alert alert-danger" style="cursor:pointer;font-size:0.75rem" onclick="flashUcakRow('${ucak1.id}','danger')">${s1.zorunluUyari}</div>`;
+    else if(!s1)msg+=`<div class="alert alert-danger" style="cursor:pointer" onclick="flashUcakRow('${ucak1.id}','danger')">⚠️ <strong>${b1.no}</strong> ${tipStr1} için uygun personel bulunamadı!</div>`;
+  }
+
+  // 2. bacak — 1. bacakta "Tek Bacak" seçiliyse atla
+  if(!sadece1 && (sadece2 || document.getElementById('u2-no').value.trim())){
     const b2=getOne('u2');
+    if(!b2 && sadece2){ toast('2. bacak bilgilerini girin!','danger'); return; }
     if(b2){
       if(!b2._koordineManuel) b2._koordine=koordineGerekliMi(b2.icao,b2.tarih);
       const{bas:bas2,bit:bit2}=opZaman({tip:b2.tip,saat:b2.saat,sure:b2.sure});
       // TECH çiftiyse 1. bacakla aynı personeli ata (otomatik, düzenlenebilir)
+      const tech1 = !!(b1 && isTech(b1.tip));
       let s2;
-      if(isTech(b1.tip)&&ucak1.atananPersonelId){
+      if(tech1&&ucak1.atananPersonelId){
         const p=P.find(x=>x.id===ucak1.atananPersonelId);
         s2={pId:ucak1.atananPersonelId,pAd:p?`${p.ad} ${p.soyad}`:'?',warn:null};
       } else {
         // 1. bacağa atanan kişiyi skip listesine ekle (aynı anda iki uçuşta olamaz)
-        const skipForS2=[ucak1.id].concat(ucak1.atananPersonelId?[]:[]);
+        const skipForS2=ucak1?[ucak1.id]:[];
         s2=atamaBul(b2.icao,b2.tarih,bas2,bit2,skipForS2,!!b2._koordine);
       }
-      const ucak2={id:(Date.now()+1).toString(),ucusNo:b2.no,havalimanıICAO:b2.icao,tip:b2.tip,tarih:b2.tarih,saat:b2.saat,sure:b2.sure,pax:b2.pax,ekip:b2.ekip,uatr:b2.uatr,operator:b2.operator||'',not:b2.not,atananPersonelId:s2?s2.pId:null,techPairId:isTech(b1.tip)?ucak1.id:null,_koordine:!!b2._koordine,_koordineManuel:!!b2._koordineManuel};
-      if(isTech(b1.tip))ucak1.techPairId=ucak2.id;
+      const ucak2={id:(Date.now()+1).toString(),ucusNo:b2.no,reg:b2.reg||'',havalimanıICAO:b2.icao,tip:b2.tip,tarih:b2.tarih,saat:b2.saat,sure:b2.sure,pax:b2.pax,ekip:b2.ekip,uatr:b2.uatr,operator:b2.operator||'',not:b2.not,atananPersonelId:s2?s2.pId:null,techPairId:tech1?ucak1.id:null,_koordine:!!b2._koordine,_koordineManuel:!!b2._koordineManuel};
+      yerAta(ucak2,b2);
+      if(tech1)ucak1.techPairId=ucak2.id;
       U.push(ucak2);
       const tipStr2=tipLabel(b2.tip);
       if(s2&&s2.warn)msg+=`<div class="alert alert-warning" style="cursor:pointer" onclick="flashUcakRow('${ucak2.id}','danger')">⚠️ <strong>${b2.no}</strong> ${tipStr2} → <strong>${s2.pAd}</strong>. Uyarı: ${s2.warn}</div>`;
@@ -4339,10 +4429,10 @@ function ucakEkleVeAta(){
   clearTimeout(sonucEl._timer);
   sonucEl._timer=setTimeout(()=>{sonucEl.innerHTML='';},6000);
   // Formu temizle
-  ['u-no','u-saat','u-not','u-uatr','u-operator','u2-no','u2-saat','u2-not','u2-uatr','u2-operator'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
+  ['u-no','u-reg','u-yer','u-saat','u-not','u-uatr','u-operator','u2-no','u2-reg','u2-yer','u2-saat','u2-not','u2-uatr','u2-operator'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
   ['u-sure','u-pax','u-ekip','u2-sure','u2-pax','u2-ekip'].forEach(id=>document.getElementById(id).value='');
   // 2. bacak manuel edit flag'lerini sıfırla
-  ['u2-no','u2-havalimanı','u2-uatr'].forEach(id=>{const el=document.getElementById(id);if(el)el._manualEdit=false;});
+  ['u2-no','u2-reg','u2-havalimanı','u2-uatr','u2-operator'].forEach(id=>{const el=document.getElementById(id);if(el)el._manualEdit=false;});
   ['u-koordine','u2-koordine'].forEach(id=>{const el=document.getElementById(id);if(el){el._elle=false;el.checked=false;}});
   koordineFormTazele('u'); koordineFormTazele('u2');
   renderAll();
@@ -4386,6 +4476,11 @@ function fillUcakEditForm(pfx,u){
   document.getElementById(pfx+'-not').value=u.not||'';
   const opEl=document.getElementById(pfx+'-operator');
   if(opEl) opEl.value=u.operator||'';
+  /* Tescil ve ucusun diger ucundaki meydan — inis ise _from, kalkis ise _to */
+  const regEl=document.getElementById(pfx+'-reg');
+  if(regEl) regEl.value=u.reg||'';
+  const yerEl=document.getElementById(pfx+'-yer');
+  if(yerEl) yerEl.value=(u.tip==='inis'||u.tip==='tech_in')?(u._from||''):(u._to||'');
   // Havalimanı — refreshSelects zaten openUcakEdit'te çağrıldı, sadece değeri set et
   const hvEl=document.getElementById(pfx+'-havalimanı');
   if(hvEl) hvEl.value=u.havalimanıICAO||'';
@@ -4496,7 +4591,7 @@ function openUcakEdit(id){
         // ue2-id'yi BOŞ bırak — ucakGuncelleHepsi yeni kayıt oluşturacak
         document.getElementById('ue2-id').value='';
         // Boş formu hazırla
-        ['ue2-no','ue2-saat','ue2-not'].forEach(x=>{const el=document.getElementById(x);if(el)el.value='';});
+        ['ue2-no','ue2-reg','ue2-yer','ue2-saat','ue2-not'].forEach(x=>{const el=document.getElementById(x);if(el)el.value='';});
         ['ue2-sure','ue2-pax','ue2-ekip'].forEach(x=>{const el=document.getElementById(x);if(el)el.value='';});
         // UATR: 1. bacaktan kopyala
         const uatr1=document.getElementById('ue-uatr').value;
@@ -4563,6 +4658,17 @@ function ucakGuncellePfx(pfx, forceUpdate=false){
   }
   u.ucusNo=document.getElementById(pfx+'-no').value.trim().toUpperCase();
   u.havalimanıICAO=document.getElementById(pfx+'-havalimanı').value;
+  /* Tescil ve diger uc — CHECKLIST REG ve A/P sutunlari bunlari okur */
+  const regEl=document.getElementById(pfx+'-reg');
+  if(regEl) u.reg=regEl.value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
+  const yerEl=document.getElementById(pfx+'-yer');
+  if(yerEl){
+    const yer=yerEl.value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
+    const icao=document.getElementById(pfx+'-havalimanı').value||'';
+    if(newTip==='inis'||newTip==='tech_in'){ u._from=yer; u._to=icao; }
+    else                                   { u._from=icao; u._to=yer; }
+    u._ichat=/^LT/.test(u._from||'') && /^LT/.test(u._to||'');
+  }
   // Tip değiştiyse manuel bayrak
   if(u.tip!==newTip) u._manuelTip=true;
   u.tip=newTip;u.tarih=newTarih;u.saat=newSaat;
@@ -4637,7 +4743,7 @@ function ucakGuncelleHepsi(){
     const tarih2=getDateVal('ue2-tarih');
     const saat2=normTime(document.getElementById('ue2-saat').value);
     const sure2Raw=document.getElementById('ue2-sure').value;
-    if(!no2){toast('2. bacak: tescil zorunlu!','danger');return;}
+    if(!no2){toast('2. bacak: uçuş no zorunlu!','danger');return;}
     if(!icao2){toast('2. bacak: Havalimanı seçin!','danger');return;}
     if(!tarih2||!saat2||!validTime(saat2)){toast('2. bacak: Tarih ve saat zorunlu!','danger');return;}
     const sure2=sure2Raw?parseInt(sure2Raw):((tip2==='inis'||tip2==='tech_in')?90:120);
@@ -4657,9 +4763,17 @@ function ucakGuncelleHepsi(){
       const s2=atamaBul(icao2,tarih2,b2,bt2,[u1.id,newId2],koordineGerekliMi(icao2,tarih2));
       atanan2=s2?s2.pId:null;
     }
-    const yeniU2={id:newId2,ucusNo:no2,havalimanıICAO:icao2,tip:tip2,tarih:tarih2,saat:saat2,sure:sure2,
+    /* Tescil ve diger uc — bos birakilirsa 1. bacaktan devralinir */
+    const reg2=(document.getElementById('ue2-reg')?.value||'').trim().toUpperCase()
+                 .replace(/[^A-Z0-9]/g,'') || (u1.reg||'');
+    const yer2=(document.getElementById('ue2-yer')?.value||'').trim().toUpperCase()
+                 .replace(/[^A-Z0-9]/g,'');
+    const from2=(tip2==='inis'||tip2==='tech_in')?yer2:icao2;
+    const to2  =(tip2==='inis'||tip2==='tech_in')?icao2:yer2;
+    const yeniU2={id:newId2,ucusNo:no2,reg:reg2,havalimanıICAO:icao2,tip:tip2,tarih:tarih2,saat:saat2,sure:sure2,
       pax:pax2!==''?parseInt(pax2):null,ekip:ekip2?parseInt(ekip2):null,
       uatr:uatr2,not:not2,atananPersonelId:atanan2,
+      _from:from2,_to:to2,_ichat:/^LT/.test(from2)&&/^LT/.test(to2),
       _koordine:koordineGerekliMi(icao2,tarih2),
       techPairId:isTechPair2?u1.id:null};
     if(isTechPair2) u1.techPairId=newId2;
@@ -4678,6 +4792,10 @@ function ucakGuncelleHepsi(){
     const no1=document.getElementById('ue-no').value.trim().toUpperCase();
     if(uatr1){ document.getElementById('ue2-uatr').value=uatr1; }
     if(no1){ document.getElementById('ue2-no').value=no1; }
+    /* Tescil bos kaldiysa 1. bacaktakini kullan — ayni ucak */
+    const reg1=(document.getElementById('ue-reg')?.value||'').trim();
+    const reg2El=document.getElementById('ue2-reg');
+    if(reg1 && reg2El && !reg2El.value.trim()) reg2El.value=reg1;
     ucakGuncellePfx('ue2', true);
   }
 
@@ -5029,7 +5147,7 @@ function renderUcakTable(){
     const ucHvRenk=icaoRenk(u.havalimanıICAO);
     return `<tr data-ucak-id="${u.id}">
       <td style="font-family:'Noto Sans Mono',monospace;font-size:0.88rem;color:var(--warning);font-weight:700">${u.uatr||'-'}</td>
-      <td><strong style="font-family:'Noto Sans Mono',monospace;font-size:0.88rem">${u.ucusNo}</strong></td>
+      <td>${ucTescilHucresi(u)}</td>
       <td style="font-size:0.82rem;color:var(--text);max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${u.operator||''}">${u.operator||'—'}</td>
       <td style="font-family:'Noto Sans Mono',monospace;font-size:0.88rem;font-weight:700;color:${ucHvRenk}">${u.havalimanıICAO||'-'}</td>
       <td>${tipLabel(u.tip)}</td>
@@ -5293,7 +5411,7 @@ function renderDashboard(){
       const dbHvRenk=icaoRenk(u.havalimanıICAO);
       return `<tr>
         <td style="font-family:'Noto Sans Mono',monospace;font-size:0.88rem;color:var(--warning);font-weight:700">${u.uatr||'-'}</td>
-        <td><strong style="font-family:'Noto Sans Mono',monospace;font-size:0.88rem">${u.ucusNo}</strong></td>
+        <td>${ucTescilHucresi(u)}</td>
         <td style="font-family:'Noto Sans Mono',monospace;font-size:0.88rem;font-weight:700;color:${dbHvRenk}">${u.havalimanıICAO||'-'}</td>
         <td>${tipLabel(u.tip)}</td>
         <td style="font-size:0.88rem;font-weight:700">${fmtDate(u.tarih)} ${u.saat}</td>
@@ -12296,7 +12414,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '7.9.4';
+const APP_SURUM = '7.9.5';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
