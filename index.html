@@ -2009,10 +2009,12 @@ function shiftColor(bas,bit){
   // Koyu fon üzerine açık yazı değil; dolu parlak yeşil üzerine koyu yazı.
   // Böylece 09-18 gibi gündüz vardiyalarından ilk bakışta ayrılır.
   if(bh>=1&&bh<=8) return{bg:'#22c55e',fg:'#052e16',border:'#4ade80'};
-  // 09:00–10:59 başlangıç → TEAL (09-18, 10-19)
-  if(bh>=9&&bh<=10) return{bg:'#134e4a',fg:'#ccfbf1',border:'#0f766e'};
-  // 11:00–15:59 başlangıç → KOYU YEŞİL (11-20, 12-21, 13-22, 14-23, 15-24)
-  if(bh>=11&&bh<=15) return{bg:'#15803d',fg:'#f0fdf4',border:'#22c55e'};
+  // 09:00 başlangıç → TEAL (09-18)
+  if(bh===9) return{bg:'#134e4a',fg:'#ccfbf1',border:'#0f766e'};
+  // 10:00 başlangıç → KOYU YEŞİL (10-19) — eskiden 11-20'nin rengiydi
+  if(bh===10) return{bg:'#15803d',fg:'#f0fdf4',border:'#22c55e'};
+  // 11:00–15:59 başlangıç → AÇIK SARI (11-20, 12-21, 13-22, 14-23, 15-24)
+  if(bh>=11&&bh<=15) return{bg:'#fde68a',fg:'#3f2d00',border:'#fbbf24'};
   // 16:00+ başlangıç VEYA gece geçen → PEMBEkoyu gül kurusu
   if(bh>=16||geceGeciyorMu) return{bg:'#9d174d',fg:'#fce7f3',border:'#831843'};
   // Varsayılan
@@ -8220,8 +8222,8 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '7.9.0';
-const SURUM_TARIH = '04.12.2026';
+const APP_SURUM = '7.9.1';
+const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
 
