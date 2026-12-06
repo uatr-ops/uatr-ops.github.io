@@ -1,1 +1,1 @@
-{"surum": "7.9.2", "tarih": "06.12.2026", "notlar": "Ucuslar ve vardiyalar ayri Firestore belgelerine alindi (1 MB sinirina karsi). Ucuslara tescil, kalkis/varis meydani ve ichat bilgisi islendi."}
+{"surum": "7.9.3", "tarih": "06.12.2026", "notlar": "VERI sekmesine ucak ve firma evrak veritabani eklendi: Excel ile toplu yukleme, bitis tarihi takibi, bulut paylasimi."}

@@ -808,6 +808,57 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(0,198,255,0.12)
 
 <!-- VERİ -->
 <div class="page" id="page-transfer">
+
+  <!-- ============ FIRMA VE UCAK EVRAK GUNCELLEME ============ -->
+  <div class="card">
+    <div class="card-title">📄 FIRMA VE UCAKLARIN VERILERINI GUNCELLE</div>
+    <p style="font-size:0.8rem;color:var(--muted);margin-bottom:10px;">
+      Firma ve uçak evraklarının geçerlilik tarihlerini içeren <strong>.xlsx</strong> dosyalarını yükleyin.
+      Dosyanın firma mı uçak mı olduğu <strong>başlık satırından</strong> anlaşılır, sütun sırası önemli değildir.
+      Çok sayfalı dosyalarda tüm sayfalar okunur.
+    </p>
+    <div class="transfer-box" id="ev-drop"
+         onclick="document.getElementById('ev-input').click()">
+      <div style="font-size:1.6rem;margin-bottom:5px;">📄</div>
+      <div style="font-weight:700;font-size:0.85rem;">Tıkla veya dosyayı buraya sürükle</div>
+      <div style="font-size:0.74rem;color:var(--muted);margin-top:4px;">.xlsx · .csv — birden fazla dosya seçebilirsiniz</div>
+    </div>
+    <input type="file" id="ev-input" accept=".xlsx,.csv" multiple style="display:none" onchange="evDosyaSec(this)">
+    <div id="ev-durum" style="font-size:0.82rem;min-height:18px;margin-top:8px;"></div>
+    <div id="ev-onizleme" style="display:none;margin-top:10px;"></div>
+
+    <div style="display:flex;gap:6px;margin:16px 0 10px;border-bottom:1px solid var(--border);padding-bottom:9px;flex-wrap:wrap;">
+      <button class="sub-tab-btn active" id="evtab-ucak" onclick="evSekme('ucak')">✈️ Uçaklar (<span id="ev-ucak-sayi">0</span>)</button>
+      <button class="sub-tab-btn" id="evtab-firma" onclick="evSekme('firma')">🏢 Firmalar (<span id="ev-firma-sayi">0</span>)</button>
+      <div style="margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <input type="text" id="ev-ara" placeholder="Tescil, firma, tip ara…" oninput="evRender()"
+               style="padding:7px 10px;border-radius:6px;border:1px solid var(--border);
+                      background:var(--surface2);color:var(--text);font-size:0.82rem;width:210px;">
+        <select id="ev-suzgec" onchange="evRender()"
+                style="padding:7px 10px;border-radius:6px;border:1px solid var(--border);
+                       background:var(--surface2);color:var(--text);font-size:0.82rem;">
+          <option value="tumu">Tümü</option>
+          <option value="sorunlu">Süresi dolmuş + yaklaşanlar</option>
+          <option value="dolmus">Sadece süresi dolmuş</option>
+          <option value="yaklasan">Sadece yaklaşanlar</option>
+        </select>
+        <button class="btn btn-outline" onclick="evYeniKayit()">➕ Elle ekle</button>
+        <button class="btn btn-outline" id="ev-liste-dugme" onclick="evListeAcKapa()">▼ Listeyi gizle</button>
+      </div>
+    </div>
+    <div id="ev-liste">
+      <div id="ev-uyari" style="margin-bottom:10px;"></div>
+      <div style="overflow-x:auto;">
+        <table class="data-table" id="ev-table" style="min-width:1050px;">
+          <thead id="ev-thead"></thead><tbody id="ev-tbody"></tbody>
+        </table>
+      </div>
+      <div id="ev-bos" style="padding:18px;text-align:center;color:var(--muted);">
+        Kayıt yok. Yukarıdan Excel dosyası yükleyin ya da <b>➕ Elle ekle</b> ile girin.
+      </div>
+    </div>
+  </div>
+
   <div class="card">
     <div class="card-title">📤 Verileri Dışa Aktar</div>
     <p style="font-size:0.8rem;color:var(--muted);margin-bottom:10px;">Tüm verilerini <strong>.json</strong> dosyasına indirir.</p>
@@ -1482,6 +1533,7 @@ function save(){
 // UTILS
 // ============================================================
 function showPage(p,el){
+  if(p==='transfer' && typeof evBaslat==='function') setTimeout(evBaslat,0);
   // Roster: active eklenmeden ÖNCE kontrol et — her tıklamada scroll sıfırla
   if(p==='roster') window._rosterScrolled=false;
   document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
@@ -6523,6 +6575,9 @@ function vardiyaOnar(){
   try{ localStorage.removeItem('gs_link'); }catch(e){}
   const now=new Date();CY=now.getFullYear();CM=now.getMonth();
   initDefaultVT();
+  // Firma/uçak evrak modülü
+  if(typeof evListeDurumunuYukle === 'function') evListeDurumunuYukle();
+  setTimeout(function(){ if(typeof evBaslat==='function') evBaslat(); }, 0);
   setDateVal('u-tarih',todayStr());
   setDateVal('u2-tarih',todayStr());
   tipDegisti();
@@ -7632,7 +7687,11 @@ function fbYazmaKilidiAc(){
 var OM_PARCALAR = [
   { son:'',   alanlar:['P','VT','CFG','KARTLAR','H'] },
   { son:'_u', alanlar:['U'] },
-  { son:'_v', alanlar:['V'] }
+  { son:'_v', alanlar:['V'] },
+  /* Ucak ve firma evrak veritabani — herkes ayni listeyi gorsun diye
+     buluta da yazilir. BOSKEN YAZILMAZ: verisi olmayan bir tarayici
+     acildiginda ortak listeyi silmesin.                              */
+  { son:'_ev', alanlar:['EVU','EVF'], bosYazma:true }
 ];
 /* Bir parca belgesi gercekten okundu mu — okunmadiysa eski belgedeki
    kopya kullanilmaya devam eder.                                      */
@@ -7643,6 +7702,8 @@ function omVeriAl(ad){
     case 'P': return P;  case 'V': return V;  case 'U': return U;
     case 'H': return H;  case 'VT': return VT;
     case 'CFG': return CFG;  case 'KARTLAR': return KARTLAR;
+    case 'EVU': return (typeof EVU!=='undefined') ? EVU : {};
+    case 'EVF': return (typeof EVF!=='undefined') ? EVF : {};
   }
   return null;
 }
@@ -7651,11 +7712,20 @@ function omVeriYaz(ad, deger){
     case 'P': P=deger; break;  case 'V': V=deger; break;  case 'U': U=deger; break;
     case 'H': H=deger; break;  case 'VT': VT=deger; break;
     case 'CFG': CFG=deger; break;  case 'KARTLAR': KARTLAR=deger; break;
+    case 'EVU': EVU=deger;
+      try{ localStorage.setItem('v5_evu', JSON.stringify(EVU)); }catch(e){}
+      break;
+    case 'EVF': EVF=deger;
+      try{ localStorage.setItem('v5_evf', JSON.stringify(EVF)); }catch(e){}
+      break;
   }
 }
 function omGecerliMi(ad, x){
   if(x===null || x===undefined) return false;
   if(ad==='CFG') return typeof x==='object' && Object.keys(x).length>0;
+  /* Bos gelen ucak/firma listesi kabul edilmez — mevcut veri silinmesin */
+  if(ad==='EVU' || ad==='EVF')
+    return typeof x==='object' && !Array.isArray(x) && Object.keys(x).length>0;
   return Array.isArray(x);
 }
 
@@ -7663,6 +7733,9 @@ async function fbBelgeleriYaz(){
   const db=window._fbDb;
   const zaman=Date.now();
   for(const parca of OM_PARCALAR){
+    /* Bos veriyle ortak listeyi ezme (bkz. OM_PARCALAR) */
+    if(parca.bosYazma &&
+       !parca.alanlar.some(function(ad){ return omGecerliMi(ad, omVeriAl(ad)); })) continue;
     const yuk={ ts:zaman };
     parca.alanlar.forEach(function(ad){ yuk[ad]=JSON.stringify(omVeriAl(ad)); });
     await window._fbSetDoc(window._fbDoc(db,'ops','data'+parca.son), yuk);
@@ -7799,6 +7872,10 @@ window._fbStartSync = function(){
           try{ gsTechPairBagla(); }catch(e){}
           try{ izinliAtamalariDuzelt(); }catch(e){}
           renderAll();
+          /* Ucak/firma listesi renderAll icinde degil — ayrica yenilenir */
+          if(parca.son === '_ev' && typeof evRender === 'function'){
+            try{ evRender(); }catch(e3){}
+          }
           const ind2=document.getElementById('sync-indicator');
           if(ind2){ ind2.textContent='☁ Senkronize'; ind2.style.color='#00d084'; }
         } else {
@@ -7813,6 +7890,1226 @@ window._fbStartSync = function(){
     window._omEkDinleyici.push(dur);
   });
 };
+
+/* ------------------------------------------------------------
+   TESCIL GOSTERIMI
+   Tescil her yerde TIRESIZ tutulur ve TIRESIZ gosterilir (MANFR).
+   Eslestirme, arama ve kayit hep bu bicimle yapilir.
+   ------------------------------------------------------------ */
+function tescilYaz(reg){
+  return String(reg === null || reg === undefined ? '' : reg)
+         .toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+/* ==================== FIRMA VE UCAK EVRAK MODULU ==================== */
+
+var EV_TIP_TABLOSU = [
+  /* Bombardier */
+  ['GLOBAL 7500','GL7T'], ['GLOBAL 6000','GL6T'], ['GLOBAL 5000','GL5T'],
+  ['GLOBAL EXPRESS','GLEX'], ['GLOBAL XRS','GLEX'],
+  ['CHALLENGER 350','CL35'], ['CHALLENGER 300','CL30'],
+  ['CHALLENGER 650','CL60'], ['CHALLENGER 605','CL60'],
+  ['CHALLENGER 604','CL60'], ['CHALLENGER 601','CL60'], ['CHALLENGER 600','CL60'],
+  ['LEARJET 75','LJ75'], ['LEARJET 60','LJ60'], ['LEARJET 45','LJ45'],
+  ['LEARJET 40','LJ40'], ['LEARJET 35','LJ35'],
+
+  /* Cessna Citation */
+  ['CITATION XLS','C56X'], ['CITATION EXCEL','C56X'], ['560XL','C56X'],
+  ['CITATION LONGITUDE','C700'], ['CITATION LATITUDE','C68A'],
+  ['CITATION SOVEREIGN','C680'], ['CITATION MUSTANG','C510'],
+  ['CITATION CJ4','C25C'], ['CITATION CJ3','C25B'], ['CITATION CJ2','C25A'],
+  ['CITATION CJ1','C525'], ['CITATION M2','C25M'], ['CITATION X','C750'],
+
+  /* Gulfstream */
+  ['G650','GLF6'], ['G550','GLF5'], ['G450','GLF4'], ['G280','G280'],
+  ['GULFSTREAM 650','GLF6'], ['GULFSTREAM 550','GLF5'],
+  ['GULFSTREAM 450','GLF4'], ['GULFSTREAM 5','GLF5'], ['GULFSTREAM 4','GLF4'],
+  ['GALAXY','GALX'], ['G200','GALX'],
+
+  /* Dassault Falcon */
+  ['FALCON 8X','F8X'], ['FALCON 7X','FA7X'], ['FALCON 6X','F6X'],
+  ['FALCON 2000','F2TH'], ['FALCON 900','F900'], ['FALCON 50','FA50'],
+
+  /* Embraer */
+  ['LEGACY 650','E35L'], ['LEGACY 600','E35L'], ['LEGACY 500','E550'],
+  ['LEGACY 450','E545'], ['PHENOM 300','E55P'], ['PHENOM 100','E50P'],
+  ['LINEAGE 1000','E190'],
+
+  /* Diger */
+  ['HAWKER 900','H25B'], ['HAWKER 850','H25B'], ['HAWKER 800','H25B'],
+  ['PC-24','PC24'], ['PC 24','PC24'], ['PC-12','PC12'], ['PC 12','PC12'],
+  ['KING AIR 350','B350'], ['KING AIR 200','BE20'],
+  ['ACJ319','A319'], ['ACJ320','A320'], ['BBJ2','B738'], ['BBJ','B737']
+];
+
+
+function evNrm(x){
+  return String(x === null || x === undefined ? '' : x)
+    .replace(/ /g,' ').trim().toUpperCase().replace(/\s+/g,' ');
+}
+function evMetin(x){
+  return String(x === null || x === undefined ? '' : x).replace(/ /g,' ').trim();
+}
+
+/* Baslik satirini bul ve gerekirse ALT satiriyla birlestir.
+   "Max.Takeoff" / "Weight" gibi iki satira bolunmus basliklar var; ama ilk
+   VERI satirini basliga karistirmamak gerekir. Alt satir ancak dolu hucre
+   sayisi baslik satirinin yarisindan azsa devam sayilir. */
+function evBasliklar(satirlar){
+  var anahtar = ['REGISTRATION','FIRM CODE','AIRLINE','LICENSE','AGREEMENT','SERIAL','SEATS'];
+  var bi = -1;
+  for(var r=0;r<Math.min(8, satirlar.length);r++){
+    var metin = (satirlar[r]||[]).map(function(x){ return evNrm(x); }).join(' | ');
+    for(var a=0;a<anahtar.length;a++){
+      if(metin.indexOf(anahtar[a]) >= 0){ bi = r; break; }
+    }
+    if(bi >= 0) break;
+  }
+  if(bi < 0) bi = 0;
+
+  function doluSay(r){
+    var n = 0, d = satirlar[r] || [];
+    for(var c=0;c<d.length;c++) if(evMetin(d[c])) n++;
+    return n;
+  }
+  var satirSayisi = 1;
+  if(bi + 1 < satirlar.length && doluSay(bi+1) > 0 && doluSay(bi+1) * 2 < doluSay(bi)) satirSayisi = 2;
+
+  var en = 0;
+  for(var i=bi;i<bi+satirSayisi;i++) en = Math.max(en, (satirlar[i]||[]).length);
+  var b = [];
+  for(var c2=0;c2<en;c2++){
+    var p = [];
+    for(var r2=bi;r2<bi+satirSayisi;r2++){
+      var v = evMetin((satirlar[r2]||[])[c2]);
+      if(v && isNaN(Number(v))) p.push(v);
+    }
+    b[c2] = evNrm(p.join(' '));
+  }
+  b._satir = bi;
+  return b;
+}
+
+function evBaslikBul(basliklar, kaliplar, haric){
+  for(var k=0;k<kaliplar.length;k++){
+    for(var c=0;c<basliklar.length;c++){
+      var h = basliklar[c];
+      if(!h) continue;
+      if(haric && haric.some(function(x){ return h.indexOf(x) >= 0; })) continue;
+      if(h.indexOf(kaliplar[k]) >= 0) return c;
+    }
+  }
+  return -1;
+}
+
+function evTabloTipi(basliklar){
+  var hepsi = basliklar.join(' | ');
+  if(hepsi.indexOf('REGISTRATION') >= 0) return 'ucak';
+  if(hepsi.indexOf('FIRM CODE') >= 0 || hepsi.indexOf('LICENSE EXPIRATION') >= 0) return 'firma';
+  return '';
+}
+
+/* Tarih: Excel seri numarasi ya da "3/26/2028" / "26.03.2028" / "2028-03-26" */
+function evTarih(v){
+  if(v === null || v === undefined || v === '') return null;
+  if(typeof v === 'number'){
+    if(v < 1 || v > 80000) return null;
+    var d = new Date(Date.UTC(1899,11,30) + Math.round(v) * 86400000);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  var s = evMetin(v);
+  var m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if(m) return new Date(Date.UTC(+m[1], +m[2]-1, +m[3]));
+  m = s.match(/^(\d{1,2})[.\/](\d{1,2})[.\/](\d{4})/);
+  if(m){
+    var a = +m[1], b = +m[2];
+    /* "3/26/2028" ay/gun, "26.03.2028" gun/ay. Ayirici ve buyukluk karar verir. */
+    var ay, gun;
+    if(s.indexOf('/') >= 0 && a <= 12) { ay = a; gun = b; }
+    else if(a > 12)                    { gun = a; ay = b; }
+    else                               { gun = a; ay = b; }
+    return new Date(Date.UTC(+m[3], ay-1, gun));
+  }
+  if(!isNaN(Number(s))) return evTarih(Number(s));
+  return null;
+}
+function evGun(d){ return d ? d.toISOString().slice(0,10) : ''; }
+
+/* --- UCAK TABLOSU --- */
+function evUcakCoz(sayfa, log){
+  var B = evBasliklar(sayfa.satirlar);
+  var ix = {
+    reg:    evBaslikBul(B, ['REGISTRATION']),
+    ulke:   evBaslikBul(B, ['COUNTRY','COUNRTY','ULKE']),   /* dosyalarda 'Counrty' yazimi da var */
+    uretici:evBaslikBul(B, ['MANUFACTURER']),
+    tip:    evBaslikBul(B, ['TYPE'], ['FLIGHT','FIRM']),
+    model:  evBaslikBul(B, ['MODEL']),
+    seri:   evBaslikBul(B, ['SERIAL']),
+    firmaAd:evBaslikBul(B, ['AIRLINE NAME','AIR OPERATOR','OPERATOR NAME','FIRM NAME','OPERATOR','FIRM']),
+    mtow:   evBaslikBul(B, ['MAX.TAKEOFF','MAX TAKEOFF','MTOW','TAKEOFF WEIGHT','TAKE OFF']),
+    koltuk: evBaslikBul(B, ['SEATS','SEAT']),
+    aw:     evBaslikBul(B, ['AIRWORTHINESS','ARC']),
+    sigorta3: evBaslikBul(B, ['INSURANCE','SIGORTA','3RD PARTY','THIRD PARTY',
+                              '3. SAHIS','UCUNCU SAHIS','LIABILITY','TPL'])
+  };
+  /* Bazi sayfalarda ikinci baslik satiri hic doldurulmamis: iki sutun da
+     yalnizca "End Date of" yazar (orn. AVCON JET MALTA LTD sayfasi).
+     Bu durumda soldaki UCUSA ELVERISLILIK, sagdaki SIGORTA sutunudur.   */
+  var endSutun = [];
+  for(var ce=0;ce<B.length;ce++) if(B[ce] && B[ce].indexOf('END DATE') >= 0) endSutun.push(ce);
+  if(ix.aw < 0 && endSutun.length) ix.aw = endSutun[0];
+  if(ix.sigorta3 < 0 && endSutun.length > 1){
+    for(var ci=0;ci<endSutun.length;ci++){
+      if(endSutun[ci] !== ix.aw){ ix.sigorta3 = endSutun[ci]; break; }
+    }
+  }
+  /* AW ile sigorta ayni sutuna dusmemeli */
+  if(ix.sigorta3 >= 0 && ix.sigorta3 === ix.aw) ix.sigorta3 = -1;
+  /* firma KODU: "AIRLINE" basligi var ama "AIRLINE NAME" degil */
+  ix.firmaKod = -1;
+  for(var c=0;c<B.length;c++){
+    if(c === ix.firmaAd) continue;
+    if(B[c] === 'AIRLINE' || B[c] === 'FIRM CODE' || B[c] === 'AIRLINE CODE' ||
+       B[c] === 'OPERATOR CODE' || B[c] === 'FLIGHT CODE'){ ix.firmaKod = c; break; }
+  }
+  if(ix.reg < 0) return [];
+
+  var kayitlar = [];
+  for(var r=0;r<sayfa.satirlar.length;r++){
+    var s = sayfa.satirlar[r] || [];
+    var reg = evNrm(s[ix.reg]).replace(/[^A-Z0-9]/g,'');
+    if(!reg || reg === 'PROCESS' || reg === 'REGISTRATIONMARK') continue;
+    if(reg.length < 3) continue;
+    var uretici = ix.uretici >= 0 ? evMetin(s[ix.uretici]) : '';
+    var tipAd   = ix.tip     >= 0 ? evMetin(s[ix.tip])     : '';
+    var model   = ix.model   >= 0 ? evMetin(s[ix.model])   : '';
+    kayitlar.push({
+      reg: reg,
+      ulke:    ix.ulke  >= 0 ? evMetin(s[ix.ulke]) : '',
+      uretici: uretici,
+      tipAd:   tipAd,
+      model:   model,
+      /* Uretici + Tip + Model HER ZAMAN birlikte okunur; ICAO kodu bundan uretilir */
+      tamTip:  [uretici, tipAd, model].filter(Boolean).join(' '),
+      icao:    evIcaoKod(uretici, tipAd, model),
+      seri:    ix.seri    >= 0 ? evMetin(s[ix.seri]) : '',
+      firmaKod:ix.firmaKod>= 0 ? evNrm(s[ix.firmaKod]) : '',
+      firmaAd: ix.firmaAd >= 0 ? evMetin(s[ix.firmaAd]) : (sayfa.ad || ''),
+      mtow:    ix.mtow    >= 0 ? (Number(s[ix.mtow]) || '') : '',
+      koltuk:  ix.koltuk  >= 0 ? (Number(s[ix.koltuk]) || '') : '',
+      aw:      ix.aw       >= 0 ? evGun(evTarih(s[ix.aw])) : '',
+      sigorta3:ix.sigorta3 >= 0 ? evGun(evTarih(s[ix.sigorta3])) : '',
+      kaynak:  sayfa.ad
+    });
+  }
+  if(log){
+    /* Hangi sutunlarin bulundugu yazilir — eksikse kullanici hemen gorur */
+    var eksik = [];
+    if(ix.aw < 0)       eksik.push('UÇUŞA ELVERİŞLİLİK');
+    if(ix.sigorta3 < 0) eksik.push('3. ŞAHIS SİGORTA');
+    log.push('  ' + sayfa.ad + ': ' + kayitlar.length + ' uçak' +
+             (eksik.length ? '  ⚠ sütun bulunamadı: ' + eksik.join(', ') : ''));
+    if(eksik.length) log.push('     (sayfadaki başlıklar: ' +
+             B.filter(function(x){ return x; }).join(' | ') + ')');
+  }
+  return kayitlar;
+}
+
+/* ICAO 4'lu tip kodu.
+   Uretici, tip ve model HER ZAMAN birlikte okunur; cunku dosyalarda bu uc
+   alanin sirasi sayfadan sayfaya degisiyor ve tek basina hicbiri yetmiyor
+   ("BD-700" tek basina Global Express mi 5000 mi belli degil, "1A11" ile
+   birlikte belli oluyor). Once GOVDE TANIMLAYICI kurallari, sonra model
+   adi tablosu, en son metinde duran 4 karakterli kod denenir.             */
+var EV_TIP_KURAL = [
+  /* Bombardier Global */
+  { tok:['BD7002A12'],        kod:'GL7T' }, { tok:['BD700','2A12'],  kod:'GL7T' },
+  { tok:['GLOBAL7500'],       kod:'GL7T' }, { tok:['G7500'],         kod:'GL7T' },
+  { tok:['BD700','1A11'],     kod:'GL5T' }, { tok:['BD7001A11'],     kod:'GL5T' },
+  { tok:['BD700','1A10'],     kod:'GLEX' }, { tok:['BD7001A10'],     kod:'GLEX' },
+  { tok:['BD700'],            kod:'GLEX' },
+  /* Bombardier Challenger */
+  { tok:['BD100','1A10'],     kod:'CL30' }, { tok:['BD1001A10'],     kod:'CL30' },
+  { tok:['BD100'],            kod:'CL30' },
+  { tok:['CL6002B19'],        kod:'CRJ2' }, { tok:['CL600','2B19'],  kod:'CRJ2' },
+  { tok:['CL600','2B16'],     kod:'CL60' }, { tok:['CL6002B16'],     kod:'CL60' },
+  /* Cessna / Textron Citation */
+  { tok:['525C'],             kod:'C25C' }, { tok:['525A'],          kod:'C25A' },
+  { tok:['525','B'],          kod:'C25B' }, { tok:['CITATIONJET'],   kod:'C525' },
+  { tok:['525'],              kod:'C525' },
+  { tok:['560XL'],            kod:'C56X' }, { tok:['560XLS'],        kod:'C56X' },
+  { tok:['CITATION506XLS'],   kod:'C56X' }, { tok:['506XLS'],        kod:'C56X' },
+  { tok:['510'],              kod:'C510' },
+  /* Embraer */
+  { tok:['EMB135'],           kod:'E35L' }, { tok:['LEGACY600'],     kod:'E35L' },
+  { tok:['LEGACY650'],        kod:'E35L' }, { tok:['EMB550'],        kod:'E55L' },
+  { tok:['LEGACY500'],        kod:'E55L' }, { tok:['EMB505'],        kod:'E55P' },
+  { tok:['EMB500'],           kod:'E50P' }, { tok:['PHENOM300'],     kod:'E55P' },
+  { tok:['PHENOM100'],        kod:'E50P' },
+  /* Gulfstream */
+  { tok:['GVSP'],             kod:'GLF5' }, { tok:['G550'],          kod:'GLF5' },
+  { tok:['GVIII'],            kod:'GA7C' }, { tok:['G700'],          kod:'GA7C' },
+  { tok:['GVII'],             kod:'GA7C' }, { tok:['G650'],          kod:'GLF6' },
+  { tok:['GVI'],              kod:'GLF6' }, { tok:['G600'],          kod:'GA6C' },
+  { tok:['G500'],             kod:'GA5C' }, { tok:['GV'],            kod:'GLF5' },
+  { tok:['GIV'],              kod:'GLF4' },
+  /* Dassault */
+  { tok:['FALCON8X'],         kod:'F8X'  }, { tok:['8X'],            kod:'F8X'  },
+  { tok:['FALCON7X'],         kod:'FA7X' }, { tok:['7X'],            kod:'FA7X' },
+  { tok:['FALCON6X'],         kod:'F6X'  }, { tok:['6X'],            kod:'F6X'  },
+  { tok:['2000EX'],           kod:'F2TH' }, { tok:['900EX'],         kod:'F900' },
+  /* Digerleri */
+  { tok:['HA420'],            kod:'HDJT' }, { tok:['ECLIPSE','500'], kod:'EA50' },
+  { tok:['PC12'],             kod:'PC12' }, { tok:['31A'],           kod:'LJ31' },
+  { tok:['A318'],             kod:'A318' }, { tok:['A319'],          kod:'A319' },
+  { tok:['A320','251N'],      kod:'A20N' }, { tok:['A320'],          kod:'A320' },
+  { tok:['737','700'],        kod:'B737' },
+  { tok:['900XP'],            kod:'H25B' }, { tok:['HAWKER'],        kod:'H25B' },
+  { tok:['800XP'],            kod:'H25B' }, { tok:['850XP'],         kod:'H25B' }
+];
+
+function evIcaoKod(uretici, tip, model){
+  var tam = [uretici, tip, model].filter(Boolean).join(' ');
+  var sik = evNrm(tam).replace(/[^A-Z0-9]/g,'');
+  for(var i=0;i<EV_TIP_KURAL.length;i++){
+    var k = EV_TIP_KURAL[i], hepsi = true;
+    for(var t=0;t<k.tok.length;t++) if(sik.indexOf(k.tok[t]) < 0){ hepsi = false; break; }
+    if(hepsi) return k.kod;
+  }
+  var aday = [tam, [tip,model].filter(Boolean).join(' '), model, tip];
+  for(var a=0;a<aday.length;a++){
+    var kk = evTipTablosu(aday[a]);
+    if(kk) return kk;
+  }
+  for(var j=0;j<aday.length;j++){
+    var t2 = evNrm(aday[j]).replace(/[^A-Z0-9]/g,'');
+    if(/^[A-Z][A-Z0-9]{3}$/.test(t2) && /\d/.test(t2)) return t2;
+  }
+  return '';
+}
+function evTipTablosu(metin){
+  var s = evNrm(metin).replace(/[-_.]/g,' ').replace(/\s+/g,' ');
+  if(!s) return '';
+  for(var i=0;i<EV_TIP_TABLOSU.length;i++){
+    if(s.indexOf(EV_TIP_TABLOSU[i][0].replace(/[-_.]/g,' ')) >= 0) return EV_TIP_TABLOSU[i][1];
+  }
+  return '';
+}
+
+/* --- FIRMA TABLOSU ---
+   Tarih sutunlari basliktan guvenle bulunur. Kimlik sutunlari (kod, ad,
+   uyruk) ICERIKTEN cozulur: bazi dosyalarda "Firm Name" basligi eksiktir ve
+   basliklar bir sutun kaymistir, basliga guvenmek yanlis alan uretir.        */
+function evFirmaCoz(sayfa, log){
+  var B = evBasliklar(sayfa.satirlar);
+  var ix = {
+    lisans:  evBaslikBul(B, ['LICENSE EXPIRATION','LICENCE EXPIRATION','LICENSE']),
+    otorite: evBaslikBul(B, ['AUTHORITY CERTIFICATE','AUTHORITY']),
+    anlasma: evBaslikBul(B, ['AGREEMENT']),
+    sigorta: evBaslikBul(B, ['SIGORTA','MALI MES','INSURANCE'])
+  };
+  if(ix.lisans < 0 && ix.otorite < 0 && ix.anlasma < 0) return [];
+
+  var veri = [];
+  for(var r=0;r<sayfa.satirlar.length;r++){
+    var s = sayfa.satirlar[r] || [];
+    var dolu = s.filter(function(x){ return evMetin(x) && evNrm(x) !== 'PROCESS'; });
+    if(dolu.length < 3) continue;
+    if(evNrm(s[1] !== undefined ? s[1] : '') === 'FIRM CODE') continue;
+    veri.push(s);
+  }
+  /* Once BASLIK satirindan bul — en guvenilir yol.
+     Eskiden yalnizca icerikten tahmin ediliyordu ve "VALLJET" gibi
+     7 harfli kisa firma adlari uzunluk esigine takilip bos kaliyordu. */
+  var kodC   = evBaslikBul(B, ['FIRM CODE','AIRLINE CODE','OPERATOR CODE','FIRMA KODU']);
+  var adC    = evBaslikBul(B, ['FIRM NAME','AIRLINE NAME','OPERATOR NAME','FIRMA ADI']);
+  var uyrukC = evBaslikBul(B, ['NATIONALITY','COUNTRY','UYRUK','ULKE']);
+
+  /* Baslikta yoksa eskisi gibi icerikten tahmin et */
+  var enSol = ix.lisans >= 0 ? ix.lisans : B.length;
+  for(var c=0;(kodC < 0 || adC < 0 || uyrukC < 0) && c<enSol;c++){
+    var kodSay = 0, uzunSay = 0, toplam = 0;
+    for(var i=0;i<veri.length;i++){
+      var v = evMetin(veri[i][c]); if(!v) continue;
+      toplam++;
+      if(/^[A-Z0-9]{2,4}$/.test(evNrm(v))) kodSay++;
+      if(v.length >= 8) uzunSay++;
+    }
+    if(!toplam) continue;
+    if(kodC < 0 && kodSay === toplam && c > 0) kodC = c;
+    else if(adC < 0 && uzunSay >= toplam * 0.6) adC = c;
+    else if(uyrukC < 0 && adC >= 0 && c > adC && kodSay < toplam) uyrukC = c;
+  }
+
+  var kayitlar = [];
+  for(var k=0;k<veri.length;k++){
+    var row = veri[k];
+    var kod = kodC >= 0 ? evNrm(row[kodC]) : '';
+    var ad  = adC  >= 0 ? evMetin(row[adC]) : '';
+    if(!kod && !ad) continue;
+    kayitlar.push({
+      kod: kod, ad: ad,
+      uyruk:   uyrukC   >= 0 ? evMetin(row[uyrukC]) : '',
+      lisans:  ix.lisans  >= 0 ? evGun(evTarih(row[ix.lisans]))  : '',
+      otorite: ix.otorite >= 0 ? evGun(evTarih(row[ix.otorite])) : '',
+      anlasma: ix.anlasma >= 0 ? evGun(evTarih(row[ix.anlasma])) : '',
+      sigorta: ix.sigorta >= 0 ? evGun(evTarih(row[ix.sigorta])) : '',
+      kaynak: sayfa.ad
+    });
+  }
+  if(log) log.push('  ' + sayfa.ad + ': ' + kayitlar.length + ' firma');
+  return kayitlar;
+}
+
+function evZipAc(buf){
+  var dv = new DataView(buf), u8 = new Uint8Array(buf);
+  /* EOCD imzasi 0x06054b50 — sondan geriye ara */
+  var eocd = -1;
+  for(var i = u8.length - 22; i >= 0 && i > u8.length - 66000; i--){
+    if(dv.getUint32(i, true) === 0x06054b50){ eocd = i; break; }
+  }
+  if(eocd < 0) throw new Error('Geçerli bir .xlsx (ZIP) dosyası değil.');
+  var adet = dv.getUint16(eocd + 10, true);
+  var cdOfs = dv.getUint32(eocd + 16, true);
+
+  var girdiler = [], p = cdOfs;
+  for(var n = 0; n < adet; n++){
+    if(dv.getUint32(p, true) !== 0x02014b50) break;
+    var yontem = dv.getUint16(p + 10, true);
+    var sikBoy = dv.getUint32(p + 20, true);
+    var adBoy  = dv.getUint16(p + 28, true);
+    var ekBoy  = dv.getUint16(p + 30, true);
+    var yorBoy = dv.getUint16(p + 32, true);
+    var yerelOfs = dv.getUint32(p + 42, true);
+    var ad = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + adBoy));
+    girdiler.push({ ad:ad, yontem:yontem, sikBoy:sikBoy, yerelOfs:yerelOfs });
+    p += 46 + adBoy + ekBoy + yorBoy;
+  }
+
+  return { dv:dv, u8:u8, girdiler:girdiler };
+}
+
+async function evZipOku(zip, ad){
+  var g = null;
+  for(var i=0;i<zip.girdiler.length;i++) if(zip.girdiler[i].ad === ad){ g = zip.girdiler[i]; break; }
+  if(!g) return null;
+  /* Yerel baslik: ad ve ek alan uzunluklari burada tekrar yazili */
+  var o = g.yerelOfs;
+  if(zip.dv.getUint32(o, true) !== 0x04034b50) throw new Error('ZIP yerel başlık bozuk: ' + ad);
+  var adBoy = zip.dv.getUint16(o + 26, true);
+  var ekBoy = zip.dv.getUint16(o + 28, true);
+  var bas = o + 30 + adBoy + ekBoy;
+  var ham = zip.u8.subarray(bas, bas + g.sikBoy);
+  if(g.yontem === 0) return new TextDecoder().decode(ham);
+  if(g.yontem !== 8) throw new Error('Desteklenmeyen sıkıştırma (yöntem ' + g.yontem + ').');
+  var ds = new DecompressionStream('deflate-raw');
+  var akis = new Blob([ham]).stream().pipeThrough(ds);
+  var cozulmus = await new Response(akis).arrayBuffer();
+  return new TextDecoder().decode(cozulmus);
+}
+
+/* --- XML yardimcilari: DOMParser yerine duzenli ifade.
+       XLSX in XML i makine uretimi ve ongorulebilir.                      */
+function evXmlCoz(s){
+  return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>')
+    .replace(/&quot;/g,'"').replace(/&apos;/g,"'")
+    .replace(/&#(\d+);/g, function(_,d){ return String.fromCharCode(+d); })
+    .replace(/&amp;/g,'&');
+}
+
+function evSutunNo(ref){                   /* "BC12" -> 55 */
+  var m = String(ref).match(/^([A-Z]+)/);
+  if(!m) return 0;
+  var n = 0, h = m[1];
+  for(var i=0;i<h.length;i++) n = n*26 + (h.charCodeAt(i) - 64);
+  return n;
+}
+
+function evSeriTarih(n){                   /* Excel seri numarasi -> Date */
+  n = Number(n);
+  if(!isFinite(n) || n < 1 || n > 80000) return null;
+  return new Date(Date.UTC(1899,11,30) + Math.round(n) * 86400000);
+}
+
+async function evXlsxOku(arrayBuffer){
+  var zip = evZipAc(arrayBuffer);
+
+  /* paylasilan metinler */
+  var paylasim = [];
+  var ssXml = await evZipOku(zip, 'xl/sharedStrings.xml');
+  if(ssXml){
+    var siRe = /<si\b[^>]*>([\s\S]*?)<\/si>/g, m;
+    while((m = siRe.exec(ssXml)) !== null){
+      var parca = '', tRe = /<t\b[^>]*>([\s\S]*?)<\/t>/g, t;
+      while((t = tRe.exec(m[1])) !== null) parca += evXmlCoz(t[1]);
+      paylasim.push(parca);
+    }
+  }
+
+  /* sayfa adlari ve dosya yollari */
+  var wbXml  = await evZipOku(zip, 'xl/workbook.xml');
+  var relXml = await evZipOku(zip, 'xl/_rels/workbook.xml.rels');
+  if(!wbXml) throw new Error('xl/workbook.xml bulunamadı — bu bir Excel dosyası değil.');
+  var rel = {};
+  if(relXml){
+    var rRe = /<Relationship\b[^>]*Id="([^"]+)"[^>]*Target="([^"]+)"[^>]*\/?>/g, r;
+    while((r = rRe.exec(relXml)) !== null){
+      var hedef = r[2].replace(/^\/?xl\//,'').replace(/^\//,'');
+      rel[r[1]] = 'xl/' + hedef;
+    }
+  }
+  var sayfalar = [];
+  var shRe = /<sheet\b[^>]*\/?>/g, sh;
+  while((sh = shRe.exec(wbXml)) !== null){
+    var ad = (sh[0].match(/name="([^"]*)"/)  || [,''])[1];
+    var id = (sh[0].match(/r:id="([^"]*)"/)  || [,''])[1];
+    sayfalar.push({ ad: evXmlCoz(ad), yol: rel[id] || null });
+  }
+
+  /* her sayfayi 2 boyutlu diziye cevir */
+  var sonuc = [];
+  for(var i=0;i<sayfalar.length;i++){
+    if(!sayfalar[i].yol) continue;
+    var xml = await evZipOku(zip, sayfalar[i].yol);
+    if(!xml) continue;
+    var satirlar = [], rowRe = /<row\b([^>]*)>([\s\S]*?)<\/row>/g, rw;
+    while((rw = rowRe.exec(xml)) !== null){
+      var rNo = +((rw[1].match(/\br="(\d+)"/) || [,0])[1]) || (satirlar.length + 1);
+      var hucreler = [], cRe = /<c\b([^>]*?)(\/>|>([\s\S]*?)<\/c>)/g, c;
+      while((c = cRe.exec(rw[2])) !== null){
+        var oz = c[1], govde = c[3] || '';
+        var ref = (oz.match(/\br="([A-Z]+\d+)"/) || [,''])[1];
+        var tip = (oz.match(/\bt="([^"]+)"/) || [,''])[1];
+        var sut = ref ? evSutunNo(ref) : (hucreler.length + 1);
+        var deger = null;
+        if(tip === 'inlineStr'){
+          var it = '', iRe = /<t\b[^>]*>([\s\S]*?)<\/t>/g, ii;
+          while((ii = iRe.exec(govde)) !== null) it += evXmlCoz(ii[1]);
+          deger = it;
+        } else {
+          var v = (govde.match(/<v\b[^>]*>([\s\S]*?)<\/v>/) || [,null])[1];
+          if(v === null) deger = null;
+          else if(tip === 's') deger = paylasim[+v] !== undefined ? paylasim[+v] : '';
+          else if(tip === 'str' || tip === 'e') deger = evXmlCoz(v);
+          else deger = isNaN(+v) ? evXmlCoz(v) : +v;
+        }
+        while(hucreler.length < sut - 1) hucreler.push(null);
+        hucreler[sut - 1] = deger;
+      }
+      while(satirlar.length < rNo - 1) satirlar.push([]);
+      satirlar[rNo - 1] = hucreler;
+    }
+    sonuc.push({ ad: sayfalar[i].ad, satirlar: satirlar });
+  }
+  return sonuc;
+}
+
+/* ==================== VERI DEPOSU ====================
+   EVU[tescil]        = uçak kaydi
+   EVF[kod + '~' + ad]= firma kaydi (ayni kod birden fazla firmada
+                        kullanilabiliyor — ornegin PVT — bu yuzden
+                        anahtar koda DEGIL, kod+ad ikilisine baglandi) */
+var EVU = {}, EVF = {};
+try{ var _h1 = localStorage.getItem('v5_evu'); if(_h1) EVU = JSON.parse(_h1) || {}; }catch(e){ EVU = {}; }
+try{ var _h2 = localStorage.getItem('v5_evf'); if(_h2) EVF = JSON.parse(_h2) || {}; }catch(e){ EVF = {}; }
+
+function evKaydet(){
+  try{
+    localStorage.setItem('v5_evu', JSON.stringify(EVU));
+    localStorage.setItem('v5_evf', JSON.stringify(EVF));
+  }catch(e){ console.warn('Evrak kaydedilemedi:', e); }
+  if(typeof save === 'function') save();
+}
+function evFirmaAnahtar(kod, ad){ return evNrm(kod) + '~' + evNrm(ad); }
+
+/* ==================== UYARI ESIKLERI ====================
+   1. esik (varsayilan 20 gun) -> SARI
+   2. esik (varsayilan 10 gun) -> TURUNCU
+   Suresi gecmis -> KIRMIZI.  Ayarlar'dan degistirilebilir.        */
+function evEsik1(){ var v = parseInt((typeof CFG!=='undefined' && CFG.evEsik1), 10); return isFinite(v) && v>0 ? v : 20; }
+function evEsik2(){ var v = parseInt((typeof CFG!=='undefined' && CFG.evEsik2), 10); return isFinite(v) && v>0 ? v : 10; }
+
+function evKalanGun(gunStr){
+  if(!gunStr) return null;
+  var p = String(gunStr).split('-');
+  if(p.length !== 3) return null;
+  var d = new Date(+p[0], +p[1]-1, +p[2]);
+  if(isNaN(d.getTime())) return null;
+  var b = new Date(); b.setHours(0,0,0,0); d.setHours(0,0,0,0);
+  return Math.round((d.getTime() - b.getTime()) / 86400000);
+}
+
+/* Bir tarihin durumu: dolmus / turuncu / sari / normal / yok */
+function evDurum(gunStr){
+  var k = evKalanGun(gunStr);
+  if(k === null) return { kod:'yok', renk:'', yazi:'var(--muted)', kalan:null };
+  if(k < 0)          return { kod:'dolmus',  renk:'rgba(255,59,48,.22)',  yazi:'#ff8f88', kalan:k };
+  if(k <= evEsik2()) return { kod:'turuncu', renk:'rgba(255,124,10,.26)', yazi:'#ffb163', kalan:k };
+  if(k <= evEsik1()) return { kod:'sari',    renk:'rgba(255,214,10,.24)', yazi:'#ffe08a', kalan:k };
+  return { kod:'normal', renk:'', yazi:'var(--text)', kalan:k };
+}
+function evTarihGoster(gunStr){
+  if(!gunStr) return '';
+  var p = String(gunStr).split('-');
+  return p.length === 3 ? (p[2] + '.' + p[1] + '.' + p[0]) : gunStr;
+}
+function evGunGiris(gunStr){ return gunStr || ''; }   /* input type=date icin ISO */
+
+/* Bir kaydin EN KOTU evrak durumu — satiri renklendirmek icin */
+function evEnKotu(tarihler){
+  var sira = { dolmus:4, turuncu:3, sari:2, normal:1, yok:0 };
+  var en = { kod:'yok' }, enP = -1;
+  for(var i=0;i<tarihler.length;i++){
+    var d = evDurum(tarihler[i]);
+    if(sira[d.kod] > enP){ enP = sira[d.kod]; en = d; }
+  }
+  return en;
+}
+
+/* ==================== CSV / TSV OKUMA (xlsx disinda) ==================== */
+function evCsvCoz(metin){
+  var satirlar = String(metin).replace(/\r\n/g,'\n').replace(/\r/g,'\n').split('\n');
+  var ayirici = '\t';
+  var ilkDolu = '';
+  for(var i=0;i<satirlar.length;i++) if(satirlar[i].trim()){ ilkDolu = satirlar[i]; break; }
+  if(ilkDolu.indexOf('\t') < 0){
+    ayirici = (ilkDolu.split(';').length > ilkDolu.split(',').length) ? ';' : ',';
+  }
+  var cikti = [];
+  for(var r=0;r<satirlar.length;r++){
+    if(!satirlar[r].trim()){ cikti.push([]); continue; }
+    cikti.push(evCsvSatir(satirlar[r], ayirici));
+  }
+  return [{ ad:'CSV', satirlar:cikti }];
+}
+function evCsvSatir(satir, ay){
+  var o = [], gecerli = '', tirnak = false;
+  for(var i=0;i<satir.length;i++){
+    var c = satir.charAt(i);
+    if(c === '"'){
+      if(tirnak && satir.charAt(i+1) === '"'){ gecerli += '"'; i++; }
+      else tirnak = !tirnak;
+    } else if(c === ay && !tirnak){ o.push(gecerli); gecerli = ''; }
+    else gecerli += c;
+  }
+  o.push(gecerli);
+  return o;
+}
+
+/* ==================== DOSYA ALMA ==================== */
+var _evBekleyen = null;      /* onizlemede bekleyen sonuc */
+
+function evDurumYaz(metin, renk){
+  var d = document.getElementById('ev-durum');
+  if(d){ d.textContent = metin; d.style.color = renk || 'var(--muted)'; }
+}
+
+function evDosyaSec(input){
+  if(!input || !input.files || !input.files.length) return;
+  /* FileList CANLI bir listedir: input.value='' onu bosaltir. Asenkron
+     okuma sürerken bosaltilirsa ilk dosyadan sonrakiler kaybolur.
+     Bu yuzden once DIZIYE KOPYALANIR, sonra input temizlenir. */
+  var liste = Array.prototype.slice.call(input.files);
+  input.value = '';
+  evDosyalariIsle(liste);
+}
+
+async function evDosyalariIsle(dosyalar){
+  var ucaklar = [], firmalar = [], log = [], hata = [];
+  evDurumYaz('Okunuyor…', 'var(--accent)');
+  for(var i=0;i<dosyalar.length;i++){
+    var f = dosyalar[i];
+    if(!f){ hata.push((i+1) + '. dosya okunamadı (liste değişmiş).'); continue; }
+    try{
+      var sayfalar;
+      if(/\.csv$/i.test(f.name) || /\.tsv$/i.test(f.name) || /\.txt$/i.test(f.name)){
+        sayfalar = evCsvCoz(await f.text());
+      } else {
+        sayfalar = await evXlsxOku(await f.arrayBuffer());
+      }
+      log.push('📄 ' + f.name);
+      var tanindi = 0;
+      for(var s=0;s<sayfalar.length;s++){
+        var B = evBasliklar(sayfalar[s].satirlar);
+        var tip = evTabloTipi(B);
+        if(tip === 'ucak'){  var k = evUcakCoz(sayfalar[s], log);  ucaklar  = ucaklar.concat(k);  tanindi++; }
+        else if(tip === 'firma'){ var g = evFirmaCoz(sayfalar[s], log); firmalar = firmalar.concat(g); tanindi++; }
+        else {
+          /* Atlanan sayfa sessizce kaybolmasin — basliklariyla birlikte yazilir */
+          log.push('  ⚠ ' + sayfalar[s].ad + ': tanınmadı, atlandı' +
+                   (B.filter(function(x){ return x; }).length
+                    ? ' (başlıklar: ' + B.filter(function(x){ return x; }).slice(0,12).join(' | ') + ')'
+                    : ' (başlık satırı bulunamadı)'));
+        }
+      }
+      if(!tanindi) hata.push(f.name + ': tanınan tablo yok. Başlıklarda "Registration Mark" ya da "Firm Code" aranıyor.');
+    }catch(e){
+      hata.push(f.name + ': ' + e.message);
+    }
+  }
+  _evBekleyen = { ucaklar:ucaklar, firmalar:firmalar, log:log, hata:hata };
+  evOnizlemeGoster();
+}
+
+/* --- Cakisma cozumu ---
+   Ayni tescil birden fazla firmada kayitliysa GUNCEL TARIHLI olan kazanir,
+   ve kullaniciya bildirilir. Sessizce birini secmek yanlis firma eslesmesi
+   uretir; bu da yanlis permi evrakina yol acar.                            */
+function evCakismalariCoz(ucaklar){
+  var grup = {}, uyari = [];
+  for(var i=0;i<ucaklar.length;i++){
+    var u = ucaklar[i];
+    (grup[u.reg] = grup[u.reg] || []).push(u);
+  }
+  var secilen = [];
+  Object.keys(grup).forEach(function(reg){
+    var liste = grup[reg];
+    if(liste.length === 1){ secilen.push(liste[0]); return; }
+    var farkliFirma = {};
+    liste.forEach(function(x){ farkliFirma[x.firmaAd || x.kaynak] = 1; });
+    liste.sort(function(a,b){ return String(b.aw||'').localeCompare(String(a.aw||'')); });
+    secilen.push(liste[0]);
+    if(Object.keys(farkliFirma).length > 1){
+      uyari.push({
+        reg: reg,
+        secilen: liste[0],
+        digerleri: liste.slice(1),
+        mesaj: reg + ' birden fazla firmada kayıtlı: ' +
+          liste.map(function(x){ return (x.firmaAd || x.kaynak) + ' (' + (evTarihGoster(x.aw) || 'tarihsiz') + ')'; }).join('  ·  ') +
+          '  →  en güncel tarihli olan seçildi: ' + (liste[0].firmaAd || liste[0].kaynak)
+      });
+    }
+  });
+  return { ucaklar:secilen, uyari:uyari };
+}
+
+function evOnizlemeGoster(){
+  var kutu = document.getElementById('ev-onizleme');
+  if(!kutu || !_evBekleyen) return;
+  var coz = evCakismalariCoz(_evBekleyen.ucaklar);
+  _evBekleyen.cozulmus = coz.ucaklar;
+  _evBekleyen.cakisma  = coz.uyari;
+
+  var h = '';
+  if(_evBekleyen.hata.length){
+    h += '<div style="background:rgba(255,59,48,.14);border:1px solid rgba(255,59,48,.4);' +
+         'border-radius:7px;padding:9px 12px;margin-bottom:9px;font-size:0.8rem;">';
+    h += '<b>Okunamadı:</b><br>' + _evBekleyen.hata.map(evEsc).join('<br>') + '</div>';
+  }
+  if(!coz.ucaklar.length && !_evBekleyen.firmalar.length){
+    h += '<div style="color:var(--muted);font-size:0.82rem;">Aktarılacak kayıt bulunamadı.</div>';
+    kutu.innerHTML = h; kutu.style.display = 'block';
+    evDurumYaz('Kayıt bulunamadı.', 'var(--danger)');
+    return;
+  }
+
+  h += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:7px;">' +
+       '<span style="font-size:0.75rem;font-weight:700;color:var(--accent);letter-spacing:1px;">' +
+       'ÖNİZLEME</span><span style="font-size:0.78rem;color:var(--muted);">' +
+       coz.ucaklar.length + ' uçak · ' + _evBekleyen.firmalar.length + ' firma</span></div>';
+
+  if(coz.uyari.length){
+    h += '<div style="background:rgba(255,159,10,.14);border:1px solid rgba(255,159,10,.42);' +
+         'border-radius:7px;padding:9px 12px;margin-bottom:9px;font-size:0.8rem;">' +
+         '<b>⚠ Çakışma (' + coz.uyari.length + ')</b><br>' +
+         coz.uyari.map(function(x){ return evEsc(x.mesaj); }).join('<br>') + '</div>';
+  }
+
+  h += '<div style="max-height:260px;overflow:auto;border:1px solid var(--border);border-radius:7px;">';
+  h += '<table class="data-table" style="width:100%;font-size:0.74rem;"><tbody>';
+  /* Tarih hucresi — etiketli, renkli. Bos tarih "—" olarak gosterilir. */
+  function tarihHucre(etiket, iso){
+    if(!iso) return '<td style="white-space:nowrap;color:var(--muted);">' +
+                    evEsc(etiket) + ' —</td>';
+    var d = evDurum(iso);
+    return '<td style="white-space:nowrap;background:' + d.renk + ';color:' + d.yazi + ';">' +
+           evEsc(etiket) + ' ' + evTarihGoster(iso) + '</td>';
+  }
+
+  h += '<tr style="font-weight:700;color:var(--muted);">' +
+       '<td>TESCİL</td><td>ICAO</td><td>TİP</td><td>KOD</td><td>FİRMA</td>' +
+       '<td>UÇUŞA ELV.</td><td>3. ŞAHIS SİGORTA</td><td></td><td></td></tr>';
+  coz.ucaklar.slice(0, 200).forEach(function(u){
+    h += '<tr><td style="white-space:nowrap;font-weight:700;">' + evEsc(u.reg) + '</td>' +
+         '<td style="white-space:nowrap;">' + evEsc(u.icao || '—') + '</td>' +
+         '<td>' + evEsc(u.tamTip) + '</td>' +
+         '<td style="white-space:nowrap;">' + evEsc(u.firmaKod) + '</td>' +
+         '<td>' + evEsc(u.firmaAd) + '</td>' +
+         tarihHucre('AW', u.aw) +
+         tarihHucre('SİG', u.sigorta3) +
+         '<td></td><td></td></tr>';
+  });
+  if(_evBekleyen.firmalar.length){
+    h += '<tr style="font-weight:700;color:var(--muted);">' +
+         '<td>KOD</td><td colspan="2">FİRMA</td><td>UYRUK</td><td>İŞL. RUHSATI</td>' +
+         '<td>YETKİ BELGESİ</td><td>ANLAŞMA</td><td>HMMS</td><td></td></tr>';
+  }
+  _evBekleyen.firmalar.slice(0, 100).forEach(function(f){
+    h += '<tr><td style="white-space:nowrap;font-weight:700;">🏢 ' + evEsc(f.kod) + '</td>' +
+         '<td colspan="2">' + evEsc(f.ad || '—') + '</td>' +
+         '<td>' + evEsc(f.uyruk || '—') + '</td>' +
+         tarihHucre('', f.lisans) +
+         tarihHucre('', f.otorite) +
+         tarihHucre('', f.anlasma) +
+         tarihHucre('', f.sigorta) +
+         '<td></td></tr>';
+  });
+  h += '</tbody></table></div>';
+  /* Okuma kaydi — hangi sayfadan kac kayit alindi, hangi sutun bulunamadi */
+  if(_evBekleyen.log && _evBekleyen.log.length){
+    h += '<details style="margin-top:9px;"><summary style="cursor:pointer;font-size:0.78rem;' +
+         'color:var(--muted);">Dosya okuma kaydı (' + _evBekleyen.log.length + ' satır)</summary>' +
+         '<pre style="margin:6px 0 0;padding:8px 10px;background:var(--surface2);' +
+         'border:1px solid var(--border);border-radius:7px;font-size:0.73rem;' +
+         'white-space:pre-wrap;line-height:1.5;">' +
+         _evBekleyen.log.map(evEsc).join('\n') + '</pre></details>';
+  }
+
+  h += '<div style="display:flex;gap:8px;margin-top:10px;">' +
+       '<button class="btn btn-success" onclick="evOnayla()">✅ Onayla ve Kaydet</button>' +
+       '<button class="btn btn-outline" onclick="evIptal()">İptal</button></div>';
+
+  kutu.innerHTML = h; kutu.style.display = 'block';
+  evDurumYaz(coz.ucaklar.length + ' uçak, ' + _evBekleyen.firmalar.length +
+             ' firma okundu. Kontrol edip onaylayın.', 'var(--success)');
+}
+
+function evIptal(){
+  _evBekleyen = null;
+  var k = document.getElementById('ev-onizleme');
+  if(k){ k.style.display = 'none'; k.innerHTML = ''; }
+  evDurumYaz('');
+}
+
+function evOnayla(){
+  if(!_evBekleyen) return;
+  var yeniU = 0, guncelU = 0, yeniF = 0, guncelF = 0;
+  (_evBekleyen.cozulmus || []).forEach(function(u){
+    var v = EVU[u.reg];
+    if(v){ guncelU++; } else { yeniU++; }
+    EVU[u.reg] = {
+      reg:u.reg, ulke:u.ulke, uretici:u.uretici, tipAd:u.tipAd, model:u.model,
+      tamTip:u.tamTip, icao:u.icao, seri:u.seri,
+      firmaKod:u.firmaKod, firmaAd:u.firmaAd,
+      mtow:u.mtow, koltuk:u.koltuk,
+      /* Tarih alanlari: yeni dosyada o sutun yoksa ESKI deger korunur.
+         (Sadece AW iceren bir dosya yuklenince sigorta silinmesin.)    */
+      aw:       u.aw       || (v && v.aw       ? v.aw       : ''),
+      sigorta3: u.sigorta3 || (v && v.sigorta3 ? v.sigorta3 : ''),
+      /* elle girilen alanlar korunur */
+      not: v && v.not ? v.not : '',
+      elle: v && v.elle ? v.elle : false,
+      guncelleme: new Date().toISOString().slice(0,10)
+    };
+  });
+  var temizF = 0;
+  (_evBekleyen.firmalar || []).forEach(function(f){
+    var a = evFirmaAnahtar(f.kod, f.ad);
+    /* Eski bozuk aktarimlardan kalan ADSIZ kayitlari temizle: anahtar
+       KOD~AD oldugu icin "ARL~" ile "ARL~AIRLEC AIR ESPACE" yan yana
+       durur ve listede adi bos bir satir gorunur.                     */
+    if(f.ad){
+      Object.keys(EVF).forEach(function(eski){
+        if(eski === a) return;
+        var es = EVF[eski];
+        if(es && evNrm(es.kod) === evNrm(f.kod) && !String(es.ad || '').trim()){
+          delete EVF[eski]; temizF++;
+        }
+      });
+    }
+    if(EVF[a]) guncelF++; else yeniF++;
+    var v = EVF[a];
+    EVF[a] = {
+      kod:f.kod, ad:f.ad, uyruk:f.uyruk,
+      lisans:f.lisans, otorite:f.otorite, anlasma:f.anlasma, sigorta:f.sigorta,
+      not: v && v.not ? v.not : '',
+      guncelleme: new Date().toISOString().slice(0,10)
+    };
+  });
+  evKaydet();
+  evIptal();
+  evRender();
+  evDurumYaz('✅ Kaydedildi — uçak: ' + yeniU + ' yeni / ' + guncelU + ' güncellendi · ' +
+             'firma: ' + yeniF + ' yeni / ' + guncelF + ' güncellendi' +
+             (temizF ? ' · ' + temizF + ' adsız eski kayıt silindi' : '') + '.', 'var(--success)');
+}
+
+function evEsc(s){
+  return String(s === null || s === undefined ? '' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+/* ==================== KAYIT TABLOSU ==================== */
+var _evSekme = 'ucak';
+
+/* Uçak / firma listesi acilip kapanabilir; tercih hatirlanir. */
+function evListeAcKapa(zorla){
+  var kutu = document.getElementById('ev-liste');
+  var dugme = document.getElementById('ev-liste-dugme');
+  if(!kutu) return;
+  var kapali = (zorla === undefined) ? (kutu.style.display !== 'none') : !!zorla;
+  kutu.style.display = kapali ? 'none' : '';
+  if(dugme) dugme.textContent = kapali ? '► Listeyi göster' : '▼ Listeyi gizle';
+  if(zorla === undefined){
+    try{ localStorage.setItem('om_ev_liste_kapali', kapali ? '1' : '0'); }catch(e){}
+  }
+}
+function evListeDurumunuYukle(){
+  var kapali = false;
+  try{ kapali = localStorage.getItem('om_ev_liste_kapali') === '1'; }catch(e){}
+  evListeAcKapa(kapali);
+}
+var _evSira  = { alan:'reg', yon:1 };
+
+function evSekme(ad){
+  _evSekme = ad;
+  ['ucak','firma'].forEach(function(x){
+    var b = document.getElementById('evtab-' + x);
+    if(b) b.classList.toggle('active', x === ad);
+  });
+  _evSira = { alan: (ad === 'ucak' ? 'reg' : 'kod'), yon:1 };
+  evRender();
+}
+
+function evSirala(alan){
+  if(_evSira.alan === alan) _evSira.yon = -_evSira.yon;
+  else _evSira = { alan:alan, yon:1 };
+  evRender();
+}
+
+function evKayitlar(){
+  if(_evSekme === 'firma'){
+    return Object.keys(EVF).map(function(a){
+      var f = EVF[a]; f._anahtar = a;
+      f._durum = evEnKotu([f.lisans, f.otorite, f.anlasma, f.sigorta]);
+      return f;
+    });
+  }
+  return Object.keys(EVU).map(function(r){
+    var u = EVU[r]; u._anahtar = r;
+    u._durum = evDurum(u.aw);
+    return u;
+  });
+}
+
+function evRender(){
+  var thead = document.getElementById('ev-thead');
+  var tbody = document.getElementById('ev-tbody');
+  if(!thead || !tbody) return;
+
+  var us = document.getElementById('ev-ucak-sayi');  if(us) us.textContent = Object.keys(EVU).length;
+  var fs = document.getElementById('ev-firma-sayi'); if(fs) fs.textContent = Object.keys(EVF).length;
+
+  var ara = ((document.getElementById('ev-ara')||{}).value || '').toUpperCase().trim();
+  var suz = ((document.getElementById('ev-suzgec')||{}).value || 'tumu');
+
+  var sutunlar = (_evSekme === 'firma')
+    ? [ {a:'kod',ad:'KOD'}, {a:'ad',ad:'FİRMA'}, {a:'uyruk',ad:'UYRUK'},
+        {a:'lisans',ad:'İŞL. RUHSATI',t:1}, {a:'otorite',ad:'YETKİ BELGESİ',t:1},
+        {a:'anlasma',ad:'ANLAŞMA',t:1}, {a:'sigorta',ad:'MALİ MES. SİG.',t:1},
+        {a:'not',ad:'NOT'} ]
+    : [ {a:'reg',ad:'TESCİL'}, {a:'icao',ad:'ICAO'}, {a:'tamTip',ad:'ÜRETİCİ / TİP / MODEL'},
+        {a:'ulke',ad:'ÜLKE'}, {a:'firmaKod',ad:'KOD'}, {a:'firmaAd',ad:'FİRMA'},
+        {a:'mtow',ad:'MTOW'}, {a:'koltuk',ad:'KOLTUK'},
+        {a:'aw',ad:'UÇUŞA ELVERİŞLİLİK',t:1},
+        {a:'sigorta3',ad:'3. ŞAHIS SİGORTA',t:1}, {a:'not',ad:'NOT'} ];
+
+  thead.innerHTML = '<tr>' + sutunlar.map(function(s){
+      var ok = (_evSira.alan === s.a) ? (_evSira.yon > 0 ? ' ▲' : ' ▼') : '';
+      return '<th onclick="evSirala(\'' + s.a + '\')" style="cursor:pointer;white-space:nowrap;' +
+             'font-size:0.7rem;" title="Sıralamak için tıkla">' + s.ad + ok + '</th>';
+    }).join('') + '<th style="width:70px;"></th></tr>';
+
+  var liste = evKayitlar().filter(function(k){
+    if(ara){
+      var hepsi = sutunlar.map(function(s){ return k[s.a]; }).join(' ').toUpperCase();
+      if(hepsi.indexOf(ara) < 0) return false;
+    }
+    var d = k._durum.kod;
+    if(suz === 'dolmus'   && d !== 'dolmus') return false;
+    if(suz === 'yaklasan' && d !== 'sari' && d !== 'turuncu') return false;
+    if(suz === 'sorunlu'  && ['dolmus','sari','turuncu'].indexOf(d) < 0) return false;
+    return true;
+  });
+
+  liste.sort(function(a,b){
+    var x = a[_evSira.alan], y = b[_evSira.alan];
+    if(typeof x === 'number' && typeof y === 'number') return (x - y) * _evSira.yon;
+    return String(x||'').localeCompare(String(y||''), 'tr') * _evSira.yon;
+  });
+
+  var bos = document.getElementById('ev-bos');
+  if(bos) bos.style.display = liste.length ? 'none' : 'block';
+
+  tbody.innerHTML = liste.map(function(k){
+    var hucre = sutunlar.map(function(s){
+      var v = k[s.a];
+      if(s.a === 'reg') v = tescilYaz(v);          /* ekranda tireli tescil */
+      if(s.t){
+        var d = evDurum(v);
+        var ek = (d.kalan !== null)
+          ? '<span style="opacity:.75;font-size:0.68rem;"> (' +
+            (d.kalan < 0 ? Math.abs(d.kalan) + ' gün geçti' : d.kalan + ' gün') + ')</span>' : '';
+        return '<td style="white-space:nowrap;background:' + d.renk + ';color:' + d.yazi + ';">' +
+               (v ? evTarihGoster(v) + ek : '—') + '</td>';
+      }
+      return '<td style="font-size:0.76rem;">' + evEsc(v === 0 ? '0' : (v || '')) + '</td>';
+    }).join('');
+    return '<tr>' + hucre +
+      '<td style="white-space:nowrap;"><button class="btn btn-outline" style="padding:3px 8px;font-size:0.7rem;" ' +
+      'onclick="evDuzenle(\'' + evEsc(k._anahtar) + '\')">✏️</button></td></tr>';
+  }).join('');
+
+  evUyariOzeti(liste);
+}
+
+function evUyariOzeti(liste){
+  var kutu = document.getElementById('ev-uyari');
+  if(!kutu) return;
+  var dolmus = liste.filter(function(k){ return k._durum.kod === 'dolmus'; }).length;
+  var tur    = liste.filter(function(k){ return k._durum.kod === 'turuncu'; }).length;
+  var sari   = liste.filter(function(k){ return k._durum.kod === 'sari'; }).length;
+  if(!dolmus && !tur && !sari){ kutu.innerHTML = ''; return; }
+  var p = [];
+  if(dolmus) p.push('<span style="color:#ff8f88;font-weight:700;">' + dolmus + ' süresi dolmuş</span>');
+  if(tur)    p.push('<span style="color:#ffb163;font-weight:700;">' + tur + ' kritik (' + evEsik2() + ' gün)</span>');
+  if(sari)   p.push('<span style="color:#ffe08a;font-weight:700;">' + sari + ' yaklaşıyor (' + evEsik1() + ' gün)</span>');
+  kutu.innerHTML = '<div style="background:var(--surface2);border:1px solid var(--border);' +
+    'border-radius:7px;padding:8px 12px;font-size:0.8rem;">⏰ ' + p.join('  ·  ') + '</div>';
+}
+
+/* ==================== ELLE EKLE / DUZENLE ==================== */
+function evYeniKayit(){ evDuzenle(null); }
+
+function evDuzenle(anahtar){
+  var firmaMi = (_evSekme === 'firma');
+  var k = anahtar ? (firmaMi ? EVF[anahtar] : EVU[anahtar]) : null;
+  var yeni = !k;
+  k = k || {};
+
+  var alanlar = firmaMi
+    ? [ ['kod','Firma kodu','text'], ['ad','Firma adı','text'], ['uyruk','Uyruk','text'],
+        ['lisans','İşletme ruhsatı bitiş','date'], ['otorite','Yetki belgesi bitiş','date'],
+        ['anlasma','Anlaşma bitiş','date'], ['sigorta','Mali mesuliyet sigortası bitiş','date'],
+        ['not','Not','text'] ]
+    : [ ['reg','Tescil','text'], ['icao','ICAO tip kodu','text'],
+        ['uretici','Üretici','text'], ['tipAd','Tip','text'], ['model','Model','text'],
+        ['ulke','Ülke','text'], ['seri','Seri no','text'],
+        ['firmaKod','Firma kodu','text'], ['firmaAd','Firma adı','text'],
+        ['mtow','MTOW (kg)','number'], ['koltuk','Koltuk','number'],
+        ['aw','Uçuşa elverişlilik bitiş','date'],
+        ['sigorta3','3. şahıs mali mesuliyet sigortası bitiş','date'],
+        ['not','Not','text'] ];
+
+  var h = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">';
+  alanlar.forEach(function(a){
+    h += '<div><label style="font-size:0.74rem;color:var(--muted);display:block;margin-bottom:3px;">' +
+         a[1] + '</label><input type="' + a[2] + '" id="evf-' + a[0] + '" value="' +
+         evEsc(k[a[0]] === 0 ? '0' : (k[a[0]] || '')) + '" ' +
+         'style="width:100%;padding:7px 9px;border-radius:6px;border:1px solid var(--border);' +
+         'background:var(--surface2);color:var(--text);font-size:0.82rem;"></div>';
+  });
+  h += '</div>';
+
+  evPencereAc(
+    (yeni ? 'Yeni ' : '') + (firmaMi ? 'firma kaydı' : 'uçak kaydı'),
+    (yeni ? 'Elle giriliyor' : 'Elle düzenleme — Excel aktarımı bu alanları günceller'),
+    h,
+    [ { ad:'💾 Kaydet', sinif:'btn-success', islev:function(){ evKayitKaydet(anahtar, firmaMi, alanlar); } },
+      (anahtar ? { ad:'🗑️ Sil', sinif:'btn-danger', islev:function(){ evKayitSil(anahtar, firmaMi); } } : null),
+      { ad:'İptal', sinif:'btn-outline', islev:evPencereKapat } ].filter(Boolean)
+  );
+}
+
+function evKayitKaydet(anahtar, firmaMi, alanlar){
+  var o = {};
+  alanlar.forEach(function(a){
+    var el = document.getElementById('evf-' + a[0]);
+    var v = el ? el.value.trim() : '';
+    o[a[0]] = (a[2] === 'number') ? (v === '' ? '' : Number(v)) : v;
+  });
+
+  if(firmaMi){
+    if(!o.kod && !o.ad){ alert('Firma kodu ya da adı gerekli.'); return; }
+    var ya = evFirmaAnahtar(o.kod, o.ad);
+    if(anahtar && anahtar !== ya) delete EVF[anahtar];
+    o.guncelleme = new Date().toISOString().slice(0,10);
+    EVF[ya] = o;
+  } else {
+    o.reg = evNrm(o.reg).replace(/[^A-Z0-9]/g,'');
+    if(!o.reg){ alert('Tescil gerekli.'); return; }
+    if(anahtar && anahtar !== o.reg) delete EVU[anahtar];
+    o.tamTip = [o.uretici, o.tipAd, o.model].filter(Boolean).join(' ');
+    if(!o.icao) o.icao = evIcaoKod(o.uretici, o.tipAd, o.model);
+    o.elle = true;
+    o.guncelleme = new Date().toISOString().slice(0,10);
+    EVU[o.reg] = o;
+  }
+  evKaydet(); evPencereKapat(); evRender();
+}
+
+function evKayitSil(anahtar, firmaMi){
+  if(!confirm('Bu kayıt silinsin mi?\n\nSilinen kayıt geri alınamaz.')) return;
+  if(firmaMi) delete EVF[anahtar]; else delete EVU[anahtar];
+  evKaydet(); evPencereKapat(); evRender();
+}
+
+/* ==================== SURUKLE & BIRAK ==================== */
+function evSurukleKur(){
+  var kutu = document.getElementById('ev-drop');
+  if(!kutu || kutu._kuruldu) return;
+  kutu._kuruldu = true;
+  ['dragenter','dragover'].forEach(function(o){
+    kutu.addEventListener(o, function(e){
+      e.preventDefault(); e.stopPropagation();
+      kutu.style.borderColor = 'var(--accent)';
+      kutu.style.background  = 'rgba(0,198,255,.08)';
+    });
+  });
+  ['dragleave','drop'].forEach(function(o){
+    kutu.addEventListener(o, function(e){
+      e.preventDefault(); e.stopPropagation();
+      kutu.style.borderColor = ''; kutu.style.background = '';
+    });
+  });
+  kutu.addEventListener('drop', function(e){
+    if(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length)
+      evDosyalariIsle(Array.prototype.slice.call(e.dataTransfer.files));
+  });
+}
+
+/* ==================== GENEL PENCERE ====================
+   Disariya tiklayinca kapanir; Esc de kapatir. Kapat dugmesine basmak
+   zorunda degilsiniz.                                                  */
+var _evPencereIslev = {};
+
+function evPencereAc(baslik, altBaslik, govde, dugmeler){
+  var eski = document.getElementById('ev-pencere');
+  if(eski) eski.remove();
+
+  var d = document.createElement('div');
+  d.id = 'ev-pencere';
+  d.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.6);' +
+                    'display:flex;align-items:center;justify-content:center;padding:20px;';
+
+  var dugmeHtml = (dugmeler||[]).map(function(b, i){
+    _evPencereIslev[i] = b.islev;
+    return '<button class="btn ' + (b.sinif||'btn-outline') + '" ' +
+           'onclick="_evPencereIslev[' + i + ']()">' + b.ad + '</button>';
+  }).join('');
+
+  d.innerHTML =
+    '<div id="ev-pencere-ic" style="background:var(--surface);border:1px solid var(--border);' +
+    'border-radius:12px;width:100%;max-width:720px;max-height:88vh;overflow:auto;' +
+    'box-shadow:0 20px 60px rgba(0,0,0,.5);">' +
+      '<div style="padding:15px 20px;border-bottom:1px solid var(--border);display:flex;' +
+      'align-items:center;gap:10px;position:sticky;top:0;background:var(--surface);z-index:2;">' +
+        '<div><div style="font-weight:700;font-size:1rem;">' + evEsc(baslik) + '</div>' +
+        '<div style="font-size:0.76rem;color:var(--muted);margin-top:2px;">' + evEsc(altBaslik||'') + '</div></div>' +
+        '<button class="btn btn-outline" style="margin-left:auto;padding:5px 11px;" ' +
+        'onclick="evPencereKapat()">✕</button>' +
+      '</div>' +
+      '<div style="padding:18px 20px;">' + govde + '</div>' +
+      (dugmeHtml ? '<div style="padding:0 20px 18px;display:flex;gap:8px;flex-wrap:wrap;">' + dugmeHtml + '</div>' : '') +
+    '</div>';
+
+  /* Disariya tiklama: olay hedefi ic kutunun DISINDAYSA kapat */
+  d.addEventListener('mousedown', function(e){
+    var ic = document.getElementById('ev-pencere-ic');
+    if(ic && !ic.contains(e.target)) evPencereKapat();
+  });
+  document.body.appendChild(d);
+  document.addEventListener('keydown', evPencereTus);
+}
+
+function evPencereTus(e){
+  if(e.key === 'Escape') evPencereKapat();
+}
+function evPencereKapat(){
+  var d = document.getElementById('ev-pencere');
+  if(d) d.remove();
+  _evPencereIslev = {};
+  document.removeEventListener('keydown', evPencereTus);
+}
+
+/* ==================== TESCILDEN UCAK/FIRMA BULMA ====================
+   TAKIP ve diger modullerin kullandigi tek giris noktasi.             */
+function evUcakBul(reg){
+  var r = evNrm(reg).replace(/[^A-Z0-9]/g,'');
+  if(!r) return null;
+  if(EVU[r]) return EVU[r];
+  /* Tire ile yazilmis olabilir: "OE-GWV" -> "OEGWV" zaten normalize edildi.
+     Yine bulunamazsa kismi esleme denenir (T7-CZW / T7CZW gibi).        */
+  var k = Object.keys(EVU);
+  for(var i=0;i<k.length;i++) if(k[i].replace(/[^A-Z0-9]/g,'') === r) return EVU[k[i]];
+  return null;
+}
+function evFirmaBul(kod, ad){
+  var a = evFirmaAnahtar(kod, ad);
+  if(EVF[a]) return EVF[a];
+  var k = Object.keys(EVF), aday = [];
+  for(var i=0;i<k.length;i++){
+    var f = EVF[k[i]];
+    if(ad && evNrm(f.ad) === evNrm(ad)) return f;
+    if(kod && evNrm(f.kod) === evNrm(kod)) aday.push(f);
+  }
+  return aday.length ? aday[0] : null;
+}
+
+/* Bir ucagin EN KRITIK evrak durumu — ucak + bagli firma birlikte */
+function evTescilDurum(reg){
+  var u = evUcakBul(reg);
+  if(!u) return { kod:'yok', ucak:null, firma:null, tarihler:[] };
+  var f = evFirmaBul(u.firmaKod, u.firmaAd);
+  var t = [u.aw];
+  if(f) t = t.concat([f.lisans, f.otorite, f.anlasma, f.sigorta]);
+  var d = evEnKotu(t);
+  d.ucak = u; d.firma = f; d.tarihler = t;
+  return d;
+}
+
+/* ==================== AYARLAR: UYARI ESIKLERI ==================== */
+function evEsikKaydet(){
+  var e1 = document.getElementById('ay-ev-esik1');
+  var e2 = document.getElementById('ay-ev-esik2');
+  var v1 = parseInt(e1 ? e1.value : '', 10);
+  var v2 = parseInt(e2 ? e2.value : '', 10);
+  var d  = document.getElementById('ay-ev-durum');
+  if(!isFinite(v1) || v1 < 1) v1 = 20;
+  if(!isFinite(v2) || v2 < 1) v2 = 10;
+  /* 2. kademe 1. kademeden BUYUK olamaz — turuncu, sariya gore daha
+     yakin demek. Buyukse kullanici uyarilir ve degerler takas edilir. */
+  var takas = false;
+  if(v2 > v1){ var t = v1; v1 = v2; v2 = t; takas = true; }
+  if(typeof CFG === 'undefined') window.CFG = {};
+  CFG.evEsik1 = v1; CFG.evEsik2 = v2;
+  if(e1) e1.value = v1;
+  if(e2) e2.value = v2;
+  if(typeof save === 'function') save();
+  if(d){
+    d.textContent = takas
+      ? '⚠ Turuncu eşik sarıdan büyük olamaz; değerler yer değiştirdi: sarı ' + v1 + ' gün, turuncu ' + v2 + ' gün.'
+      : 'Kaydedildi: sarı ' + v1 + ' gün, turuncu ' + v2 + ' gün.';
+    d.style.color = takas ? 'var(--warning)' : 'var(--success)';
+  }
+  if(typeof evRender === 'function') evRender();
+  if(typeof tkRender === 'function') tkRender();
+}
+
+function evEsikYukle(){
+  var e1 = document.getElementById('ay-ev-esik1');
+  var e2 = document.getElementById('ay-ev-esik2');
+  if(e1) e1.value = evEsik1();
+  if(e2) e2.value = evEsik2();
+}
+
+/* ==================== BASLATMA ==================== */
+function evBaslat(){
+  evSurukleKur();
+  evEsikYukle();
+  evRender();
+}
+
 
 // ============================================================
 // ROSTER İÇE AKTAR — Google Sheets (Turkey Roster)
@@ -8318,7 +9615,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '7.9.2';
+const APP_SURUM = '7.9.3';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
