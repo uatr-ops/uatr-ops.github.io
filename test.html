@@ -6509,12 +6509,21 @@ function pmKararHucresi(uatr, alan){
   var elle = String((pm && pm.not) || '').trim();
   if(!elle) elle = (alan && alan.not ? String(alan.not).trim() : '');
 
-  /* Elle not "OK" ile BASLIYORSA karar kullanicinindir: otomatik uyari
-     hic gosterilmez ve hucre yesil olur. Buyuk/kucuk harf farketmez.
-     Sondaki OK bu etkiyi YAPMAZ — "PERMI NO CAG140 OK" turuncu kalir. */
-  if(/^OK\b/i.test(elle)) return { yazi:elle, renk:{ bg:'#16a34a', fg:'#f0fdf4' } };
-
   var oto = pmKararUret(uatr);
+
+  /* Elle not "OK" ile BASLIYORSA hucre yesile doner, ama otomatik uyari
+     SILINMEZ — notun arkasinda yazmaya devam eder. Boylece "OK" yazip
+     uyariyi kapatirken metni de gormeye devam edersin:
+       "OK"              -> "OK ICHAT FERRY UCUS YAPACAK, PERMI GEREKMIYOR..."
+       "OK PERMI NO 140" -> "OK PERMI NO 140 / ICHAT FERRY UCUS YAPACAK..."
+     Buyuk/kucuk harf farketmez. SONDAKI OK bu etkiyi YAPMAZ —
+     "PERMI NO CAG140 OK" turuncu/kirmizi kalir.                        */
+  if(/^OK\b/i.test(elle)){
+    var sade  = elle.replace(/[\s.,:;\-\/]*$/, '');
+    var yalin = /^OK$/i.test(sade);                 /* not yalnizca "OK" mi */
+    var tam   = oto ? (sade + (yalin ? ' ' : ' / ') + oto) : sade;
+    return { yazi:tam, renk:{ bg:'#16a34a', fg:'#f0fdf4' } };
+  }
   /* Eski surumde overflight uyarisi elle not olarak yazilmisti; artik
      kararin kendisi soyluyor — ayni cumle iki kez gorunmesin.         */
   if(elle && /OVERFLIGHT PERM/i.test(oto)){
@@ -6781,6 +6790,10 @@ var EVRAK_TANIM = {
              kisa:'Özel kategoride değilse', dipnot:'OPSPEC' },
   GASA:    { ad:'General Aviation Specific Approval (GASA)',
              kisa:'T7 tescil — özel (PVT) operatör' },
+  SEATMAP: { ad:'Seat Map / Seat Chart / VIP Configuration of the Aircraft',
+             kisa:'Koltuk kapasitesi 20 ve üzeri uçaklarda zorunlu. Tescil (REG) ' +
+                  'sertifikası ile birlikte yüklenir',
+             dipnot:'SEATMAP' },
   SGHA:    { ad:'SGHA — Standard Ground Handling Agreement (Yer Hizmetleri Anlaşması)',
              kisa:'Sadece Firma Başvurusunda kullanılır. Kuyruk Başvurusu için gerekli değildir',
              sadeceFirma:true }
@@ -6820,7 +6833,14 @@ var EVRAK_DIPNOT = {
        'otoritesi tarafından düzenlenmiş, uçağın operatör adına kayıtlı olduğunu teyit eden ' +
        'NCC DECLARATION, RVSM veya MEL belgesi gibi bir doküman varsa, lease / management / ' +
        'service agreement istenmeyebilir.',
-  IMZA: 'Operatör tarafından imzalanmalı ve (varsa) kaşelenmelidir.'
+  IMZA: 'Operatör tarafından imzalanmalı ve (varsa) kaşelenmelidir.',
+  SEATMAP: 'Koltuk kapasitesi 20 ve üzeri olan uçaklarda SHGM, uçağın kabin düzenini ' +
+       'gösteren bir belge ister: Seat Map, Seat Chart ya da VIP Configuration of the ' +
+       'Aircraft. Üçünden biri yeterlidir.\n\n' +
+       'Kuyruk Kaydında Tescil (Registration) Sertifikası ile BİRLİKTE yüklenmelidir. ' +
+       'Kuyruk kaydı tamamlandıktan sonra tekrar istenmez.\n\n' +
+       'Koltuk sayısı uçak kaydındaki KOLTUK alanından okunur; o alan boşsa bu belge ' +
+       'listede görünmez — uçak kaydını VERİ sekmesinden tamamlayın.'
 };
 
 /* Tescil grubuna gore gerekli evraklar — PRIVATE operatorler icin */
@@ -6832,19 +6852,19 @@ var UCAK_EVRAK = {
        N tescilde OPSPEC YOKTUR — yerine FAA'den LOA (LOA-2) gelir.
        T7 + PVT: GAAC degil GASA istenir.                              */
     /* N tescilde GAAC / GASA benzeri bir onay YOKTUR — yerini LOA alir. */
-    N:     ['AW','REG','NOISE','INS','LOA','LEASE','AUTH','FPDL'],
-    OE:    ['AW','ARC','REG','NOISE','INS','OPSPEC','LEASE','AUTH','FPDL','GAAC'],
-    T7:    ['AW','REG','NOISE','INS','OPSPEC','LEASE','AUTH','FPDL','GASA'],
-    OTHER: ['AW','ARC','REG','NOISE','INS','OPSPEC','LEASE','AUTH','FPDL','GAAC']
+    N:     ['AW','REG','SEATMAP','NOISE','INS','LOA','LEASE','AUTH','FPDL'],
+    OE:    ['AW','ARC','REG','SEATMAP','NOISE','INS','OPSPEC','LEASE','AUTH','FPDL','GAAC'],
+    T7:    ['AW','REG','SEATMAP','NOISE','INS','OPSPEC','LEASE','AUTH','FPDL','GASA'],
+    OTHER: ['AW','ARC','REG','SEATMAP','NOISE','INS','OPSPEC','LEASE','AUTH','FPDL','GAAC']
   },
   /* AIR TAXI: FPDL istenmez (yalniz PVT icin), SGHA eklenir.
      T7 + Air Taxi: GAAC gerekmez.                                     */
   airtaxi: {
     /* N tescilde GAAC / GASA YOKTUR. */
-    N:     ['AW','REG','NOISE','INS','LOA','LEASE','AUTH','SGHA'],
-    OE:    ['AW','ARC','REG','NOISE','INS','OPSPEC','LEASE','AUTH','GAAC','SGHA'],
-    T7:    ['AW','REG','NOISE','INS','OPSPEC','LEASE','AUTH','SGHA'],
-    OTHER: ['AW','ARC','REG','NOISE','INS','OPSPEC','LEASE','AUTH','GAAC','SGHA']
+    N:     ['AW','REG','SEATMAP','NOISE','INS','LOA','LEASE','AUTH','SGHA'],
+    OE:    ['AW','ARC','REG','SEATMAP','NOISE','INS','OPSPEC','LEASE','AUTH','GAAC','SGHA'],
+    T7:    ['AW','REG','SEATMAP','NOISE','INS','OPSPEC','LEASE','AUTH','SGHA'],
+    OTHER: ['AW','ARC','REG','SEATMAP','NOISE','INS','OPSPEC','LEASE','AUTH','GAAC','SGHA']
   }
 };
 
@@ -6875,7 +6895,13 @@ function tescilGrubu(reg){
 }
 
 /* Bir evrak neden istenmiyor? Sebep kodu doner, yoksa null. */
-function evrakKaldirmaSebebi(kod, pm){
+function evrakKaldirmaSebebi(kod, pm, uatr){
+  if(kod === 'SEATMAP'){
+    var kt0 = pmKoltukSayisi(uatr);
+    if(kt0 === null)                                  return 'KOLTUKYOK';
+    if(kt0 < 20)                                      return 'KOLTUK20';
+    if(pm.asamalar && pm.asamalar['kuyruk'])          return 'KUYRUKONAY';
+  }
   var t0 = EVRAK_TANIM[kod];
   if(t0 && t0.sadeceFirma && pm.asamalar && pm.asamalar['firma']) return 'FIRMAONAY';
   if(kod !== 'LEASE') return null;
@@ -6892,10 +6918,28 @@ var KALDIRMA_ADI = {
 };
 
 /* Bir evrak bu ucus icin gerekli mi? Kosullu kaldirmalar burada. */
-function evrakGerekli(kod, pm){
+/* Ucagin koltuk sayisi — ucak kaydindan. Bilinmiyorsa null. */
+function pmKoltukSayisi(uatr){
+  if(!uatr || typeof evUcakBul !== 'function') return null;
+  var k = tkKayitAl(uatr);
+  var u = evUcakBul(k.reg || '');
+  if(!u) return null;
+  var n = parseInt(String(u.koltuk || '').replace(/[^0-9]/g,''), 10);
+  return isNaN(n) ? null : n;
+}
+
+function evrakGerekli(kod, pm, uatr){
   var grup = pm.tescilGrup || 'OTHER';
   var liste = (UCAK_EVRAK[pm.opTipi] || UCAK_EVRAK.private)[grup] || [];
   if(liste.indexOf(kod) < 0) return false;
+
+  /* SEATMAP: yalniz 20 ve uzeri koltuklu ucaklarda, kuyruk kaydi
+     tamamlanana kadar istenir. Koltuk sayisi bilinmiyorsa gosterilmez. */
+  if(kod === 'SEATMAP'){
+    var kt = pmKoltukSayisi(uatr);
+    if(kt === null || kt < 20) return false;
+    if(pm.asamalar && pm.asamalar['kuyruk']) return false;
+  }
 
   /* LOA temin edildiyse LEASE istenmez (sadece N tescil) */
   if(kod === 'LEASE' && grup === 'N' && pm.evraklar['LOA'] === 'geldi') return false;
@@ -7253,8 +7297,8 @@ function pmModalCiz(uatr){
   }
 
   var kodlar = (UCAK_EVRAK[pm.opTipi] || UCAK_EVRAK.private)[pm.tescilGrup] || [];
-  var gosterilen = kodlar.filter(function(kod){ return evrakGerekli(kod, pm); });
-  var kaldirilan = kodlar.filter(function(kod){ return !evrakGerekli(kod, pm); });
+  var gosterilen = kodlar.filter(function(kod){ return evrakGerekli(kod, pm, uatr); });
+  var kaldirilan = kodlar.filter(function(kod){ return !evrakGerekli(kod, pm, uatr); });
 
   h += '<table style="width:100%;border-collapse:collapse;">';
   gosterilen.forEach(function(kod){
@@ -7289,7 +7333,20 @@ function pmModalCiz(uatr){
     h += '<div style="margin-top:8px;padding:8px 10px;background:rgba(48,209,88,.10);'+
          'border-left:3px solid var(--success);border-radius:4px;font-size:0.72rem;">';
     kaldirilan.forEach(function(kod){
-      var seb = evrakKaldirmaSebebi(kod, pm);
+      var seb = evrakKaldirmaSebebi(kod, pm, uatr);
+      if(seb === 'KOLTUKYOK'){
+        h += '<div><b>'+kod+'</b> — uçağın koltuk sayısı kayıtlı değil; '+
+             'VERİ sekmesinden tamamlanınca 20+ ise istenecek</div>';
+        return;
+      }
+      if(seb === 'KOLTUK20'){
+        h += '<div><b>'+kod+'</b> — koltuk kapasitesi 20\'nin altında, gerekmiyor</div>';
+        return;
+      }
+      if(seb === 'KUYRUKONAY'){
+        h += '<div><b>'+kod+'</b> — kuyruk kaydı tamamlandı; tekrar istenmiyor</div>';
+        return;
+      }
       if(seb === 'FIRMAONAY'){
         h += '<div><b>'+kod+'</b> — firma kaydı onaylandı; kuyruk başvurusunda istenmiyor</div>';
         return;
