@@ -7032,7 +7032,14 @@ function gsParseJSON(data){
     const from=String(row[_iFrom]||'').trim().toUpperCase();
     const to=String(row[_iTo]||'').trim().toUpperCase();
 
-    return{bacak,uatr,flt,reg,tarih,saat,icao,from,to,
+    /* ICHAT: bacagin iki ucu da LT ile basliyorsa yurt ici ucustur.
+       Yolcu bilgisinin HAM hali de saklanir ("", "TBA", "?" ayirt edilsin
+       diye) — permi kontrolu ferry ucusu buradan anlar. Bu alanlari su an
+       hicbir ekran kullanmiyor; CHECKLIST eklenince devreye girecek.    */
+    const ichat  = /^LT/.test(from) && /^LT/.test(to);
+    const paxHam = String(pax==null?'':pax).trim();
+
+    return{bacak,uatr,flt,reg,tarih,saat,icao,from,to,ichat,paxHam,
       pax:(pax!==''&&pax!=null&&String(pax).toUpperCase()!=='TBA')?parseInt(pax)??null:null,
       ekip:(crw!==''&&crw!=null&&String(crw).toUpperCase()!=='TBA')?parseInt(crw)??null:null,
       op,_iptal:false};
@@ -7087,7 +7094,7 @@ function gsIslemle(parsed){
       operator:r.op||'',
       not:'',
       _iptal:false,
-      _techTip:tip,_from:r.from,_to:r.to
+      _techTip:tip,_from:r.from,_to:r.to,_ichat:!!r.ichat,_paxHam:r.paxHam||''
     });
   });
   return [...iptalList,...ucuslar];
@@ -7191,7 +7198,7 @@ function gsParseCSV(csv){
       uatr:r.uatr, ucusNo:(r.reg||r.flt), reg:(r.reg||''), flt:(r.flt||''), havalimanıICAO:icao,
       tip:finalTip, tarih:r.tarih, saat:r.saat, sure,
       pax:r.pax, ekip:null, not:r.op||'',
-      _techTip:tip, _from:r.from, _to:r.to
+      _techTip:tip, _from:r.from, _to:r.to, _ichat:!!r.ichat, _paxHam:r.paxHam||''
     });
   });
 
@@ -7470,10 +7477,14 @@ function gsUygula(liste){
       const tarihDegisti=mevcut.tarih!==u.tarih;
       const degisti=mevcut.ucusNo!==u.ucusNo||mevcut.havalimanıICAO!==u.havalimanıICAO||
                     tarihDegisti||mevcut.saat!==u.saat||
-                    mevcut.pax!==u.pax||mevcut.ekip!==u.ekip||mevcut.operator!==u.operator;
+                    mevcut.pax!==u.pax||mevcut.ekip!==u.ekip||mevcut.operator!==u.operator||
+                    (u.reg||'')!==(mevcut.reg||'')||
+                    (u._from||'')!==(mevcut._from||'')||(u._to||'')!==(mevcut._to||'');
       if(degisti){
         U[mevcutIdx]={...mevcut,
           ucusNo:u.ucusNo, havalimanıICAO:u.havalimanıICAO,
+          reg:u.reg||mevcut.reg||'', flt:u.flt||mevcut.flt||'',
+          _from:u._from, _to:u._to, _ichat:!!u._ichat, _paxHam:u._paxHam||'',
           tarih:u.tarih, saat:u.saat, sure:u.sure,
           pax:u.pax, ekip:u.ekip,
           operator:u.operator||mevcut.operator||'',
@@ -7489,6 +7500,8 @@ function gsUygula(liste){
       U.push({
         id:Date.now().toString()+Math.random().toString(36).slice(2,5),
         ucusNo:u.ucusNo, havalimanıICAO:u.havalimanıICAO,
+        reg:u.reg||'', flt:u.flt||'',
+        _from:u._from, _to:u._to, _ichat:!!u._ichat, _paxHam:u._paxHam||'',
         tip:u.tip, tarih:u.tarih, saat:u.saat, sure:u.sure,
         pax:u.pax, ekip:u.ekip, uatr:u.uatr,
         operator:u.operator||'',
@@ -7607,6 +7620,55 @@ function fbYazmaKilidiAc(){
 }
 
 // Firestore'a kaydet (debounce 2sn)
+/* ══ FIRESTORE BELGE BOLUNMESI ═══════════════════════════════════════
+   Firestore'da bir belge en fazla 1 MiB olabilir; asilirsa kayit kismen
+   degil TAMAMEN basarisiz olur. Butun veri tek "ops/data" belgesinde
+   duruyordu ve en buyuk iki yigin (ucuslar ve vardiyalar) o sinira
+   yaklasmisti. Her biri kendi belgesine ayrildi.
+
+   GECIS: "ops/data_u" / "ops/data_v" belgeleri ilk acilista henuz yoktur.
+   O durumda U ve V eski tek belgeden okunur (_omEskidenOku) ve ilk
+   kayitta yeni yerlerine yazilir. Hicbir sey kaybolmaz.              */
+var OM_PARCALAR = [
+  { son:'',   alanlar:['P','VT','CFG','KARTLAR','H'] },
+  { son:'_u', alanlar:['U'] },
+  { son:'_v', alanlar:['V'] }
+];
+/* Bir parca belgesi gercekten okundu mu — okunmadiysa eski belgedeki
+   kopya kullanilmaya devam eder.                                      */
+var _omParcaGeldi = {};
+
+function omVeriAl(ad){
+  switch(ad){
+    case 'P': return P;  case 'V': return V;  case 'U': return U;
+    case 'H': return H;  case 'VT': return VT;
+    case 'CFG': return CFG;  case 'KARTLAR': return KARTLAR;
+  }
+  return null;
+}
+function omVeriYaz(ad, deger){
+  switch(ad){
+    case 'P': P=deger; break;  case 'V': V=deger; break;  case 'U': U=deger; break;
+    case 'H': H=deger; break;  case 'VT': VT=deger; break;
+    case 'CFG': CFG=deger; break;  case 'KARTLAR': KARTLAR=deger; break;
+  }
+}
+function omGecerliMi(ad, x){
+  if(x===null || x===undefined) return false;
+  if(ad==='CFG') return typeof x==='object' && Object.keys(x).length>0;
+  return Array.isArray(x);
+}
+
+async function fbBelgeleriYaz(){
+  const db=window._fbDb;
+  const zaman=Date.now();
+  for(const parca of OM_PARCALAR){
+    const yuk={ ts:zaman };
+    parca.alanlar.forEach(function(ad){ yuk[ad]=JSON.stringify(omVeriAl(ad)); });
+    await window._fbSetDoc(window._fbDoc(db,'ops','data'+parca.son), yuk);
+  }
+}
+
 function fbSave(){
   clearTimeout(_syncTimeout);
   _syncTimeout=setTimeout(async ()=>{
@@ -7621,18 +7683,7 @@ function fbSave(){
       return;
     }
     try{
-      const db=window._fbDb;
-      const ref=window._fbDoc(db,'ops','data');
-      await window._fbSetDoc(ref,{
-        P:JSON.stringify(P),
-        V:JSON.stringify(V),
-        U:JSON.stringify(U),
-        H:JSON.stringify(H),
-        VT:JSON.stringify(VT),
-        CFG:JSON.stringify(CFG),
-        KARTLAR:JSON.stringify(KARTLAR),
-        ts:Date.now()
-      });
+      await fbBelgeleriYaz();
       _lastSaveTs=Date.now();
       // Sync göstergesi
       const ind=document.getElementById('sync-indicator');
@@ -7684,12 +7735,14 @@ window._fbStartSync = function(){
     window._logUzaktan = true;
     try{
       if(d.P){const x=JSON.parse(d.P);if(x&&x.length>=0)P=x;}
-      if(d.V){const x=JSON.parse(d.V);if(x&&x.length>=0)V=x;}
-      if(d.U){const x=JSON.parse(d.U);if(x&&x.length>=0)U=x;}
       if(d.H){const x=JSON.parse(d.H);if(x&&x.length>=0)H=x;}
       if(d.VT){const x=JSON.parse(d.VT);if(x&&x.length>=0)VT=x;}
       if(d.CFG){const x=JSON.parse(d.CFG);if(x&&Object.keys(x).length>0)CFG=x;}
       if(d.KARTLAR){const x=JSON.parse(d.KARTLAR);if(x&&x.length>=0)KARTLAR=x;}
+      /* GECIS: U ve V artik kendi belgelerinde. O belgeler henuz
+         okunmadiysa (ilk acilis) eski kopyalari buradan alinir.     */
+      if(!_omParcaGeldi['_u'] && d.U){const x=JSON.parse(d.U);if(x&&x.length>=0)U=x;}
+      if(!_omParcaGeldi['_v'] && d.V){const x=JSON.parse(d.V);if(x&&x.length>=0)V=x;}
       invalidateCache();
       try{ gsTechPairBagla(); } catch(e){ console.error('gsTechPairBagla hata:',e); }
       // Kalkış süre migrasyonu: 180 → 120
@@ -7715,6 +7768,49 @@ window._fbStartSync = function(){
       window._logUzaktan = false;
       try{ _logOnceki = logAnlik(); }catch(e2){}
     }
+  });
+
+  /* Ek parcalar (ops/data_u, ops/data_v) icin ayri dinleyiciler.
+     Belge yoksa bayrak KALDIRILMAZ; U/V eski tek belgeden okunmaya
+     devam eder ve ilk kayitta yeni yerine yazilir.                  */
+  if(window._omEkDinleyici) window._omEkDinleyici.forEach(function(f){ try{ f(); }catch(e){} });
+  window._omEkDinleyici = [];
+  OM_PARCALAR.forEach(function(parca){
+    if(!parca.son) return;
+    const pref = window._fbDoc(db,'ops','data'+parca.son);
+    const dur = window._fbOnSnapshot(pref, function(psnap){
+      if(!psnap.exists()) return;
+      const pd = psnap.data();
+      if(pd.ts && pd.ts <= _lastSaveTs+3000) { _omParcaGeldi[parca.son] = true; return; }
+      let degisti = false;
+      window._logUzaktan = true;
+      try{
+        parca.alanlar.forEach(function(ad){
+          if(pd[ad] === undefined) return;
+          let x = null;
+          try{ x = JSON.parse(pd[ad]); }catch(e){ return; }
+          if(!omGecerliMi(ad, x)) return;
+          omVeriYaz(ad, x);
+          _omParcaGeldi[parca.son] = true;
+          degisti = true;
+        });
+        if(degisti){
+          invalidateCache();
+          try{ gsTechPairBagla(); }catch(e){}
+          try{ izinliAtamalariDuzelt(); }catch(e){}
+          renderAll();
+          const ind2=document.getElementById('sync-indicator');
+          if(ind2){ ind2.textContent='☁ Senkronize'; ind2.style.color='#00d084'; }
+        } else {
+          _omParcaGeldi[parca.son] = true;
+        }
+      }catch(e){ console.error('Firebase parça yükleme hatası ('+parca.son+'):', e); }
+      finally{
+        window._logUzaktan = false;
+        try{ _logOnceki = logAnlik(); }catch(e2){}
+      }
+    });
+    window._omEkDinleyici.push(dur);
   });
 };
 
@@ -8222,7 +8318,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '7.9.1';
+const APP_SURUM = '7.9.2';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
