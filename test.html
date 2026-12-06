@@ -713,7 +713,7 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(0,198,255,0.12)
     </div>
     <div id="tk-uyarilar" style="margin-bottom:10px;"></div>
     <div style="overflow-x:auto;">
-      <table class="data-table" id="tk-table" style="min-width:1750px;">
+      <table class="data-table" id="tk-table" style="min-width:2100px;">
         <thead id="tk-thead"></thead>
         <tbody id="tk-tbody"></tbody>
       </table>
@@ -903,12 +903,11 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(0,198,255,0.12)
   <div class="card">
     <div class="card-title">📊 FW DEN UÇUŞLARI ÇEK</div>
     <p style="font-size:0.8rem;color:var(--muted);margin-bottom:12px;">
-      Apps Script URL'sini yapıştırın (<code style="font-size:0.78rem;color:var(--accent)">...macros/s/.../exec</code>).<br>
+      Uçuşlar, giriş anahtarı soran ortak arka uçtan gelir — adres girmeye gerek yok.<br>
       Saat UTC+3'e çevrilir. TECH tespiti otomatik yapılır (5 saat kural). Bugünden eski tarihler atlanır.
     </p>
+    <input type="hidden" id="gs-link">
     <div style="display:flex;gap:8px;margin-bottom:10px;">
-      <input type="text" id="gs-link" placeholder="https://script.google.com/macros/s/.../exec" 
-        style="flex:1;padding:9px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:0.85rem;">
       <button class="btn btn-primary" onclick="gsSyncBaslat()">📥 Aktar</button>
     </div>
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
@@ -937,14 +936,9 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(0,198,255,0.12)
       <span>📋 TURKEY ROSTER</span>
     </div>
     <p style="font-size:0.8rem;color:var(--muted);margin-bottom:10px;">
-      Turkey Roster Google Sheets linkini girin.<br>
-      <strong style="color:var(--warning);">Önce:</strong> Google Sheets → <strong>Dosya → Paylaş → Web'de yayınla</strong> → Sayfayı seçin → CSV → Yayınla. Çıkan URL'yi veya normal sayfanın URL'sini buraya yapıştırın.
+      Vardiyalar, giriş anahtarı soran ortak arka uçtan gelir — adres girmeye gerek yok.
     </p>
     <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
-      <input type="text" id="roster-gs-url" 
-        value="https://script.google.com/macros/s/AKfycbzojV_Nm2MQdgsG-HBlGokLeYNHlpLK4sEdDcXn3f-01B7-sAmy6l9IpDVpgsmDKGjUjQ/exec"
-        placeholder="https://script.google.com/macros/s/.../exec" 
-        style="flex:1;min-width:280px;padding:9px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:0.85rem;">
       <button class="btn btn-primary" onclick="rosterGSSyncBaslat()">📥 Vardiyaları Çek</button>
     </div>
     <label style="display:flex;align-items:center;gap:7px;font-size:0.78rem;color:var(--muted);margin-bottom:8px;cursor:pointer;user-select:none;">
@@ -989,16 +983,19 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(0,198,255,0.12)
           <option value="yaklasan">Sadece yaklaşanlar</option>
         </select>
         <button class="btn btn-outline" onclick="evYeniKayit()">➕ Elle ekle</button>
+        <button class="btn btn-outline" id="ev-liste-dugme" onclick="evListeAcKapa()">▼ Listeyi gizle</button>
       </div>
     </div>
-    <div id="ev-uyari" style="margin-bottom:10px;"></div>
-    <div style="overflow-x:auto;">
-      <table class="data-table" id="ev-table" style="min-width:1050px;">
-        <thead id="ev-thead"></thead><tbody id="ev-tbody"></tbody>
-      </table>
-    </div>
-    <div id="ev-bos" style="padding:18px;text-align:center;color:var(--muted);">
-      Kayıt yok. Yukarıdan Excel dosyası yükleyin ya da <b>➕ Elle ekle</b> ile girin.
+    <div id="ev-liste">
+      <div id="ev-uyari" style="margin-bottom:10px;"></div>
+      <div style="overflow-x:auto;">
+        <table class="data-table" id="ev-table" style="min-width:1050px;">
+          <thead id="ev-thead"></thead><tbody id="ev-tbody"></tbody>
+        </table>
+      </div>
+      <div id="ev-bos" style="padding:18px;text-align:center;color:var(--muted);">
+        Kayıt yok. Yukarıdan Excel dosyası yükleyin ya da <b>➕ Elle ekle</b> ile girin.
+      </div>
     </div>
   </div>
 
@@ -7287,12 +7284,10 @@ function pmOzetGuncelle(uatr){
 
 
 (function init(){
-  // Kayıtlı GS linkini yükle
-  const savedLink=localStorage.getItem('gs_link');
-  if(savedLink){
-    const el=document.getElementById('gs-link');
-    if(el) el.value=savedLink;
-  }
+  /* Eski surumde tarayiciya kaydedilmis acik Apps Script adresi varsa
+     silinir — artik adres Firestore'dan geliyor.                      */
+  try{ localStorage.removeItem('gs_link'); }catch(e){}
+  if(typeof evListeDurumunuYukle === 'function') evListeDurumunuYukle();
   const now=new Date();CY=now.getFullYear();CM=now.getMonth();
   initDefaultVT();
   setDateVal('u-tarih',todayStr());
@@ -7556,61 +7551,78 @@ function fbLogin(){
 // ============================================================
 let _gsOnizlemeListe=[];
 
-function gsSyncBaslat(){
-  const link=document.getElementById('gs-link').value.trim();
-  const durum=document.getElementById('gs-durum');
-  if(!link){durum.textContent='❌ Link giriniz.';durum.style.color='var(--danger)';return;}
-
-  // Apps Script URL mi yoksa normal Sheets linki mi?
-  let fetchUrl;
-  if(link.includes('script.google.com/macros')){
-    // Doğrudan Apps Script URL
-    fetchUrl=link;
-  } else {
-    // Normal Sheets linki → CSV export
-    const idMatch=link.match(/\/d\/([a-zA-Z0-9_-]+)/);
-    const gidMatch=link.match(/gid=([0-9]+)/);
-    if(!idMatch){durum.textContent='❌ Geçersiz link.';durum.style.color='var(--danger)';return;}
-    fetchUrl=`https://docs.google.com/spreadsheets/d/${idMatch[1]}/export?format=csv&gid=${gidMatch?gidMatch[1]:'0'}`;
+// ── Kimlikli arka uç (CoLet ve ApiX ile ortak Apps Script) ──
+/* Uçuş ve vardiya verisi, adresi bilen herkese açık eski Apps Script
+   adreslerinden değil, giriş anahtarı soran ortak arka uçtan gelir.
+   Arka uç her isteği giriş yapan kişinin Firebase anahtarıyla doğrular.
+   Adresi Firestore'daki uatr_ayar/genel kaydında durur (CoLet kurulum
+   sayfasında kaydedilen adres); dosyanın içinde değildir. */
+let _uatrApiAdres=null;
+async function uatrApiAdresi(){
+  if(_uatrApiAdres) return _uatrApiAdres;
+  if(!window._fbUser) throw new Error('Giriş yapılmamış.');
+  const snap=await window._fbGetDoc(window._fbDoc(window._fbDb,'uatr_ayar','genel'));
+  const a=snap.exists()?String(snap.data().appsScriptUrl||''):'';
+  if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(a)) throw new Error('Arka uç adresi bulunamadı (Firestore: uatr_ayar/genel).');
+  _uatrApiAdres=a;
+  return a;
+}
+/* Yalnızca okuma işlemleri için: takılırsa 3 kereye kadar yeniden dener. */
+async function uatrApi(islem, veri){
+  const url=await uatrApiAdresi();
+  let sonHata=null;
+  for(let deneme=1;deneme<=3;deneme++){
+    const kesici=new AbortController();
+    const zamanlayici=setTimeout(()=>kesici.abort(),30000);
+    try{
+      const govde=Object.assign({},veri||{},{action:islem,token:await window._fbUser.getIdToken()});
+      let r;
+      try{
+        r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
+          body:JSON.stringify(govde),cache:'no-store',credentials:'omit',signal:kesici.signal});
+      }catch(e){
+        if(e&&e.name==='AbortError') throw e;
+        throw new Error('Sunucuya ulaşılamadı. İnternet bağlantısını kontrol edin.');
+      }
+      if(!r.ok) throw new Error('Sunucu yanıt vermedi (HTTP '+r.status+').');
+      const d=await r.json();
+      if(d&&d.yetki===false){
+        const h=new Error('Yetkisiz: oturum geçersiz ya da bu hesabın erişimi yok. Çıkış yapıp yeniden girin.');
+        h.kalici=true; throw h;
+      }
+      if(!d||d.ok!==true){ const h=new Error((d&&d.error)||'Sunucudan beklenmeyen yanıt geldi.'); h.kalici=true; throw h; }
+      return d;
+    }catch(e){
+      if(e&&e.kalici) throw e;
+      sonHata=(e&&e.name==='AbortError')?new Error('Sunucu 30 saniye içinde yanıt vermedi.'):e;
+      if(deneme<3) console.warn('[UATR] '+islem+' yeniden deneniyor: '+sonHata.message);
+    }finally{
+      clearTimeout(zamanlayici);
+    }
   }
+  throw sonHata;
+}
+/* FLIGHT WATCH 2026 → FW sayfasının tamamı. */
+async function fwTablosuGetir(){
+  const d=await uatrApi('fwtablo');
+  if(!Array.isArray(d.satirlar)) throw new Error('Sunucudan beklenmeyen yanıt geldi.');
+  return d.satirlar;
+}
 
+function gsSyncBaslat(){
+  const durum=document.getElementById('gs-durum');
   durum.textContent='⏳ Yükleniyor...';durum.style.color='var(--muted)';
   document.getElementById('gs-onizleme').style.display='none';
 
-  // Arkadaş bilgisayarında çalışmıyorsa: Sheets'in "Herkese açık" olduğundan emin ol
-  // file:// protokolünde CORS hatası olabilir — sunucudan aç veya Apps Script URL kullan
-  console.log('[GS] Fetch başlıyor:', fetchUrl);
-  fetch(fetchUrl, {mode:'cors', credentials:'omit'})
-    .then(r=>{
-      console.log('[GS] HTTP status:', r.status, 'ok:', r.ok, 'type:', r.type);
-      if(!r.ok) throw new Error('HTTP '+r.status+' hatası. Tablo herkese açık mı?');
-      return r.text();
-    })
-    .then(raw=>{
-      console.log('[GS] Veri uzunluğu:', raw.length, 'İlk 200 karakter:', raw.slice(0,200));
-      // Google login sayfası HTML gelmiş mi kontrol et
-      if(raw.trim().startsWith('<!DOCTYPE')||raw.trim().startsWith('<html')){
-        throw new Error('Google giriş sayfası döndü — tablonun paylaşım ayarını "Bağlantıya sahip olan herkes görüntüleyebilir" yapın.');
-      }
-      // Apps Script JSON mu CSV mi?
-      let ucuslar;
-      if(fetchUrl.includes('script.google.com')){
-        let data;
-        try{ data=JSON.parse(raw); }
-        catch(e){ throw new Error('Apps Script yanıtı JSON değil: '+raw.slice(0,100)); }
-        console.log('GS Data rows:', data.length);
-        if(data[0]) console.log('Row 0 (header):', JSON.stringify(data[0]));
-        if(data[1]) console.log('Row 1:', JSON.stringify(data[1]));
-        ucuslar=gsParseJSON(data);
-        console.log('Parsed ucuslar:', ucuslar.length);
-      } else {
-        ucuslar=gsParseCSV(raw);
-      }
+  fwTablosuGetir()
+    .then(data=>{
+      console.log('GS Data rows:', data.length);
+      const ucuslar=gsParseJSON(data);
+      console.log('Parsed ucuslar:', ucuslar.length);
       if(!ucuslar.length){durum.textContent='⚠️ Bugün ve sonrası için uçuş bulunamadı.';durum.style.color='var(--warning)';return;}
-      // İptal olanları önizlemeden çıkar, sadece normal uçuşları göster
       const normalUcuslar = ucuslar.filter(u=>!u._iptal);
       const iptalSayisi = ucuslar.filter(u=>u._iptal).length;
-      _gsOnizlemeListe=ucuslar; // gsUygula için hepsini tut (iptal olanlar silinecek)
+      _gsOnizlemeListe=ucuslar;
       gsOnizlemeGoster(normalUcuslar);
       let msg=`✅ ${normalUcuslar.length} uçuş okundu. Kontrol edip onaylayın.`;
       if(iptalSayisi>0) msg+=` (${iptalSayisi} iptal kaydı tespit edildi, onayda silinecek)`;
@@ -7618,12 +7630,8 @@ function gsSyncBaslat(){
       durum.style.color='var(--success)';
     })
     .catch(err=>{
-      console.error('[GS] Fetch hatası:', err);
-      let msg=err.message||'Bilinmeyen hata';
-      if(msg.includes('Failed to fetch')||msg.includes('NetworkError')||msg.toLowerCase().includes('cors')||msg.includes('Load failed')){
-        msg='Bağlantı kurulamadı — Sheets herkese açık değil veya file:// protokolü sorunu. Tarayıcı konsoluna bakın.';
-      }
-      durum.textContent='❌ '+msg;
+      console.error('[GS] Hata:', err);
+      durum.textContent='❌ '+(err.message||'Bilinmeyen hata');
       durum.style.color='var(--danger)';
     });
 }
@@ -8064,10 +8072,7 @@ function gsOnaylaVeEkle(){
 
 
 function gsDebugRow(){
-  const link=document.getElementById('gs-link').value.trim();
-  if(!link){alert('Önce URL girin');return;}
-  fetch(link).then(r=>r.text()).then(raw=>{
-    const data=JSON.parse(raw);
+  fwTablosuGetir().then(data=>{
     // Header satırını bul
     let headerIdx=-1;
     for(let i=0;i<Math.min(6,data.length);i++){
@@ -8113,9 +8118,6 @@ function gsOtoToggle(cb){
     }, 60000); // Her dakika kontrol et
     durum.textContent='⏱ Aktif — saat başı senkronize edilecek';
     durum.style.color='var(--success)';
-    // URL'yi localStorage'a kaydet
-    const link=document.getElementById('gs-link').value.trim();
-    if(link) localStorage.setItem('gs_link',link);
   } else {
     clearInterval(_gsOtoTimer);
     _gsOtoTimer=null;
@@ -8124,13 +8126,9 @@ function gsOtoToggle(cb){
 }
 
 function gsOtoSync(skipManuelKoru=false){
-  const link=document.getElementById('gs-link').value.trim()||localStorage.getItem('gs_link')||'';
-  if(!link) return;
   const durum=document.getElementById('gs-oto-durum');
-  fetch(link)
-    .then(r=>r.text())
-    .then(raw=>{
-      const data=JSON.parse(raw);
+  fwTablosuGetir()
+    .then(data=>{
       const ucuslar=gsParseJSON(data);
       if(!ucuslar.length) return;
       if(skipManuelKoru){
@@ -9083,59 +9081,31 @@ function rosterOnizlemeHTML(liste){
 }
 
 function rosterGSSyncBaslat(){
-  const link=(document.getElementById('roster-gs-url').value||'').trim();
   const durum=document.getElementById('roster-gs-durum');
   const onizleme=document.getElementById('roster-gs-onizleme');
-  if(!link){durum.textContent='Linki girin.';durum.style.color='var(--danger)';return;}
-  CFG.rosterGSUrl=link;save();
-  // Apps Script URL mi yoksa Sheets linki mi?
-  let fetchUrl;
-  if(link.includes('script.google.com/macros')){
-    fetchUrl=link; // Apps Script URL — direkt kullan
-  } else {
-    const idMatch=link.match(/\/d\/([a-zA-Z0-9_-]+)/);
-    const gidMatch=link.match(/gid=([0-9]+)/);
-    if(!idMatch){durum.textContent='Geçersiz link. Apps Script (script.google.com) veya Sheets linki girin.';durum.style.color='var(--danger)';return;}
-    if(link.includes('/pub?')){ fetchUrl=link; }
-    else { fetchUrl='https://docs.google.com/spreadsheets/d/'+idMatch[1]+'/pub?output=csv&gid='+(gidMatch?gidMatch[1]:'0'); }
-  }
   durum.textContent='Yükleniyor...';durum.style.color='var(--muted)';
   onizleme.style.display='none';
-  fetch(fetchUrl,{mode:'cors',credentials:'omit'})
-    .then(r=>{
-      if(!r.ok) throw new Error("HTTP "+r.status+" — Tabloyu: Dosya > Paylas > Web'de yayinla ile yayinlayin.");
-      return r.text();
-    })
-    .then(raw=>{
-      if(raw.trim().startsWith('<')){
-        throw new Error('Erisim engellendi. Apps Script URL kullanin.');
+  /* Turkey Roster tablosu, kimlikli ortak arka uçtan gelir (uatrApi). Cevap:
+     sheetName, disp (gorunen degerler), data (ham degerler). */
+  uatrApi('roster')
+    .then(parsed=>{
+      let rows=null;
+      if(parsed&&Array.isArray(parsed.disp)&&parsed.disp.length){
+        const dt=Array.isArray(parsed.data)?parsed.data:null;
+        rows=parsed.disp.map((r,i)=>r.map((cv,j)=>{
+          const d=String(cv===null||cv===undefined?'':cv).trim();
+          if(d) return d;
+          const v=(dt&&dt[i])?dt[i][j]:'';
+          return String(v===null||v===undefined?'':v).trim();
+        }));
+        console.log('[ROSTER] Sheet:',parsed.sheetName,'| disp modu | satir:',rows.length);
       }
-      let liste;
-      try{
-        const parsed=JSON.parse(raw);
-        let rows=null;
-        // Tercih: disp (getDisplayValues) — Excel tarih bozmasini onler
-        if(parsed&&Array.isArray(parsed.disp)&&parsed.disp.length){
-          const dt=Array.isArray(parsed.data)?parsed.data:null;
-          rows=parsed.disp.map((r,i)=>r.map((cv,j)=>{
-            const d=String(cv===null||cv===undefined?'':cv).trim();
-            if(d) return d;
-            const v=(dt&&dt[i])?dt[i][j]:'';
-            return String(v===null||v===undefined?'':v).trim();
-          }));
-          console.log('[ROSTER] Sheet:',parsed.sheetName,'| disp modu | satir:',rows.length);
-        }
-        else if(parsed&&Array.isArray(parsed.data)){
-          rows=parsed.data;
-          console.log('[ROSTER] Sheet:',parsed.sheetName,'| data modu | satir:',rows.length);
-        }
-        else if(Array.isArray(parsed)) rows=parsed;
-        else throw new Error('Beklenmeyen JSON format');
-        liste=parseRosterRows(rows);
-      } catch(e){
-        console.log('[ROSTER] JSON degil, CSV deneniyor:',e.message);
-        liste=parseRosterSheet(raw);
+      else if(parsed&&Array.isArray(parsed.data)){
+        rows=parsed.data;
+        console.log('[ROSTER] Sheet:',parsed.sheetName,'| data modu | satir:',rows.length);
       }
+      else throw new Error('Beklenmeyen JSON format');
+      const liste=parseRosterRows(rows);
       if(!liste.length){durum.textContent='Hiç vardiya bulunamadı.';durum.style.color='var(--warning)';return;}
       const perMap={};
       liste.forEach(v=>{const p=P.find(x=>x.id===v.personelId);if(p){perMap[p.ad]=(perMap[p.ad]||0)+1;}});
@@ -9147,11 +9117,7 @@ function rosterGSSyncBaslat(){
     })
     .catch(err=>{
       console.log('[ROSTER] HATA:',err.message, err);
-      let msg=err.message||'Bilinmeyen hata';
-      if(msg.includes('Failed to fetch')||msg.includes('NetworkError')||msg.includes('Load failed')){
-        msg='Baglanti hatasi — file:// protokolu Apps Script isteklerini engelliyor olabilir. Sayfayi http://localhost:8080 uzerinden acin veya tarayici guncelleme gerekiyor.';
-      }
-      durum.textContent='HATA: '+msg;
+      durum.textContent='HATA: '+(err.message||'Bilinmeyen hata');
       durum.style.color='var(--danger)';
     });
 }
@@ -10041,6 +10007,24 @@ function evEsc(s){
 
 /* ==================== KAYIT TABLOSU ==================== */
 var _evSekme = 'ucak';
+
+/* Uçak / firma listesi acilip kapanabilir; tercih hatirlanir. */
+function evListeAcKapa(zorla){
+  var kutu = document.getElementById('ev-liste');
+  var dugme = document.getElementById('ev-liste-dugme');
+  if(!kutu) return;
+  var kapali = (zorla === undefined) ? (kutu.style.display !== 'none') : !!zorla;
+  kutu.style.display = kapali ? 'none' : '';
+  if(dugme) dugme.textContent = kapali ? '► Listeyi göster' : '▼ Listeyi gizle';
+  if(zorla === undefined){
+    try{ localStorage.setItem('om_ev_liste_kapali', kapali ? '1' : '0'); }catch(e){}
+  }
+}
+function evListeDurumunuYukle(){
+  var kapali = false;
+  try{ kapali = localStorage.getItem('om_ev_liste_kapali') === '1'; }catch(e){}
+  evListeAcKapa(kapali);
+}
 var _evSira  = { alan:'reg', yon:1 };
 
 function evSekme(ad){
@@ -10640,7 +10624,7 @@ function tkTarihRenk(iso){
 /* ARR / DEP hücresinin tam HTML'i */
 function tkTarihHucresi(metin){
   var d = tkTarihCoz(metin);
-  if(!d) return '<td style="white-space:nowrap;font-size:0.72rem;opacity:.35;">—</td>';
+  if(!d) return '<td style="white-space:nowrap;font-size:0.84rem;opacity:.35;">—</td>';
   var r = tkTarihRenk(d.iso);
   var f = tkGunFarki(d.iso);
   var ipucu = (f === 0) ? 'Bugün' : (f < 0 ? Math.abs(f)+' gün önce' : f+' gün sonra');
@@ -10736,7 +10720,7 @@ function tkRender(sadeceGovde){
                 'color:' + (acik ? '#052e16' : 'var(--muted)') + ';">' + a.etiket + '</span>';
       }
       return '<th onclick="tkSirala(\'' + s.kod + '\')" title="Sıralamak için tıkla" ' +
-             'style="cursor:pointer;white-space:nowrap;font-size:0.68rem;min-width:' + s.g + 'px;">' +
+             'style="cursor:pointer;white-space:nowrap;font-size:0.82rem;min-width:' + s.g + 'px;">' +
              s.ad + ok + dugme + '</th>';
     }).join('') + '</tr>';
 
@@ -10747,7 +10731,7 @@ function tkRender(sadeceGovde){
                  ((_tkSuzgec.status === x.kod) ? ' selected' : '') + '>' + x.kod + '</option>';
         }).join('');
         return '<th style="padding:2px 3px;"><select onchange="tkSuzgecDegis(\'status\',this.value)" ' +
-               'style="width:100%;font-size:0.64rem;padding:3px;border-radius:4px;' +
+               'style="width:100%;font-size:0.78rem;padding:5px;border-radius:4px;' +
                'border:1px solid var(--border);background:var(--surface2);color:var(--text);">' +
                o + '</select></th>';
       }
@@ -10755,7 +10739,7 @@ function tkRender(sadeceGovde){
       return '<th style="padding:2px 3px;"><input type="text" id="tk-suz-' + s.kod + '" value="' +
              tkEsc(_tkSuzgec[s.kod] || '') + '" placeholder="' + ipucu + '" ' +
              'oninput="tkSuzgecDegis(\'' + s.kod + '\',this.value,this)" ' +
-             'style="width:100%;font-size:0.64rem;padding:3px 5px;border-radius:4px;' +
+             'style="width:100%;font-size:0.78rem;padding:5px 7px;border-radius:4px;' +
              'border:1px solid var(--border);background:var(--surface2);color:var(--text);"></th>';
     }).join('') + '</tr>';
   /* Yalnizca govde tazeleniyorsa baslik satirina DOKUNMA; yoksa yazarken
@@ -10841,13 +10825,16 @@ function tkRender(sadeceGovde){
         var isaret = (d.kod === 'dolmus')  ? ' <span title="Evrak süresi dolmuş" style="color:#ff8f88;">●</span>'
                    : (d.kod === 'turuncu') ? ' <span title="Evrak süresi kritik" style="color:#ffb163;">●</span>'
                    : (d.kod === 'sari')    ? ' <span title="Evrak süresi yaklaşıyor" style="color:#ffe08a;">●</span>' : '';
-        return '<td onclick="tkRegBilgi(\'' + tkEsc(u) + '\')" title="Uçak bilgisi" ' +
+        /* Bilgi (I) kaydinda ucak kunyesi yok — kaydin kendisi acilir */
+        var regTik = (k.status === 'I') ? 'tkKayitFormu' : 'tkRegBilgi';
+        return '<td onclick="' + regTik + '(\'' + tkEsc(u) + '\')" ' +
+               'title="' + (k.status === 'I' ? 'Tıkla: kaydı düzenle' : 'Uçak bilgisi') + '" ' +
                'style="cursor:pointer;white-space:nowrap;font-weight:600;text-decoration:underline dotted;">' +
                tkEsc(tescilYaz(k.reg) || '—') + isaret + '</td>';
       }
       if(s.kod === 'remarks'){
         return '<td onclick="tkRemarksAc(\'' + tkEsc(u) + '\')" title="Tıkla: düzenle" ' +
-               'style="cursor:pointer;font-size:0.68rem;white-space:normal;line-height:1.3;">' +
+               'style="cursor:pointer;font-size:0.82rem;white-space:normal;line-height:1.45;">' +
                (k.remarks ? tkEsc(k.remarks) : '<span style="opacity:.35">+</span>') + '</td>';
       }
       if(s.alan){
@@ -10856,16 +10843,25 @@ function tkRender(sadeceGovde){
         var renk = tkHucreRenk(alan, s.kod);
         /* PERMISSION ve A/C DOCS: ikisi de permi karar zincirini gosterir
            ve ikisi de ayni pencereyi acar. */
-        if(s.kod === 'permi' || s.kod === 'acdocs'){
+        var bilgiKaydi = (k.status === 'I');
+        if((s.kod === 'permi' || s.kod === 'acdocs') && !bilgiKaydi){
           var kr = pmKararHucresi(u, alan);
           ozet = kr.yazi; renk = kr.renk;
         }
-        var tiklama = (s.kod === 'permi' || s.kod === 'acdocs')
+        /* Bilgi (I) kaydinda uçak evrakı takibi yapilmaz: bu iki sutun
+           serbest not kutusudur, yazilan dogrudan hucrede gorunur.      */
+        if((s.kod === 'permi' || s.kod === 'acdocs') && bilgiKaydi){
+          ozet = String(alan.not || '').trim();
+          renk = { bg:'transparent', fg:'var(--text)' };
+        }
+        var tiklama = ((s.kod === 'permi' || s.kod === 'acdocs') && !bilgiKaydi)
                     ? 'pmModalAc(\'' + u + '\')'
-                    : 'tkModalAc(\'' + u + '\',\'' + s.kod + '\')';
+                    : (bilgiKaydi && (s.kod === 'permi' || s.kod === 'acdocs'))
+                      ? 'tkAlanNotAc(\'' + u + '\',\'' + s.kod + '\')'
+                      : 'tkModalAc(\'' + u + '\',\'' + s.kod + '\')';
         return '<td onclick="' + tiklama + '" title="Tıkla: düzenle" ' +
-               'style="cursor:pointer;font-size:0.68rem;max-width:150px;background:' + renk.bg +
-               ';color:' + renk.fg + ';white-space:normal;line-height:1.3;">' +
+               'style="cursor:pointer;font-size:0.82rem;max-width:230px;background:' + renk.bg +
+               ';color:' + renk.fg + ';white-space:normal;line-height:1.45;">' +
                (ozet ? tkEsc(ozet) : '<span style="opacity:.35">+</span>') + '</td>';
       }
       if(s.kod === 'arr' || s.kod === 'dep') return tkTarihHucresi(tkHucreMetni(k, s));
@@ -10876,13 +10872,17 @@ function tkRender(sadeceGovde){
         var apr = (typeof icaoRenk === 'function') ? icaoRenk(apm) : 'var(--accent)';
         return '<td style="white-space:nowrap;text-align:center;padding:3px 6px;">' +
                '<span style="display:inline-block;padding:2px 9px;border-radius:4px;' +
-               'font-family:\'Noto Sans Mono\',monospace;font-size:0.78rem;font-weight:700;' +
+               'font-family:\'Noto Sans Mono\',monospace;font-size:0.88rem;font-weight:700;' +
                'letter-spacing:0.4px;background:' + apr + ';color:#0a0e1a;">' +
                tkEsc(apm) + '</span></td>';
       }
       var metin = tkHucreMetni(k, s);
-      var ekstra = (s.kod === 'uatr') ? 'font-weight:700;' : '';
-      return '<td style="white-space:nowrap;font-size:0.72rem;' + ekstra + '">' + tkEsc(metin) + '</td>';
+      if(s.kod === 'uatr'){
+        return '<td onclick="tkKayitFormu(\'' + tkEsc(u) + '\')" title="Tıkla: kaydı düzenle" ' +
+               'style="white-space:nowrap;font-size:0.86rem;font-weight:700;cursor:pointer;' +
+               'text-decoration:underline dotted;">' + tkEsc(metin) + '</td>';
+      }
+      return '<td style="white-space:nowrap;font-size:0.86rem;">' + tkEsc(metin) + '</td>';
     }).join('');
     return '<tr>' + hucreler + '</tr>';
   }).join('');
@@ -10899,7 +10899,7 @@ function tkStatusKutu(uatr, mevcut){
     return '<option value="' + x.kod + '"' + (x.kod === st ? ' selected' : '') + '>' + x.kod + '</option>';
   }).join('');
   return '<select onchange="tkStatusDegis(\'' + tkEsc(uatr) + '\',this.value,this)" ' +
-         'title="Durum değiştir" style="font-weight:700;font-size:0.72rem;padding:2px 4px;' +
+         'title="Durum değiştir" style="font-weight:700;font-size:0.88rem;padding:4px 7px;' +
          'border-radius:4px;border:1px solid var(--border);background:' + renk + ';color:#fff;' +
          'cursor:pointer;">' + o + '</select>';
 }
@@ -11051,68 +11051,151 @@ function tkRemarksAc(uatr){
 
 
 
-/* ==================== + UCUS / INFO EKLE ====================
-   UATR sorulmaz; form acilir. STATUS elle secilir.
-   Tarih zorunlu degildir — tarihsiz kayitlar listenin EN USTUNDE durur.
+/* ==================== SERBEST ALAN NOTU ====================
+   Bilgi (I) kayitlarinda A/C DOCS ve PERMISSION sutunlari ucak evraki
+   takibi yapmaz; serbest not kutusudur. Yazilan metin dogrudan hucrede
+   gorunur — REMARKS sutununa gitmez (o sutun en sagda, gorunmuyor).  */
+function tkAlanNotAc(uatr, kod){
+  var k = tkKayitAl(uatr);
+  var a = tkAlanBul(kod);
+  var alan = k.alanlar[kod] || (k.alanlar[kod] = tkBosAlan(kod));
+  evPencereAc((a ? a.ad : kod) + ' — not',
+    (k.baslik || uatr) + (k.reg ? '  ·  ' + tescilYaz(k.reg) : ''),
+    '<textarea id="tk-alan-not" rows="5" placeholder="Buraya istediğini yaz…" ' +
+    'style="width:100%;padding:9px 11px;border-radius:7px;border:1px solid var(--border);' +
+    'background:var(--surface2);color:var(--text);font-size:0.9rem;line-height:1.5;' +
+    'resize:vertical;">' + tkEsc(alan.not || '') + '</textarea>' +
+    '<div style="font-size:0.74rem;color:var(--muted);margin-top:8px;">' +
+    'Bu yazı doğrudan ' + (a ? a.ad : kod) + ' hücresinde görünür.</div>',
+    [{ ad:'💾 Kaydet', sinif:'btn-success', islev:function(){
+        var t = document.getElementById('tk-alan-not');
+        alan.not = t ? t.value.trim() : '';
+        if(typeof tkOzetUret === 'function') alan.ozet = tkOzetUret(alan);
+        if(typeof save === 'function') save();
+        evPencereKapat(); tkRender();
+      }},
+     { ad:'İptal', sinif:'btn-outline', islev:evPencereKapat }]);
+  setTimeout(function(){ var t = document.getElementById('tk-alan-not'); if(t) t.focus(); }, 30);
+}
+
+/* ==================== TARIH KISAYOLU ====================
+   Kayit formundaki tarih kutulari icin:
+     8   ya da 08           -> icinde bulunulan ayin 8'i
+     8.12 / 8,12 / 8/12     -> bu yilin 8 Aralik'i
+     8.12.27 / 8.12.2027    -> 8 Aralik 2027
+     2027-12-08             -> oldugu gibi
+   Tanimadigi metinde bos doner; tarih istege baglidir.            */
+function tkTarihGir(metin){
+  var t = String(metin === null || metin === undefined ? '' : metin).trim();
+  if(!t) return '';
+  var b = new Date(), m;
+  function kur(y, a, g){
+    if(!(a >= 1 && a <= 12) || !(g >= 1 && g <= 31)) return '';
+    var d = new Date(y, a - 1, g);
+    if(d.getFullYear() !== y || d.getMonth() !== a - 1 || d.getDate() !== g) return '';
+    return y + '-' + (a < 10 ? '0' : '') + a + '-' + (g < 10 ? '0' : '') + g;
+  }
+  if((m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/)))        return kur(+m[1], +m[2], +m[3]);
+  if((m = t.match(/^(\d{1,2})$/)))                          return kur(b.getFullYear(), b.getMonth() + 1, +m[1]);
+  if((m = t.match(/^(\d{1,2})[.,\/\- ](\d{1,2})$/)))        return kur(b.getFullYear(), +m[2], +m[1]);
+  if((m = t.match(/^(\d{1,2})[.,\/\- ](\d{1,2})[.,\/\- ](\d{2,4})$/))){
+    var y = +m[3]; if(y < 100) y += 2000;
+    return kur(y, +m[2], +m[1]);
+  }
+  return '';
+}
+/* ISO tarihi kutuda gosterilecek bicime cevirir: 2026-12-08 -> 08.12.2026 */
+function tkTarihKutuya(iso){
+  var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? (m[3] + '.' + m[2] + '.' + m[1]) : '';
+}
+/* Kutudan cikinca yazilani duzgun bicime oturtur */
+function tkTarihDuzelt(el){
+  if(!el) return;
+  var iso = tkTarihGir(el.value);
+  if(iso){ el.value = tkTarihKutuya(iso); el.style.borderColor = 'var(--border)'; }
+  else if(el.value.trim()){ el.style.borderColor = 'var(--danger)'; }
+  else { el.style.borderColor = 'var(--border)'; }
+}
+
+/* ==================== KAYIT FORMU (YENI / DUZENLE) ====================
+   uatr verilirse MEVCUT kayit duzenlenir, verilmezse yeni kayit acilir.
+   UATR sorulmaz; STATUS elle secilir. Tarih zorunlu degildir —
+   tarihsiz kayitlar listenin EN USTUNDE durur.
    I kodu, ucusla ilgisi olmayan takip bilgileri icindir:
      I - MEHTAP IGA KART - 01.11.2026 - 05.11.2026 - basvuru yap        */
-function tkYeniUcus(){
+function tkKayitFormu(uatr){
+  var duzenle = !!uatr;
+  var k = duzenle ? tkKayitAl(uatr) : null;
+  var v = function(x){ return tkEsc(x || ''); };
+  var kutu = 'width:100%;padding:8px 9px;border-radius:6px;border:1px solid var(--border);' +
+             'background:var(--surface2);color:var(--text);font-size:0.85rem;';
+  var etiket = 'font-size:0.74rem;color:var(--muted);display:block;margin-bottom:3px;';
+
   var govde =
     '<div style="display:grid;grid-template-columns:1fr 1fr;gap:11px;">' +
-      '<div><label style="font-size:0.74rem;color:var(--muted);display:block;margin-bottom:3px;">STATUS</label>' +
-        '<select id="tky-st" onchange="tkYeniTipDegisti()" style="width:100%;padding:8px 9px;border-radius:6px;' +
-        'border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:0.85rem;">' +
+      '<div><label style="' + etiket + '">STATUS</label>' +
+        '<select id="tky-st" onchange="tkYeniTipDegisti()" style="' + kutu + '">' +
         TK_STATUS.map(function(x){
-          return '<option value="' + x.kod + '"' + (x.kod === 'A' ? ' selected' : '') + '>' +
+          var sec = duzenle ? (x.kod === (k.status || 'A')) : (x.kod === 'A');
+          return '<option value="' + x.kod + '"' + (sec ? ' selected' : '') + '>' +
                  x.kod + ' — ' + x.baslik + '</option>'; }).join('') +
       '</select></div>' +
-      '<div><label style="font-size:0.74rem;color:var(--muted);display:block;margin-bottom:3px;">UATR / Kayıt no</label>' +
-        '<input type="text" id="tky-uatr" placeholder="5707 — boş bırakılırsa otomatik" ' +
-        'style="width:100%;padding:8px 9px;border-radius:6px;border:1px solid var(--border);' +
-        'background:var(--surface2);color:var(--text);font-size:0.85rem;"></div>' +
-      '<div><label style="font-size:0.74rem;color:var(--muted);display:block;margin-bottom:3px;">' +
-        '<span id="tky-l-reg">Tescil</span></label>' +
-        '<input type="text" id="tky-reg" style="width:100%;padding:8px 9px;border-radius:6px;' +
-        'border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:0.85rem;"></div>' +
-      '<div><label style="font-size:0.74rem;color:var(--muted);display:block;margin-bottom:3px;">' +
-        '<span id="tky-l-ap">Havalimanı</span></label>' +
-        '<input type="text" id="tky-ap" style="width:100%;padding:8px 9px;border-radius:6px;' +
-        'border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:0.85rem;"></div>' +
-      '<div><label style="font-size:0.74rem;color:var(--muted);display:block;margin-bottom:3px;">' +
-        '<span id="tky-l-bas">ARR / başlangıç</span> <span style="opacity:.6">(isteğe bağlı)</span></label>' +
-        '<input type="date" id="tky-bas" style="width:100%;padding:8px 9px;border-radius:6px;' +
-        'border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:0.85rem;"></div>' +
-      '<div><label style="font-size:0.74rem;color:var(--muted);display:block;margin-bottom:3px;">' +
-        '<span id="tky-l-bit">DEP / bitiş</span> <span style="opacity:.6">(isteğe bağlı)</span></label>' +
-        '<input type="date" id="tky-bit" style="width:100%;padding:8px 9px;border-radius:6px;' +
-        'border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:0.85rem;"></div>' +
+      '<div><label style="' + etiket + '">UATR / Kayıt no</label>' +
+        '<input type="text" id="tky-uatr" ' + (duzenle ? 'readonly ' : '') +
+        'value="' + (duzenle ? v(uatr) : '') + '" ' +
+        'placeholder="5707 — boş bırakılırsa otomatik" style="' + kutu +
+        (duzenle ? 'opacity:.65;cursor:not-allowed;' : '') + '"></div>' +
+      '<div><label style="' + etiket + '"><span id="tky-l-reg">Tescil</span></label>' +
+        '<input type="text" id="tky-reg" value="' + (duzenle ? v(k.reg) : '') + '" style="' + kutu + '"></div>' +
+      '<div><label style="' + etiket + '"><span id="tky-l-ap">Havalimanı</span></label>' +
+        '<input type="text" id="tky-ap" value="' + (duzenle ? v(k.ap) : '') + '" style="' + kutu + '"></div>' +
+      '<div><label style="' + etiket + '"><span id="tky-l-bas">ARR / başlangıç</span> ' +
+        '<span style="opacity:.6">(isteğe bağlı)</span></label>' +
+        '<input type="text" id="tky-bas" onblur="tkTarihDuzelt(this)" placeholder="8 · 8.12 · 08.12.2027" ' +
+        'value="' + (duzenle ? tkTarihKutuya(k._arrISO || k.bas) : '') + '" style="' + kutu + '"></div>' +
+      '<div><label style="' + etiket + '"><span id="tky-l-bit">DEP / bitiş</span> ' +
+        '<span style="opacity:.6">(isteğe bağlı)</span></label>' +
+        '<input type="text" id="tky-bit" onblur="tkTarihDuzelt(this)" placeholder="8 · 8.12 · 08.12.2027" ' +
+        'value="' + (duzenle ? tkTarihKutuya(k._depISO || k.bit) : '') + '" style="' + kutu + '"></div>' +
     '</div>' +
-    '<div style="margin-top:11px;"><label style="font-size:0.74rem;color:var(--muted);display:block;margin-bottom:3px;">' +
+    '<div style="margin-top:11px;"><label style="' + etiket + '">' +
       '<span id="tky-l-baslik">Operatör / başlık</span></label>' +
-      '<input type="text" id="tky-baslik" placeholder="örn. MEHTAP IGA KART" ' +
-      'style="width:100%;padding:8px 9px;border-radius:6px;border:1px solid var(--border);' +
-      'background:var(--surface2);color:var(--text);font-size:0.85rem;"></div>' +
-    '<div style="margin-top:11px;"><label style="font-size:0.74rem;color:var(--muted);display:block;margin-bottom:3px;">' +
-      'Açıklama / REMARKS</label>' +
+      '<input type="text" id="tky-baslik" value="' + (duzenle ? v(k.baslik) : '') + '" ' +
+      'placeholder="örn. MEHTAP IGA KART" style="' + kutu + '"></div>' +
+    '<div style="margin-top:11px;"><label style="' + etiket + '">Açıklama / REMARKS</label>' +
       '<textarea id="tky-rmk" rows="3" placeholder="örn. MEHTAP İÇİN 5-20 KASIM ARASI IGA KART BAŞVURUSU YAP" ' +
-      'style="width:100%;padding:8px 9px;border-radius:6px;border:1px solid var(--border);' +
-      'background:var(--surface2);color:var(--text);font-size:0.85rem;resize:vertical;"></textarea></div>' +
+      'style="' + kutu + 'resize:vertical;">' + (duzenle ? v(k.remarks) : '') + '</textarea></div>' +
     '<div style="font-size:0.74rem;color:var(--muted);margin-top:9px;">' +
-      'Enter = EKLE · Esc = İPTAL · Tarih girilmezse kayıt listenin en üstünde durur.</div>';
+      'Tarih kısayolu: <b>8</b> = bu ayın 8\'i · <b>8.12</b> = 8 Aralık · <b>8.12.27</b> = 8 Aralık 2027. ' +
+      'Boş bırakılırsa kayıt listenin en üstünde durur.<br>Enter = KAYDET · Esc = İPTAL</div>';
 
-  evPencereAc('➕ Uçuş / Info Ekle', 'Takip listesine yeni kayıt', govde,
-    [{ ad:'EKLE',  sinif:'btn-success', islev:tkYeniKaydet },
-     { ad:'İPTAL', sinif:'btn-outline', islev:evPencereKapat }]);
+  var dugmeler = [{ ad: duzenle ? '💾 KAYDET' : 'EKLE', sinif:'btn-success',
+                    islev:function(){ tkKayitFormuKaydet(duzenle ? uatr : null); } },
+                  { ad:'İPTAL', sinif:'btn-outline', islev:evPencereKapat }];
+  if(duzenle) dugmeler.push({ ad:'🗑️ Kaydı sil', sinif:'btn-danger', islev:function(){
+      if(!confirm('“' + uatr + '” kaydı tamamen silinsin mi?\n\nBu işlem geri alınamaz.')) return;
+      delete CHK[uatr];
+      if(typeof save === 'function') save();
+      evPencereKapat(); tkRender();
+  }});
+
+  evPencereAc(duzenle ? '✏️ Kaydı Düzenle' : '➕ Uçuş / Info Ekle',
+              duzenle ? ('Kayıt no: ' + uatr) : 'Takip listesine yeni kayıt', govde, dugmeler);
 
   tkYeniTipDegisti();
   setTimeout(function(){
-    var el = document.getElementById('tky-uatr'); if(el) el.focus();
+    var el = document.getElementById(duzenle ? 'tky-reg' : 'tky-uatr'); if(el) el.focus();
     var p = document.getElementById('ev-pencere');
     if(p) p.addEventListener('keydown', function(e){
-      if(e.key === 'Enter' && e.target && e.target.tagName !== 'TEXTAREA'){ e.preventDefault(); tkYeniKaydet(); }
+      if(e.key === 'Enter' && e.target && e.target.tagName !== 'TEXTAREA'){
+        e.preventDefault(); tkKayitFormuKaydet(duzenle ? uatr : null);
+      }
     });
   }, 30);
 }
+/* Eski ad korunur — "+ Uçuş / Info Ekle" dugmesi bunu cagiriyor */
+function tkYeniUcus(){ tkKayitFormu(null); }
 
 /* I (bilgi) secilince alan adlari degisir — ucus degil, is takibi girilir */
 function tkYeniTipDegisti(){
@@ -11126,32 +11209,41 @@ function tkYeniTipDegisti(){
   yaz('tky-l-baslik', bilgi ? 'Konu başlığı'         : 'Operatör / başlık');
 }
 
-function tkYeniKaydet(){
+function tkKayitFormuKaydet(mevcutNo){
   var al = function(id){ var e = document.getElementById(id); return e ? e.value.trim() : ''; };
   var st = al('tky-st') || 'A';
-  var no = al('tky-uatr').replace(/[^0-9A-Za-z]/g,'').toUpperCase();
+  var no = mevcutNo;
 
   if(!no){
-    /* Numara verilmediyse uretilir: I kaydi icin INFO-1, digerleri icin X-1 */
-    var onek = (st === 'I') ? 'INFO' : 'KAYIT';
-    var n = 1;
-    while(CHK[onek + '-' + n]) n++;
-    no = onek + '-' + n;
+    no = al('tky-uatr').replace(/[^0-9A-Za-z-]/g,'').toUpperCase();
+    if(!no){
+      /* Numara verilmediyse uretilir: I kaydi icin INFO-1, digerleri icin KAYIT-1 */
+      var onek = (st === 'I') ? 'INFO' : 'KAYIT';
+      var n = 1;
+      while(CHK[onek + '-' + n]) n++;
+      no = onek + '-' + n;
+    }
+    if(CHK[no] && !confirm('“' + no + '” zaten kayıtlı.\n\nÜzerine yazılsın mı?')) return;
   }
-  if(CHK[no] && !confirm('“' + no + '” zaten kayıtlı.\n\nÜzerine yazılsın mı?')) return;
+
+  /* Tarihler kisayoldan cozulur; bos birakilirsa temizlenir */
+  var basISO = tkTarihGir(al('tky-bas'));
+  var bitISO = tkTarihGir(al('tky-bit'));
+  if(al('tky-bas') && !basISO){ alert('Başlangıç tarihi anlaşılmadı: ' + al('tky-bas')); return; }
+  if(al('tky-bit') && !bitISO){ alert('Bitiş tarihi anlaşılmadı: ' + al('tky-bit')); return; }
 
   var k = tkKayitAl(no);
   k.status   = st;
   k.reg      = al('tky-reg').toUpperCase();
   k.ap       = al('tky-ap').toUpperCase();
-  k.bas      = al('tky-bas');
-  k.bit      = al('tky-bit');
-  k.arr      = k.bas || '';
-  k.dep      = k.bit || '';
-  k._arrISO  = k.bas || '';
-  k._depISO  = k.bit || '';
+  k.bas      = basISO;
+  k.bit      = bitISO;
+  k.arr      = basISO;
+  k.dep      = bitISO;
+  k._arrISO  = basISO;
+  k._depISO  = bitISO;
   k.baslik   = al('tky-baslik');
-  k.operator = k.operator || k.baslik;
+  k.operator = k.baslik || k.operator || '';
   k.remarks  = al('tky-rmk');
   k.elle     = true;
 
@@ -11159,8 +11251,6 @@ function tkYeniKaydet(){
   evPencereKapat();
   tkRender();
 }
-
-
 
 /* Eski TAKIP penceresi de disariya tiklayinca kapanir */
 function tkModalDisTik(e){
@@ -11243,7 +11333,9 @@ function tkRegBilgi(uatr){
   }
 
   evPencereAc('✈️ Uçak bilgisi', 'UATR ' + uatr + (k.ap ? '  ·  ' + k.ap : ''), h,
-    reg ? [{ ad:'✏️ Kaydı düzenle', sinif:'btn-outline', islev:function(){
+    [{ ad:'✏️ Kaydı düzenle', sinif:'btn-success', islev:function(){
+             evPencereKapat(); tkKayitFormu(uatr);
+           }}].concat(reg ? [{ ad:'🛠 Uçak evrakını düzenle (VERİ)', sinif:'btn-outline', islev:function(){
              evPencereKapat();
              if(typeof showPage === 'function'){
                var btn = document.querySelector('.tab-btn[onclick*="transfer"]');
@@ -11254,7 +11346,7 @@ function tkRegBilgi(uatr){
                var a = document.getElementById('ev-ara'); if(a) a.value = reg;
                if(typeof evRender === 'function') evRender();
              }, 60);
-           }}] : []);
+           }}] : []));
 }
 
 /* ==================== AC DOCS — DETAYLI MENU ====================
