@@ -282,6 +282,7 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(0,198,255,0.12)
     <button class="tab-btn" onclick="showPage('takvim',this)">📅 Takvim</button>
     <button class="tab-btn" onclick="showPage('roster',this)">📋 Roster</button>
     <button class="tab-btn" onclick="showPage('ucaklar',this)">✈️ Uçuşlar</button>
+    <button class="tab-btn" onclick="showPage('takip',this)">📋 CHECKLIST</button>
     <button class="tab-btn" onclick="showPage('transfer',this)">💾 Veri</button>
     <button class="tab-btn" onclick="showPage('raporlar',this)">📊 Raporlar</button>
     <button class="tab-btn" onclick="showPage('log',this)">📜 İşlem Kaydı</button>
@@ -664,6 +665,82 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(0,198,255,0.12)
 </div>
 
 <!-- HAVALİMANLARI -->
+<div class="page" id="page-takip">
+  <div class="card">
+    <div class="card-header" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+      <div class="card-title" style="margin:0;">📋 CHECKLIST</div>
+      <div style="display:flex;gap:8px;align-items:center;margin-left:auto;flex-wrap:wrap;">
+        <input type="text" id="tk-ara" placeholder="UATR, tescil, operatör ara…"
+               oninput="tkRender()"
+               style="padding:7px 10px;border-radius:6px;border:1px solid var(--border);
+                      background:var(--surface2);color:var(--text);font-size:0.82rem;width:200px;">
+        <select id="tk-durum" onchange="tkRender()"
+                style="padding:7px 10px;border-radius:6px;border:1px solid var(--border);
+                       background:var(--surface2);color:var(--text);font-size:0.82rem;">
+          <option value="aktif">Aktif (A + O + I)</option>
+          <option value="tumu">Tümü</option>
+          <option value="A">Sadece A</option>
+          <option value="P">Geçmiş (P)</option>
+          <option value="C">İptal (C)</option>
+        </select>
+        <button class="btn btn-outline" onclick="tkSuzgecTemizle()" title="Sütun süzgeçlerini sıfırla">🧹 Süzgeçleri temizle</button>
+        <button class="btn btn-outline" onclick="tkArsivAc()">🗄️ Pasif / iptal (<span id="tk-arsiv-sayi">0</span>)</button>
+        <button class="btn btn-outline" onclick="tkYeniUcus()">➕ UÇUŞ / INFO EKLE</button>
+      </div>
+    </div>
+    <div id="tk-uyarilar" style="margin-bottom:10px;"></div>
+    <div style="overflow-x:auto;">
+      <table class="data-table" id="tk-table" style="min-width:2100px;">
+        <thead id="tk-thead"></thead>
+        <tbody id="tk-tbody"></tbody>
+      </table>
+    </div>
+    <div id="tk-bos" style="padding:20px;text-align:center;color:var(--muted);display:none;">
+      Kayıt yok. Uçuşlar sekmesine uçuş girin, FW'den çekin ya da <b>➕ UÇUŞ / INFO EKLE</b> ile ekleyin.
+    </div>
+  </div>
+</div>
+
+<!-- ==================== TAKIP POP-UP ==================== -->
+<div id="tk-modal" onmousedown="tkModalDisTik(event)" style="display:none;position:fixed;inset:0;z-index:9999;
+     background:rgba(0,0,0,0.6);align-items:center;justify-content:center;padding:20px;">
+  <div id="tk-modal-ic" style="background:var(--surface);border:1px solid var(--border);border-radius:12px;
+              width:100%;max-width:720px;max-height:88vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.5);">
+    <div style="padding:16px 20px;border-bottom:1px solid var(--border);
+                display:flex;align-items:center;gap:10px;position:sticky;top:0;
+                background:var(--surface);z-index:2;">
+      <div>
+        <div id="tk-modal-baslik" style="font-weight:700;font-size:1rem;"></div>
+        <div id="tk-modal-alt" style="font-size:0.78rem;color:var(--muted);margin-top:2px;"></div>
+      </div>
+      <div style="margin-left:auto;display:flex;gap:7px;align-items:center;">
+        <span style="font-size:0.68rem;color:var(--muted);">Enter: kaydet · Esc: kapat</span>
+        <button class="btn btn-success" style="padding:6px 13px;"
+                onclick="tkModalKaydet()">💾 Kaydet</button>
+        <button class="btn btn-outline" style="padding:6px 12px;"
+                onclick="tkModalKapat()">✕ Kapat</button>
+      </div>
+    </div>
+    <div style="padding:18px 20px;">
+      <div id="tk-modal-items"></div>
+      <div style="margin-top:16px;">
+        <label style="font-size:0.8rem;color:var(--muted);display:block;margin-bottom:5px;">
+          Manuel not</label>
+        <textarea id="tk-modal-not" rows="3"
+                  style="width:100%;padding:9px;border-radius:6px;border:1px solid var(--border);
+                         background:var(--surface2);color:var(--text);font-size:0.85rem;
+                         resize:vertical;font-family:inherit;"></textarea>
+      </div>
+      <div style="margin-top:14px;padding:10px 12px;background:var(--surface2);
+                  border-radius:6px;border-left:3px solid var(--accent);">
+        <div style="font-size:0.72rem;color:var(--muted);margin-bottom:4px;">
+          Hücreye yazılacak özet</div>
+        <div id="tk-modal-ozet" style="font-size:0.88rem;font-weight:600;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="page" id="page-havalimanlar">
   <div class="card" style="padding:0;overflow:hidden;">
     <div class="card-title" onclick="toggleCollapse('hv-ekle-body','hv-ekle-arrow')" style="cursor:pointer;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;margin:0;">
@@ -1533,6 +1610,7 @@ function save(){
 // UTILS
 // ============================================================
 function showPage(p,el){
+  if(p==='takip' && typeof tkRender==='function') setTimeout(tkRender,0);
   if(p==='transfer' && typeof evBaslat==='function') setTimeout(evBaslat,0);
   // Roster: active eklenmeden ÖNCE kontrol et — her tıklamada scroll sıfırla
   if(p==='roster') window._rosterScrolled=false;
@@ -6991,7 +7069,9 @@ function gsParseJSON(data){
   const parsed=data.slice(headerIdx+1).map(row=>{
     const ono=String(row[_iUatr]||'').trim().toUpperCase();
     if(!ono||ono==='-'||ono==='*') return null;
-    const onoMatch=ono.match(/^([AB])(\d+)$/);
+    /* P bacagi da kabul edilir: overflight kayitlari (P9150 gibi) asagidaki
+       overflight dalinda CHECKLIST e alinir, UCUSLAR a girmez.           */
+    const onoMatch=ono.match(/^([ABP])(\d+)$/);
     if(!onoMatch) return null;
     // col8 = ST sütunu (FW'de I sütunu) — kayıt tipi / durum kodu
     //   I  = iptal
@@ -7010,9 +7090,25 @@ function gsParseJSON(data){
        F boşsa eski davranışa dönülür ve J kullanılır — satır bilgisiz kalmasın. */
     const reg=String(row[_iReg]||'').trim().toUpperCase().replace(/\s+/g,'');
 
-    // Overflight: Türkiye'ye iniş yok, yer hizmeti yok → OM'ye alınmaz.
-    // (FW'de A/B satırları sadece yer tutucudur.)
-    if(st==='P') return null;
+    /* OVERFLIGHT (P kaydı): Türkiye'ye iniş yok, yer hizmeti yok → TAKVİM
+       ve UÇUŞLAR sekmesine GİRMEZ. Ancak izin (permi) gerektiren tescil
+       ön eklerine sahip uçaklar CHECKLIST'e O kodu ile alınır.          */
+    if(bacak==='P' || st==='P'){
+      if(typeof omPermiGerekli !== 'function' || !omPermiGerekli(reg)) return null;
+      return {
+        _overflight:true, uatr, reg, flt,
+        op:String(row[_iOp]||'').trim(),
+        from:String(row[_iFrom]||'').trim().toUpperCase(),
+        to:String(row[_iTo]||'').trim().toUpperCase(),
+        depTarih:String(row[_iDepDate]||'').trim(),
+        std:String(row[_iStd]||'').trim(),
+        arrTarih:String(row[_iArrDate]||'').trim(),
+        sta:String(row[_iSta]||'').trim(),
+        pax:String(row[_iPax]||'').trim(),
+        crw:String(row[_iCrw]||'').trim(),
+        _iptal:false
+      };
+    }
 
     if(st==='I'||st==='C'||st==='CR'){
       // İptal: U listesinden silmek için _iptal flag'li nesne döndür
@@ -7104,9 +7200,14 @@ function gsParseJSON(data){
 }
 
 function gsIslemle(parsed){
+  /* Overflight kayitlari TECH/ARR-DEP mantigindan GECMEZ: bunlar ucus degil,
+     yalnizca CHECKLIST te izlenecek izin kayitlaridir. Dokunmadan gecirilir. */
+  const ofltList=parsed.filter(r=>r._overflight);
+  parsed=parsed.filter(r=>!r._overflight);
+
   // _iptal olanları direkt aktar (gsUygula silecek)
   const iptalList=parsed.filter(r=>r._iptal).map(r=>({
-    uatr:r.uatr, tip:r.tip, _iptal:true
+    uatr:r.uatr, tip:r.tip, reg:r.reg||'', flt:r.flt||'', op:r.op||'', _iptal:true
   }));
 
   // Normal uçuşlar
@@ -7152,7 +7253,7 @@ function gsIslemle(parsed){
       _techTip:tip,_from:r.from,_to:r.to,_ichat:!!r.ichat,_paxHam:r.paxHam||''
     });
   });
-  return [...iptalList,...ucuslar];
+  return [...iptalList,...ofltList,...ucuslar];
 }
 
 function gsParseCSV(csv){
@@ -7492,7 +7593,14 @@ function gsUygulaManuelKoru(liste){
 
 // Uçuşları ekle veya güncelle + atama yap
 function gsUygula(liste){
-  let eklenen=0, guncellenen=0, silinen=0;
+  let eklenen=0, guncellenen=0, silinen=0, ofltSayi=0;
+
+  /* OVERFLIGHT: sadece CHECKLIST e yazilir, U (UCUSLAR) ve TAKVIM e girmez */
+  const ofltler=liste.filter(u=>u._overflight);
+  if(ofltler.length){
+    ofltler.forEach(o=>{ if(typeof omOverflightYaz==='function' && omOverflightYaz(o)) ofltSayi++; });
+    liste=liste.filter(u=>!u._overflight);
+  }
 
   // 1) İPTAL KONTROLÜ: FW'de "I" olan uçuşları U'dan sil
   // UATR bazlı sil — tip TECH'e dönüşmüş olabilir (inis→tech_in, kalkis→tech_out)
@@ -7691,6 +7799,7 @@ var OM_PARCALAR = [
   /* Ucak ve firma evrak veritabani — herkes ayni listeyi gorsun diye
      buluta da yazilir. BOSKEN YAZILMAZ: verisi olmayan bir tarayici
      acildiginda ortak listeyi silmesin.                              */
+  { son:'_chk', alanlar:['CHK'] },
   { son:'_ev', alanlar:['EVU','EVF'], bosYazma:true }
 ];
 /* Bir parca belgesi gercekten okundu mu — okunmadiysa eski belgedeki
@@ -7702,6 +7811,7 @@ function omVeriAl(ad){
     case 'P': return P;  case 'V': return V;  case 'U': return U;
     case 'H': return H;  case 'VT': return VT;
     case 'CFG': return CFG;  case 'KARTLAR': return KARTLAR;
+    case 'CHK': return (typeof CHK!=='undefined') ? CHK : {};
     case 'EVU': return (typeof EVU!=='undefined') ? EVU : {};
     case 'EVF': return (typeof EVF!=='undefined') ? EVF : {};
   }
@@ -7712,6 +7822,7 @@ function omVeriYaz(ad, deger){
     case 'P': P=deger; break;  case 'V': V=deger; break;  case 'U': U=deger; break;
     case 'H': H=deger; break;  case 'VT': VT=deger; break;
     case 'CFG': CFG=deger; break;  case 'KARTLAR': KARTLAR=deger; break;
+    case 'CHK': CHK=deger; break;
     case 'EVU': EVU=deger;
       try{ localStorage.setItem('v5_evu', JSON.stringify(EVU)); }catch(e){}
       break;
@@ -7724,6 +7835,7 @@ function omGecerliMi(ad, x){
   if(x===null || x===undefined) return false;
   if(ad==='CFG') return typeof x==='object' && Object.keys(x).length>0;
   /* Bos gelen ucak/firma listesi kabul edilmez — mevcut veri silinmesin */
+  if(ad==='CHK') return typeof x==='object' && !Array.isArray(x);
   if(ad==='EVU' || ad==='EVF')
     return typeof x==='object' && !Array.isArray(x) && Object.keys(x).length>0;
   return Array.isArray(x);
@@ -7876,6 +7988,7 @@ window._fbStartSync = function(){
           if(parca.son === '_ev' && typeof evRender === 'function'){
             try{ evRender(); }catch(e3){}
           }
+          if(typeof tkRender === 'function'){ try{ tkRender(); }catch(e4){} }
           const ind2=document.getElementById('sync-indicator');
           if(ind2){ ind2.textContent='☁ Senkronize'; ind2.style.color='#00d084'; }
         } else {
@@ -7891,6 +8004,801 @@ window._fbStartSync = function(){
   });
 };
 
+/* ==================== TAKIP (CHECKLIST) MODULU ==================== */
+
+/* Takip verisi:  CHK[uatr] = {status, reg, operator, arr, dep, ap, alanlar:{...}}
+   alanlar[kod] = { items:[{ad,durum}], not:'', ozet:'' }
+   durum: 'yok' | 'istendi' | 'eksik' | 'geldi'                                */
+var CHK = {};
+try{
+  var _chkHam = localStorage.getItem('v5_chk');
+  if(_chkHam) CHK = JSON.parse(_chkHam) || {};
+}catch(e){ CHK = {}; }
+
+/* ============================================================
+   SLOT / MEYDAN OLURU
+   ------------------------------------------------------------
+   Asagidaki meydanlar slot koordineli; oralarda SLOT alinir.
+   Diger butun meydanlarda PPR, yerel adiyla MEYDAN OLURU alinir.
+   Kalem adlari havalimanina gore kendiliginden degisir.
+   ============================================================ */
+var TK_SLOT_MEYDAN = ['LTBA','LTFM','LTFJ','LTBJ','LTAC','LTBS','LTFE','LTAI','LTCG'];
+var TK_SLOT_ITEMS  = ['SLOT ALINACAK','SLOT ATILDI','SLOT OK'];
+var TK_PPR_ITEMS   = ['MEYDAN OLURU ALINACAK','MEYDAN OLURU ATILDI','MEYDAN OLURU OK'];
+/* Artik kullanilmayan eski kalemler — kayitlardan temizlenir */
+var TK_ESKI_KALEM  = { slot:['TALEP','ONAY'], handling:['TALEP','KONFIRME'] };
+
+function tkSlotItemleri(ap){
+  var k = String(ap||'').trim().toUpperCase();
+  return (TK_SLOT_MEYDAN.indexOf(k) >= 0) ? TK_SLOT_ITEMS.slice() : TK_PPR_ITEMS.slice();
+}
+
+/* Bir alanin o kayitta olmasi gereken kalem listesi */
+function tkBeklenenItemler(kod, k){
+  if(kod === 'slot') return tkSlotItemleri(k ? k.ap : '');
+  var a = tkAlanBul(kod);
+  return a ? (a.items || []).slice() : [];
+}
+
+/* Tek secimli alanlarda secili kalemin adi */
+function tkSeciliAd(alan){
+  var items = (alan && alan.items) || [];
+  for(var i=0;i<items.length;i++) if(items[i].durum === 'secili') return items[i].ad;
+  return '';
+}
+
+/* Tek secimli alanin rengi — kalem adina gore */
+function tkTekSecimRenk(ad){
+  var t = String(ad||'').toUpperCase();
+  if(!t)                         return { bg:'transparent',         fg:'var(--muted)' };
+  if(/AL[İI]NACAK|ATILACAK/.test(t)) return { bg:'#dc2626', fg:'#fff1f0' };  /* KIRMIZI  */
+  if(/ATILDI/.test(t))               return { bg:'#ea7317', fg:'#1f1300' };  /* TURUNCU  */
+  if(/\bOK\b/.test(t))              return { bg:'#16a34a', fg:'#f0fdf4' };  /* YESIL    */
+  return { bg:'rgba(255,255,255,.08)', fg:'var(--text)' };
+}
+
+var TK_ALANLAR = [
+  { kod:'acdocs',    ad:'A/C DOCS',   items:['AW','REG','INSURANCE','NOISE','LEASE','AOC'] },
+  { kod:'permi',     ad:'PERMISSION', items:['BASVURU','ONAY'] },
+  { kod:'slot',      ad:'SLOT/PPR',   items:[], tekSecim:true },
+  { kod:'handling',  ad:'HAND. REQ.', items:['ATILACAK','ATILDI','OK'], tekSecim:true },
+  { kod:'transport', ad:'TRANSPORT',  items:['ARAC','SOFOR'] },
+  { kod:'hotel',     ad:'HOTEL',      items:['REZERVASYON','KONFIRME'] },
+  { kod:'fuel',      ad:'FUEL',       items:['RELEASE'] },
+  { kod:'visa',      ad:'VISA',       items:['PAX','CREW'] },
+  { kod:'gendec',    ad:'GENDEC',     items:['GELDI'] },
+  { kod:'catering',  ad:'CATERING',   items:['SIPARIS','TESLIM'] },
+  { kod:'apis',      ad:'APIS',       items:['GONDERILDI'] }
+];
+
+var TK_DURUMLAR = [
+  { kod:'yok',     ad:'—',       renk:'var(--muted)' },
+  { kod:'istendi', ad:'İstendi', renk:'var(--warning)' },
+  { kod:'eksik',   ad:'Eksik',   renk:'var(--danger)' },
+  { kod:'geldi',   ad:'Geldi',   renk:'var(--success)' }
+];
+
+var _tkAcik = null;      // {uatr, alanKod}
+
+function tkAlanBul(kod){
+  for(var i=0;i<TK_ALANLAR.length;i++) if(TK_ALANLAR[i].kod===kod) return TK_ALANLAR[i];
+  return null;
+}
+
+/* Bos alan yapisi uret */
+function tkBosAlan(kod){
+  var a = tkAlanBul(kod);
+  return {
+    items: (a ? a.items : []).map(function(x){ return {ad:x, durum:'yok'}; }),
+    not: '', ozet: ''
+  };
+}
+
+/* tkKayitAl -> yeni TAKIP modulunde */
+
+/* --------- OZET URETIMI ---------
+   Kullanicinin kurali: "az olan hangisi ise onu yaz"
+     hepsi geldi            -> OK
+     eksikler azsa          -> "LEASE EKSIK"
+     gelenler azsa          -> "AW VE REG GELDI"
+   Manuel not varsa basa eklenir.                                    */
+function tkOzetUret(alan, kod){
+  /* Tek secimli alanlar: ozet, secili kalemin adidir */
+  var a0 = kod ? tkAlanBul(kod) : null;
+  if(a0 && a0.tekSecim){
+    var sec  = tkSeciliAd(alan);
+    var elle = (alan.not||'').trim();
+    if(elle && sec) return elle + ' / ' + sec;
+    return elle || sec;
+  }
+  var geldi = [], eksik = [], istendi = [];
+  (alan.items||[]).forEach(function(i){
+    if(i.durum==='geldi')   geldi.push(i.ad);
+    else if(i.durum==='eksik') eksik.push(i.ad);
+    else if(i.durum==='istendi') istendi.push(i.ad);
+  });
+
+  var oto = '';
+  var toplam = geldi.length + eksik.length + istendi.length;
+
+  if(toplam === 0){
+    oto = '';
+  } else if(eksik.length === 0 && istendi.length === 0){
+    oto = 'OK';
+  } else if(geldi.length === 0 && eksik.length === 0){
+    oto = istendi.join(' VE ') + ' ISTENDI';
+  } else if(eksik.length > 0 && eksik.length <= geldi.length){
+    oto = eksik.join(' VE ') + ' EKSIK';
+  } else if(geldi.length > 0){
+    oto = geldi.join(' VE ') + ' GELDI';
+    if(eksik.length) oto += ' / ' + eksik.join(' VE ') + ' EKSIK';
+  } else {
+    oto = eksik.join(' VE ') + ' EKSIK';
+  }
+
+  var elle = (alan.not||'').trim();
+  if(elle && oto)  return elle + ' / ' + oto;
+  if(elle)         return elle;
+  return oto;
+}
+
+/* ============================================================
+   OMCL — TARIH ARACLARI
+   ============================================================ */
+
+/* Kaydin ARR / DEP tarihini ISO olarak ver */
+function tkIsoAl(k, hangi){
+  var iso = (hangi === 'arr') ? k._arrISO : k._depISO;
+  if(iso) return iso;
+  var ham = (hangi === 'arr') ? k.arr : k.dep;
+  var m = String(ham || '').match(/^(\d{4}-\d{2}-\d{2})/);
+  return m ? m[1] : '';
+}
+
+/* ------------------------------------------------------------
+   HANGI UCUSLAR LISTEDE DURUR
+   - Gelecek tarihli, henuz gelmemis ucuslar
+   - Gelmis ama kalkis yapmamis ucuslar
+   - Gelmis ama kalkisi TBA (belli olmayan) ucuslar
+   - Elle girilen bilgi (I) kayitlari — tarihi olsun olmasin HER ZAMAN
+   Kalkisi gecmis ucuslar listeden dusser. Overflight kayitlari da
+   ayni tarih kuralina tabidir (gecmis gecis listede durmaz).
+   ------------------------------------------------------------ */
+function tkGuncelMi(k){
+  if((k.status || 'A') === 'I') return true;    /* elle girilen bilgi */
+  var arr = tkIsoAl(k, 'arr'), dep = tkIsoAl(k, 'dep');
+  if(!arr && !dep) return true;                 /* tarihsiz kayit */
+  if(dep) return dep >= todayStr();             /* kalkis gecmisse dusser */
+  return true;                                  /* kalkis yok (TBA) → acik ucus */
+}
+
+/* ------------------------------------------------------------
+   SUZGEC KISAYOLU
+   "30"        -> icinde bulunulan ayin 30'u
+   "30.12" veya "30,12" -> 30 Aralik, icinde bulunulan yil
+   "30.12.26" / "30.12.2026" -> tam tarih
+   Cozulemezse null doner, duz metin aramasi yapilir.
+   ------------------------------------------------------------ */
+function tkIsoKur(y, a, g){
+  if(a < 1 || a > 12 || g < 1 || g > 31) return null;
+  return y + '-' + (a<10?'0':'') + a + '-' + (g<10?'0':'') + g;
+}
+function tkTarihSuzgecCoz(metin){
+  var t = String(metin || '').trim().replace(/,/g, '.');
+  if(!t) return null;
+  var b = new Date(), m;
+  if((m = t.match(/^(\d{1,2})$/)))
+    return tkIsoKur(b.getFullYear(), b.getMonth()+1, +m[1]);
+  if((m = t.match(/^(\d{1,2})[.\/-](\d{1,2})$/))){
+    /* Gun.Ay yazildiginda yil belirtilmemistir: HANGI YIL olursa olsun
+       o gun ve ay eslesir. "14,4" hem 14 Nisan 2026'yi hem 2027'yi bulur. */
+    var a2 = +m[2], g2 = +m[1];
+    if(a2 < 1 || a2 > 12 || g2 < 1 || g2 > 31) return null;
+    return { gunAy: (a2<10?'0':'') + a2 + '-' + (g2<10?'0':'') + g2 };
+  }
+  if((m = t.match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})$/))){
+    var y = +m[3]; if(y < 100) y += 2000;
+    return tkIsoKur(y, +m[2], +m[1]);
+  }
+  return null;
+}
+
+/* ------------------------------------------------------------
+   HIZLI ARALIK DUGMESI
+   Tiklandikca: kapali -> bugun -> 2 gun -> 3 gun -> 5 gun -> 1 hafta -> kapali
+   ------------------------------------------------------------ */
+var TK_ARALIK = [
+  { gun:0, etiket:'📅', baslik:'Tarih aralığı süzgeci — tıkla' },
+  { gun:1, etiket:'1g', baslik:'Bugünün uçuşları' },
+  { gun:2, etiket:'2g', baslik:'Bugün ve yarın' },
+  { gun:3, etiket:'3g', baslik:'3 günlük' },
+  { gun:5, etiket:'5g', baslik:'5 günlük' },
+  { gun:7, etiket:'7g', baslik:'1 haftalık' }
+];
+var _tkAralik = { arr:0, dep:0 };
+
+function tkAralikDegis(kod){
+  _tkAralik[kod] = ((_tkAralik[kod] || 0) + 1) % TK_ARALIK.length;
+  tkRender();
+}
+
+/* Bugunden itibaren n gunluk pencerenin son gunu */
+function tkAralikSon(n){
+  var d = new Date(); d.setHours(0,0,0,0);
+  d.setDate(d.getDate() + (n - 1));
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+
+/* ============================================================
+   PERMI KARAR ZINCIRI  (SHGM sureci)
+   ------------------------------------------------------------
+   1) FIRMA KAYDI
+      Isletme Ruhsati : her iki firma tipinde zorunlu
+      Yetki Belgesi   : Air Taxi'de zorunlu; Private'ta girilmisse gecerli olmali
+      Anlasma         : Air Taxi'de zorunlu; Private'ta girilmez
+   2) HMMS (Havayolu Mali Mesuliyet Sigortasi)
+      Yalnizca Air Taxi firmalari icin. Private'ta aranmaz.
+   3) KUYRUK KAYDI
+      Ucagin AW (ucusa elverislilik) ve 3. sahis mali mesuliyet
+      sigortasi tarihlerinin ikisi de gecerli olmali.
+   4) SON KONTROL
+      Ichat bacak varsa  : yolculu ise ichat permi, ferry ise permi yok
+      Munferit permi     : tescil gerektiriyorsa
+   ============================================================ */
+
+function pmTarihGecerliMi(iso){
+  if(!iso) return false;
+  var kalan = (typeof evKalanGun === 'function') ? evKalanGun(iso) : null;
+  return (kalan !== null && kalan >= 0);
+}
+
+/* Bu UATR'nin bacaklarindan biri ichat mi, yolcu durumu ne? */
+function pmIchatDurum(uatr){
+  var bacaklar = U.filter(function(u){ return String(u.uatr) === String(uatr) && u._ichat; });
+  if(!bacaklar.length) return { ichat:false };
+  var yolculu = false, belirsiz = false;
+  bacaklar.forEach(function(u){
+    var ham = String(u._paxHam === undefined ? '' : u._paxHam).toUpperCase().trim();
+    if(/^\d+$/.test(ham)){ if(parseInt(ham,10) > 0) yolculu = true; return; }
+    if(ham === '' || ham === 'TBA' || ham === '?'){
+      if(typeof u.pax === 'number' && !isNaN(u.pax)){ if(u.pax > 0) yolculu = true; }
+      else belirsiz = true;
+      return;
+    }
+    belirsiz = true;
+  });
+  return { ichat:true, yolculu:yolculu, belirsiz:belirsiz };
+}
+
+/* Karar metnine gore renk */
+function pmKararRenk(yazi){
+  var t = String(yazi || '').toUpperCase();
+  if(!t) return { bg:'transparent', fg:'var(--muted)' };
+  if(/GELDI|FERRY|GIRILMEMIS/.test(t)) return { bg:'#ea7317', fg:'#1f1300' };  /* TURUNCU */
+  if(/\bOK\b/.test(t))                 return { bg:'#16a34a', fg:'#f0fdf4' };  /* YESIL   */
+  return { bg:'#dc2626', fg:'#fff1f0' };                                       /* KIRMIZI */
+}
+
+function pmKararUret(uatr){
+  var k   = tkKayitAl(uatr);
+  var pm  = pmAl(uatr);
+  var ev  = pm.evraklar || {};
+  var airtaxi = (pm.opTipi === 'airtaxi');
+  var munferit = !!pm.permiGerek;
+
+  /* EVU/EVF'ye DOGRUDAN erisilmez: anahtarlari "KOD~AD" bicimindedir.
+     Programin kendi arama yardimcilari kullanilir. */
+  var ucak  = (typeof evUcakBul === 'function') ? evUcakBul(k.reg || '') : null;
+  var firma = (ucak && typeof evFirmaBul === 'function')
+              ? evFirmaBul(ucak.firmaKod, ucak.firmaAd) : null;
+
+  /* Bir asama, elle onaylandiysa VEYA evrak tarihleri gecerliyse tamamdir.
+     Elle onay her zaman tarihin onune gecer: SHGM onayi verdiyse surec
+     ilerlemistir, kayit guncellemesi sonradan yapilabilir. */
+  var asama = pm.asamalar || {};
+  function tamamMi(kod, tarihGecerli){ return !!asama[kod] || !!tarihGecerli; }
+
+  /* ---- 0) OVERFLIGHT ----
+     Ucak Turkiye'ye inmiyor: firma kaydi, HMMS ve kuyruk kaydi zinciri
+     bu kayitlar icin isletilmez. Tek gereken gecis iznidir.           */
+  if(pmOverflightMi(uatr)){
+    if(asama['overflight']) return 'OVERFLIGHT PERMI OK';
+    var yerO = (typeof omPermiYeri === 'function') ? omPermiYeri(k.reg || '') : null;
+    return 'OVERFLIGHT PERMI ALINACAK' + (yerO ? ' — ' + yerO.yer + ' tescili' : '');
+  }
+
+  /* ---- 1) FIRMA KAYDI ---- */
+  var firmaTarihOk = false;
+  if(firma){
+    firmaTarihOk = pmTarihGecerliMi(firma.lisans);
+    if(airtaxi){
+      if(!pmTarihGecerliMi(firma.otorite)) firmaTarihOk = false;
+      if(!pmTarihGecerliMi(firma.anlasma)) firmaTarihOk = false;
+    } else if(firma.otorite && !pmTarihGecerliMi(firma.otorite)) firmaTarihOk = false;
+  }
+  if(!tamamMi('firma', firmaTarihOk)) return 'FIRMA KAYDI GEREKLI';
+
+  /* ---- 2) HMMS (Havayolu Mali Mesuliyet Sigortasi) ----
+     Air Taxi : her zaman zorunlu, yeni firma olsun olmasin.
+     Private  : kural olarak gerekmez. ANCAK bazi PVT firmalara gecmiste
+                HMMS yapilmis olabiliyor; boyle bir kayit varsa (tarih
+                girilmisse) suresi dolunca yenilenmesi gerekir.         */
+  var hmmsGerek = airtaxi || !!(firma && firma.sigorta);
+  if(hmmsGerek && !tamamMi('hmms', firma && pmTarihGecerliMi(firma.sigorta)))
+    return (ev['INS'] === 'geldi') ? 'SIGORTA GELDI HMMS YAPILACAK' : 'HMMS YAPILACAK';
+
+  /* ---- 3) KUYRUK KAYDI ---- */
+  var p = [];
+  var kuyrukTarihOk = !!(ucak && pmTarihGecerliMi(ucak.aw) && pmTarihGecerliMi(ucak.sigorta3));
+  if(!tamamMi('kuyruk', kuyrukTarihOk)){
+    if(!ucak || (!ucak.aw && !ucak.sigorta3))
+      return 'KUYRUK BASVURULACAK' + (munferit ? ' ve MUNFERIT PERMI ALINACAK' : '');
+    if(!pmTarihGecerliMi(ucak.aw))
+      p.push((ev['AW'] === 'geldi' || ev['ARC'] === 'geldi')
+             ? 'AW GELDI KUYRUK GUNCELLENECEK' : 'AW GUNCELLENECEK');
+    if(!pmTarihGecerliMi(ucak.sigorta3))
+      p.push((ev['INS'] === 'geldi')
+             ? 'SIGORTA GELDI KUYRUK GUNCELLENECEK' : 'SIGORTA GUNCELLENECEK');
+    if(p.length) return p.join(' / ');
+  }
+
+  /* ---- 4) SON KONTROL ---- */
+  var ic = pmIchatDurum(uatr);
+  if(ic.ichat){
+    if(ic.belirsiz)      p.push('ICHAT — YOLCU SAYISI GIRILMEMIS, GUNCEL SAYIYI KONTROL ET');
+    else if(ic.yolculu)  p.push('ICHAT PERMI ALINACAK');
+    else                 p.push('ICHAT FERRY UCUS YAPACAK, PERMI GEREKMIYOR ANCAK GUNCEL GENDEC KONTROL ET');
+  }
+  if(munferit) p.push('MUNFERIT PERMI ALINACAK');
+  return p.length ? p.join(' / ') : 'KUYRUK OK';
+}
+
+/* PERMISSION ve A/C DOCS hucrelerinin ikisi de ayni karari gosterir */
+function pmKararHucresi(uatr, alan){
+  /* Elle yazilan not IKI yerde olabilir: PERMISSION penceresindeki
+     MANUEL NOT kutusu (pm.not) ve alanin kendi notu (alan.not).
+     Eskiden yalnizca alan.not okunuyordu; MANUEL NOT'a yazilan hicbir
+     sey hucreye yansimiyordu — otomatik uyari silinemiyordu.         */
+  var pm = (typeof pmAl === 'function') ? pmAl(uatr) : null;
+  var elle = String((pm && pm.not) || '').trim();
+  if(!elle) elle = (alan && alan.not ? String(alan.not).trim() : '');
+
+  var oto = pmKararUret(uatr);
+
+  /* Elle not "OK" ile BASLIYORSA hucre yesile doner, ama otomatik uyari
+     SILINMEZ — notun arkasinda yazmaya devam eder. Boylece "OK" yazip
+     uyariyi kapatirken metni de gormeye devam edersin:
+       "OK"              -> "OK ICHAT FERRY UCUS YAPACAK, PERMI GEREKMIYOR..."
+       "OK PERMI NO 140" -> "OK PERMI NO 140 / ICHAT FERRY UCUS YAPACAK..."
+     Buyuk/kucuk harf farketmez. SONDAKI OK bu etkiyi YAPMAZ —
+     "PERMI NO CAG140 OK" turuncu/kirmizi kalir.                        */
+  if(/^OK\b/i.test(elle)){
+    var sade  = elle.replace(/[\s.,:;\-\/]*$/, '');
+    var yalin = /^OK$/i.test(sade);                 /* not yalnizca "OK" mi */
+    var tam   = oto ? (sade + (yalin ? ' ' : ' / ') + oto) : sade;
+    return { yazi:tam, renk:{ bg:'#16a34a', fg:'#f0fdf4' } };
+  }
+  /* Eski surumde overflight uyarisi elle not olarak yazilmisti; artik
+     kararin kendisi soyluyor — ayni cumle iki kez gorunmesin.         */
+  if(elle && /OVERFLIGHT PERM/i.test(oto)){
+    elle = elle.split(' / ')
+               .filter(function(x){ return !/OVERFLIGHT PERM/i.test(x); })
+               .join(' / ').trim();
+  }
+  /* Renk HER ZAMAN otomatik karardan gelir; elle notun icindeki bir
+     "OK" kelimesi hucreyi yesile cevirmez.                            */
+  return { yazi: elle ? (elle + ' / ' + oto) : oto, renk: pmKararRenk(oto) };
+}
+
+/* --------- TABLO --------- */
+/* tkRender -> yeni TAKIP modulunde */
+
+function tkHucreRenk(alan, kod){
+  var a0 = kod ? tkAlanBul(kod) : null;
+  if(a0 && a0.tekSecim) return tkTekSecimRenk(tkSeciliAd(alan));
+  var g=0,e=0,i=0,y=0;
+  (alan.items||[]).forEach(function(x){
+    if(x.durum==='geldi')g++; else if(x.durum==='eksik')e++;
+    else if(x.durum==='istendi')i++; else y++;
+  });
+  if(e>0)                 return {bg:'rgba(255,59,48,.18)',  fg:'#ff8f88'};
+  if(i>0)                 return {bg:'rgba(255,159,10,.18)', fg:'#ffc46b'};
+  if(g>0 && y===0)        return {bg:'rgba(48,209,88,.16)',  fg:'#7ee2a0'};
+  if(g>0)                 return {bg:'rgba(48,209,88,.08)',  fg:'#9fd9b4'};
+  return {bg:'transparent', fg:'var(--muted)'};
+}
+
+function tkStatusRenk(s){
+  if(s==='P') return '#3a7d44';
+  if(s==='C') return '#c0392b';
+  if(s==='O') return '#8e44ad';
+  if(s==='I') return '#d4a017';
+  return '#1a73e8';
+}
+
+function tkEsc(s){
+  return String(s===null||s===undefined?'':s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+/* --------- UYARILAR (otomatik yapilacaklar) --------- */
+function tkUyarilariGoster(liste){
+  var kutu = document.getElementById('tk-uyarilar');
+  if(!kutu) return;
+  var uyari = [];
+
+  liste.forEach(function(k){
+    if(['A','O'].indexOf(k.status)<0) return;
+    var u = k._uatr;
+    TK_ALANLAR.forEach(function(a){
+      var alan = k.alanlar[a.kod];
+      var eksik = (alan.items||[]).filter(function(x){ return x.durum==='eksik'; });
+      if(eksik.length) uyari.push({u:u, reg:k.reg, ad:a.ad,
+        mesaj: eksik.map(function(x){return x.ad;}).join(', ') + ' eksik'});
+    });
+    // Permi tarih uyarilari
+    if(k.permi){
+      var tu = pmTarihUyarilari(k.permi);
+      tu.forEach(function(t){
+        uyari.push({u:u, reg:k.reg, ad:'PERMI',
+          mesaj: t.ad + ' ' + t.tarih +
+                 (t.seviye==='bitti' ? ' — SURESI DOLDU' : ' — ' + t.gun + ' gun kaldi')});
+      });
+    }
+    // Hic dokunulmamis alanlar
+    var bos = TK_ALANLAR.filter(function(a){
+      var al = k.alanlar[a.kod];
+      return (al.items||[]).every(function(x){ return x.durum==='yok'; }) && !(al.not||'').trim();
+    });
+    if(bos.length >= TK_ALANLAR.length)
+      uyari.push({u:u, reg:k.reg, ad:'GENEL', mesaj:'hiçbir işlem başlatılmamış'});
+  });
+
+  if(!uyari.length){ kutu.innerHTML=''; return; }
+
+  /* Acik/kapali tercihi hatirlanir; liste kisaltilmaz, hepsi gosterilir
+     ve uzunsa kendi icinde kaydirilir.                                 */
+  var acik = true;
+  try{ acik = localStorage.getItem('om_yapilacak_kapali') !== '1'; }catch(e){}
+
+  kutu.innerHTML =
+    '<details'+(acik?' open':'')+
+    ' ontoggle="try{localStorage.setItem(\'om_yapilacak_kapali\',this.open?\'0\':\'1\');}catch(e){}"'+
+    ' style="background:rgba(255,159,10,.12);border-left:3px solid var(--warning);'+
+    'padding:10px 12px;border-radius:6px;font-size:0.78rem;">'+
+    '<summary style="cursor:pointer;color:var(--warning);font-weight:700;">'+
+    '⚠️ Yapılacaklar ('+uyari.length+')'+
+    '<span style="font-weight:400;opacity:.65;font-size:0.74rem;"> — açmak/kapatmak için tıkla</span>'+
+    '</summary>'+
+    '<div style="margin-top:7px;max-height:230px;overflow:auto;line-height:1.7;">'+
+    uyari.map(function(x){
+      return '<div style="opacity:.9;">'+tkEsc(x.u)+' '+tkEsc(x.reg)+' — <b>'+
+             tkEsc(x.ad)+'</b>: '+tkEsc(x.mesaj)+'</div>';
+    }).join('')+
+    '</div></details>';
+}
+
+/* --------- POP-UP --------- */
+function tkModalAc(uatr, alanKod){
+  var k = tkKayitAl(uatr);
+  var a = tkAlanBul(alanKod);
+  if(!a) return;
+  _tkAcik = { uatr:uatr, alanKod:alanKod };
+  tkModalYedekAl(uatr, alanKod);
+  tkModalTuslariBagla();
+
+  document.getElementById('tk-modal-baslik').textContent = a.ad;
+  document.getElementById('tk-modal-alt').textContent =
+    'UATR ' + uatr + (k.reg ? '  ·  ' + tescilYaz(k.reg) : '') + (k.ap ? '  ·  ' + k.ap : '');
+  document.getElementById('tk-modal-not').value = k.alanlar[alanKod].not || '';
+
+  tkModalItemleriCiz();
+  tkModalOzetGuncelle();
+  document.getElementById('tk-modal').style.display = 'flex';
+  document.getElementById('tk-modal-not').oninput = tkModalOzetGuncelle;
+}
+
+function tkModalItemleriCiz(){
+  var k = tkKayitAl(_tkAcik.uatr);
+  var alan = k.alanlar[_tkAcik.alanKod];
+  var tanim  = tkAlanBul(_tkAcik.alanKod);
+  var tekSec = !!(tanim && tanim.tekSecim);
+
+  var h = '<table style="width:100%;border-collapse:collapse;">';
+  alan.items.forEach(function(it, idx){
+    h += '<tr style="border-bottom:1px solid var(--border);">'+
+         '<td style="padding:7px 0;font-size:0.85rem;font-weight:600;width:55%;">'+
+           tkEsc(it.ad)+'</td><td style="padding:7px 0;">';
+    if(tekSec){
+      var secili = (it.durum === 'secili');
+      var r = tkTekSecimRenk(it.ad);
+      h += '<button onclick="tkTekSec('+idx+')" '+
+           'style="padding:5px 18px;border-radius:5px;cursor:pointer;font-size:0.78rem;'+
+           'border:1px solid '+(secili?r.bg:'var(--border)')+';'+
+           'background:'+(secili?r.bg:'transparent')+';'+
+           'color:'+(secili?r.fg:'var(--muted)')+';font-weight:'+(secili?'700':'400')+';">'+
+           (secili?'✓ Seçili':'Seç')+'</button>';
+      h += '</td></tr>';
+      return;
+    }
+    TK_DURUMLAR.forEach(function(d){
+      var aktif = (it.durum===d.kod);
+      h += '<button onclick="tkDurumSec('+idx+',\''+d.kod+'\')" '+
+           'style="margin-right:5px;padding:4px 11px;border-radius:5px;cursor:pointer;'+
+           'font-size:0.75rem;border:1px solid '+(aktif?d.renk:'var(--border)')+';'+
+           'background:'+(aktif?d.renk:'transparent')+';'+
+           'color:'+(aktif?'#0a0a0a':'var(--muted)')+';font-weight:'+(aktif?'700':'400')+';">'+
+           d.ad+'</button>';
+    });
+    h += '</td></tr>';
+  });
+  h += '</table>';
+  h += '<div style="margin-top:10px;display:flex;gap:8px;">'+
+       '<input type="text" id="tk-yeni-item" placeholder="Yeni kalem adı…" '+
+       'style="flex:1;padding:7px 10px;border-radius:6px;border:1px solid var(--border);'+
+       'background:var(--surface2);color:var(--text);font-size:0.8rem;">'+
+       '<button class="btn btn-outline" style="padding:6px 12px;" onclick="tkItemEkle()">➕ Ekle</button>'+
+       '</div>';
+  document.getElementById('tk-modal-items').innerHTML = h;
+}
+
+/* Tek secimli alanda bir kalemi sec — digerleri otomatik birakilir */
+function tkTekSec(idx){
+  var k = tkKayitAl(_tkAcik.uatr);
+  var alan = k.alanlar[_tkAcik.alanKod];
+  var zatenSecili = (alan.items[idx].durum === 'secili');
+  alan.items.forEach(function(i){ i.durum = 'yok'; });
+  if(!zatenSecili) alan.items[idx].durum = 'secili';   /* tekrar tiklanirsa secim kalkar */
+  tkModalItemleriCiz();
+  tkModalOzetGuncelle();
+}
+
+function tkDurumSec(idx, durum){
+  var k = tkKayitAl(_tkAcik.uatr);
+  k.alanlar[_tkAcik.alanKod].items[idx].durum = durum;
+  tkModalItemleriCiz();
+  tkModalOzetGuncelle();
+}
+
+function tkItemEkle(){
+  var el = document.getElementById('tk-yeni-item');
+  var ad = (el.value||'').trim().toUpperCase();
+  if(!ad) return;
+  var k = tkKayitAl(_tkAcik.uatr);
+  k.alanlar[_tkAcik.alanKod].items.push({ad:ad, durum:'yok'});
+  el.value = '';
+  tkModalItemleriCiz();
+  tkModalOzetGuncelle();
+}
+
+function tkModalOzetGuncelle(){
+  var k = tkKayitAl(_tkAcik.uatr);
+  var alan = k.alanlar[_tkAcik.alanKod];
+  alan.not = document.getElementById('tk-modal-not').value;
+  var ozet = tkOzetUret(alan, _tkAcik.alanKod);
+  document.getElementById('tk-modal-ozet').textContent = ozet || '(boş)';
+}
+
+/* Pencere acilirken kaydin kopyasi alinir. KAYDET basilmazsa (Kapat / Esc /
+   disariya tiklama) bu kopya geri yuklenir — yaptigin degisiklikler
+   kaydedilmemis olur. "Tarihleri Güncelle" ile ucak/firma kaydina yazilan
+   tarihler bunun disindadir; onlar ayrica onay sorarak yazilir.        */
+var _tkYedek = null;
+
+/* Enter = KAYDET, Esc = KAPAT. Cok satirli not kutusunda Enter satir
+   atlar; oradan kaydetmek icin Ctrl+Enter kullanilir.                */
+function tkModalTuslariBagla(){
+  document.removeEventListener('keydown', tkModalTus, true);
+  document.addEventListener('keydown', tkModalTus, true);
+}
+function tkModalTus(e){
+  var pencere = document.getElementById('tk-modal');
+  if(!pencere || pencere.style.display === 'none' || !_tkAcik) return;
+  if(document.getElementById('pm-onay')) return;   /* onay penceresi onde */
+  if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); tkModalKapat(); return; }
+  if(e.key === 'Enter'){
+    var cokSatirli = e.target && e.target.tagName === 'TEXTAREA';
+    if(cokSatirli && !(e.ctrlKey || e.metaKey)) return;
+    e.preventDefault(); e.stopPropagation(); tkModalKaydet();
+  }
+}
+
+function tkModalYedekAl(uatr, alanKod){
+  var k = tkKayitAl(uatr);
+  try{
+    _tkYedek = { uatr:uatr, alanKod:alanKod || null,
+                 permi: JSON.stringify(k.permi || null),
+                 alan:  alanKod ? JSON.stringify(k.alanlar[alanKod] || null) : null };
+  }catch(e){ _tkYedek = null; }
+}
+
+function tkModalNotuAl(){
+  if(!_tkAcik) return;
+  var deger = (document.getElementById('tk-modal-not')||{}).value || '';
+  if(_tkAcik.permi){
+    pmAl(_tkAcik.uatr).not = deger;
+    pmOzetGuncelle(_tkAcik.uatr);
+  } else {
+    var k = tkKayitAl(_tkAcik.uatr);
+    var alan = k.alanlar[_tkAcik.alanKod];
+    alan.not  = deger;
+    alan.ozet = tkOzetUret(alan, _tkAcik.alanKod);
+  }
+}
+
+/* KAYDET — degisiklikler kalir */
+function tkModalKaydet(){
+  tkModalNotuAl();
+  _tkYedek = null;
+  if(typeof save === 'function') save();
+  document.getElementById('tk-modal').style.display = 'none';
+  _tkAcik = null;
+  _pmTarihDuzenle = false;
+  tkRender();
+}
+
+/* KAPAT — kaydetmeden cikar, pencere acildigi andaki hale doner */
+function tkModalKapat(){
+  if(_tkYedek && _tkAcik && _tkYedek.uatr === _tkAcik.uatr){
+    var k = tkKayitAl(_tkYedek.uatr);
+    try{
+      k.permi = _tkYedek.permi ? JSON.parse(_tkYedek.permi) : k.permi;
+      if(_tkYedek.alanKod && _tkYedek.alan) k.alanlar[_tkYedek.alanKod] = JSON.parse(_tkYedek.alan);
+    }catch(e){}
+  }
+  _tkYedek = null;
+  document.getElementById('tk-modal').style.display = 'none';
+  _tkAcik = null;
+  _pmTarihDuzenle = false;
+  tkRender();
+}
+
+/* --------- YENI UCUS --------- */
+/* tkYeniUcus -> yeni TAKIP modulunde */
+
+
+
+
+/* ==================== UCAK EVRAKLARI — TESCIL BAZLI ==================== */
+/* SHGM her tescil ulkesi icin farkli evrak seti ister.
+   Tescil on ekinden otomatik secilir; kullanici degistirebilir.         */
+
+var TESCIL_GRUP = [
+  { kod:'N',     ad:'N Tescil (ABD)',        onek:['N'] },
+  { kod:'OE',    ad:'OE Tescil (Avusturya)', onek:['OE'] },
+  { kod:'T7',    ad:'T7 Tescil (San Marino)',onek:['T7'] },
+  { kod:'OTHER', ad:'Diğer Tesciller',       onek:[] }
+];
+
+/* Evrak tanimlari — her biri tek yerde, gruplar bunlara atif yapar */
+var EVRAK_TANIM = {
+  AW:      { ad:'Airworthiness Certificate', kisa:'Uçuşa elverişlilik' },
+  ARC:     { ad:'Airworthiness Review / Renewal Certificate', kisa:'Varsa',
+             opsiyonel:true },
+  REG:     { ad:'Registration Certificate', kisa:'Tescil sertifikası' },
+  NOISE:   { ad:'Noise Certificate', kisa:'Gürültü sertifikası' },
+  INS:     { ad:'Insurance Certificate (Türk CAA formatı)',
+             kisa:'Operatör adı Türkçe formatta yazılmalı',
+             dipnot:'INS' },
+  LEASE:   { ad:'Lease / Management / Service / Operator Agreement',
+             kisa:'Tescil sahibi ile operatör arasında',
+             dipnot:'LEASE' },
+  LOA:     { ad:'Letter of Authorization (FAA) — LOA-1 ve LOA-2',
+             kisa:'Sadece N tescil. Kuyruk Kaydında REG sertifikası ile birlikte MUTLAKA ' +
+                  'yüklenir. SHGM öncelikle bunu görmek ister; LEASE son çaredir',
+             dipnot:'LOA' },
+  AUTH:    { ad:'Authorization Letter',
+             kisa:'Operatör imzalı ve kaşeli olmalı. Sadece Firma Başvurusunda kullanılır. ' +
+                  'Kuyruk Başvurusu için gerekli değildir',
+             dipnot:'IMZA', sadeceFirma:true },
+  FPDL:    { ad:'Flight Purpose Declaration Letter',
+             kisa:'Operatörün AOC belgesi yoksa zorunlu; imzalı ve kaşeli. Sadece Firma ' +
+                  'Başvurusunda kullanılır. Kuyruk Başvurusu için gerekli değildir',
+             dipnot:'IMZA', sadeceFirma:true },
+  GAAC:    { ad:'General Aviation Approval / Private Flight Ops Approval',
+             kisa:'Özel / iş uçuşu ise' },
+  OPSPEC:  { ad:'Operation Specifications Certificate',
+             kisa:'Özel kategoride değilse', dipnot:'OPSPEC' },
+  GASA:    { ad:'General Aviation Specific Approval (GASA)',
+             kisa:'T7 tescil — özel (PVT) operatör' },
+  RABINQ:  { ad:'RAB INQUIRY — Brezilya CAA (ANAC) tescil sorgusu',
+             kisa:'Brezilya tescillerinde ARC yerine. Çıktısı AW evrağının altına yüklenir',
+             baglanti:'https://aeronaves.anac.gov.br/aeronaves/cons_rab_resposta2.asp',
+             dipnot:'RABINQ' },
+  FAAINQ:  { ad:'FAA INQUIRY — N-Number tescil sorgusu',
+             kisa:'N tescillerinde ARC yerine. Çıktısı AW evrağının altına yüklenir',
+             baglanti:'https://registry.faa.gov/aircraftinquiry/Search/NNumberInquiry',
+             dipnot:'FAAINQ' },
+  SEATMAP: { ad:'Seat Map / Seat Chart / VIP Configuration of the Aircraft',
+             kisa:'Koltuk kapasitesi 20 ve üzeri uçaklarda zorunlu. Tescil (REG) ' +
+                  'sertifikası ile birlikte yüklenir',
+             dipnot:'SEATMAP' },
+  SGHA:    { ad:'SGHA — Standard Ground Handling Agreement (Yer Hizmetleri Anlaşması)',
+             kisa:'Sadece Firma Başvurusunda kullanılır. Kuyruk Başvurusu için gerekli değildir',
+             sadeceFirma:true }
+};
+
+/* Dipnotlar — evrak satirinin altinda acilir */
+var EVRAK_DIPNOT = {
+  INS: 'Sigorta sertifikasında imzalayanın adı ve unvanı bulunmalı, her iki sayfası ' +
+       'imzalı ve kaşeli olmalı, sigortacının antetli kağıdına basılmalı. MTOW ' +
+       '(azami kalkış ağırlığı) kilogram cinsinden yazılmalı.\n\n' +
+       'Birleşik (combined) sigorta sertifikaları ARTIK GEÇERSİZ. Poliçeler ayrı ayrı ' +
+       'düzenlenmeli: "NO:1 CERTIFICATE OF LIABILITY INSURANCE" ve "NO:2 CERTIFICATE OF ' +
+       'THIRD PARTY LIABILITY INSURANCE". Sadece Türkiye AIP\'sinde belirtilen formatta ' +
+       'hazırlanmış sertifikalar kabul edilir; diğer formatlar SHGM tarafından reddedilir.',
+  LEASE: 'SHGM, uçağın tescil sahibi ile operatör arasında anlaşma ister. Tescil sahibi ile ' +
+       'operatör arasında üçüncü taraf operatör veya şirketler varsa, onlarla yapılan ' +
+       'anlaşmalar da gereklidir. Tescil (Registration) Sertifikasında belirtilen uçak ' +
+       'sahibi ile Operatör arasındaki anlaşmalar zinciri tamamlanmalıdır.\n\n' +
+       'SHGM bu sözleşmelerde belirli fiyat bilgilerinin ve özel detayların karartılmasına ' +
+       'izin verir; ancak şirket isimleri, uçak bilgileri (tescil numarası, seri numarası) ' +
+       've imza detayları karartılamaz.',
+  LOA: 'FAA tarafından düzenlenen Letter of Authorization (LOA-2). Part 91 ibaresi özel uçuş, ' +
+       'Part 135 ibaresi ticari (air taxi) uçuş anlamına gelir. Belgenin içinde RVSM ' +
+       '(Reduced Vertical Separation Minimum — azaltılmış dikey ayırma minimumu) ve MEL ' +
+       '(Minimum Equipment List — asgari teçhizat listesi) bölümleri bulunur ve operatörün ' +
+       'filosundaki tescilleri gösterir.\n\n' +
+       'N tesciller için LoA RVSM GEREKLİDİR. Yalnızca bu sayfa imzalı olarak gönderilmişse ' +
+       'bu da yeterlidir. SHGM öncelikle LoA görmek ister; LEASE / MANAGEMENT / SERVICE ' +
+       'AGREEMENT son çaredir ve LoA temin edildiğinde istenmez.\n\n' +
+       'OPERATÖR TİPİ belgenin üzerinde yazar: "Air Taxi" ya da "Part 135" ibaresi ticari ' +
+       '(Air Taxi), "Private" ya da "Part 91" ibaresi özel (PVT) operatör demektir. ' +
+       'Operatör tipini buradan doğrulayın.\n\n' +
+       'YÜKLEME ZAMANI: Firma Başvurusunda da yüklenebilir, ancak KUYRUK KAYDINDA ' +
+       'Tescil (Registration) Sertifikası ile BİRLİKTE mutlaka yüklenmelidir. ' +
+       'Bu yüzden firma onayından sonra da listede kalır.',
+  OPSPEC: 'Uçağa ait Operations Specifications belgesi varsa, ya da ilgili sivil havacılık ' +
+       'otoritesi tarafından düzenlenmiş, uçağın operatör adına kayıtlı olduğunu teyit eden ' +
+       'NCC DECLARATION, RVSM veya MEL belgesi gibi bir doküman varsa, lease / management / ' +
+       'service agreement istenmeyebilir.',
+  IMZA: 'Operatör tarafından imzalanmalı ve (varsa) kaşelenmelidir.',
+  RABINQ: 'BREZILYA CAA INQUIRY EVRAGININ CIKTISI .pdf FORMATINDA AW EVRAĞININ ALTINA ' +
+       'YUKLENMELIDIR.\n\nhttps://aeronaves.anac.gov.br/aeronaves/cons_rab_resposta2.asp\n\n' +
+       'Brezilya tescillerinde (PP, PR, PS, PT, PU) ARC istenmez; yerine bu sorgu çıktısı ' +
+       'kullanılır.',
+  FAAINQ: 'FAA INQUIRY EVRAGININ CIKTISI .pdf FORMATINDA AW EVRAĞININ ALTINA ' +
+       'YUKLENMELIDIR.\n\nhttps://registry.faa.gov/aircraftinquiry/Search/NNumberInquiry\n\n' +
+       'N tescillerinde ARC istenmez; yerine bu sorgu çıktısı kullanılır.',
+  SEATMAP: 'Koltuk kapasitesi 20 ve üzeri olan uçaklarda SHGM, uçağın kabin düzenini ' +
+       'gösteren bir belge ister: Seat Map, Seat Chart ya da VIP Configuration of the ' +
+       'Aircraft. Üçünden biri yeterlidir.\n\n' +
+       'Kuyruk Kaydında Tescil (Registration) Sertifikası ile BİRLİKTE yüklenmelidir. ' +
+       'Kuyruk kaydı tamamlandıktan sonra tekrar istenmez.\n\n' +
+       'NEDEN: CAA, uçağın genel havacılık kapsamında konfigüre edildiğine dair delil ' +
+       'ister. Örneğin B777 tipi bir uçak özel (PVT) uçuyor ve sahibi içini 64 kişilik ' +
+       'yaptırmış olabilir; CAA bu durumda uçağın gerçek koltuk kapasitesini ve iç ' +
+       'düzenini görmek ister.\n\n' +
+       'Koltuk sayısı uçak kaydındaki KOLTUK alanından okunur; o alan boşsa bu belge ' +
+       'listede görünmez — uçak kaydını VERİ sekmesinden tamamlayın.'
+};
+
+/* Tescil grubuna gore gerekli evraklar — PRIVATE operatorler icin */
+var UCAK_EVRAK = {
+  private: {
+    /* Sira: ... INS -> OPSPEC -> LEASE. OPSPEC her zaman LEASE'ten once
+       gelir, cunku OPSPEC geldiginde LEASE istenmeyebiliyor.
+       T7 (San Marino) tescillerde ARC YOKTUR — AW yenilenir.
+       N tescilde OPSPEC YOKTUR — yerine FAA'den LOA (LOA-2) gelir.
+       T7 + PVT: GAAC degil GASA istenir.                              */
+    /* N tescilde GAAC / GASA benzeri bir onay YOKTUR — yerini LOA alir. */
+    N:     ['AW','RABINQ','FAAINQ','REG','SEATMAP','NOISE','INS','LOA','LEASE','AUTH','FPDL'],
+    OE:    ['AW','RABINQ','FAAINQ','ARC','REG','SEATMAP','NOISE','INS','OPSPEC','LEASE','AUTH','FPDL','GAAC'],
+    T7:    ['AW','RABINQ','FAAINQ','REG','SEATMAP','NOISE','INS','OPSPEC','LEASE','AUTH','FPDL','GASA'],
+    OTHER: ['AW','RABINQ','FAAINQ','ARC','REG','SEATMAP','NOISE','INS','OPSPEC','LEASE','AUTH','FPDL','GAAC']
+  },
+  /* AIR TAXI: FPDL istenmez (yalniz PVT icin), SGHA eklenir.
+     T7 + Air Taxi: GAAC gerekmez.                                     */
+  airtaxi: {
+    /* N tescilde GAAC / GASA YOKTUR. */
+    N:     ['AW','RABINQ','FAAINQ','REG','SEATMAP','NOISE','INS','LOA','LEASE','AUTH','SGHA'],
+    OE:    ['AW','RABINQ','FAAINQ','ARC','REG','SEATMAP','NOISE','INS','OPSPEC','LEASE','AUTH','GAAC','SGHA'],
+    T7:    ['AW','RABINQ','FAAINQ','REG','SEATMAP','NOISE','INS','OPSPEC','LEASE','AUTH','SGHA'],
+    OTHER: ['AW','RABINQ','FAAINQ','ARC','REG','SEATMAP','NOISE','INS','OPSPEC','LEASE','AUTH','GAAC','SGHA']
+  }
+};
+
+/* Tescilden grup tespiti: N123AB -> N, OE-LGA -> OE, T7-ROYAL -> T7 */
 /* ------------------------------------------------------------
    TESCIL GOSTERIMI
    Tescil her yerde TIRESIZ tutulur ve TIRESIZ gosterilir (MANFR).
@@ -7900,6 +8808,704 @@ function tescilYaz(reg){
   return String(reg === null || reg === undefined ? '' : reg)
          .toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
+
+/* Brezilya tescil on ekleri: PP, PR, PS, PT, PU */
+function pmBrezilyaMi(reg){
+  var r = String(reg || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return /^P[PRSTU][A-Z0-9]/.test(r);
+}
+
+function tescilGrubu(reg){
+  var r = String(reg||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(!r) return 'OTHER';
+  if(r.indexOf('OE')===0) return 'OE';
+  if(r.indexOf('T7')===0) return 'T7';
+  if(r.charAt(0)==='N' && /^[N]\d/.test(r)) return 'N';
+  return 'OTHER';
+}
+
+/* Bir evrak neden istenmiyor? Sebep kodu doner, yoksa null. */
+function evrakKaldirmaSebebi(kod, pm, uatr){
+  var br0 = (typeof pmBrezilyaMi === 'function') && pmBrezilyaMi(pmTescil(uatr));
+  if(kod === 'ARC' && br0)                       return 'ARCBREZILYA';
+  if(kod === 'RABINQ' && !br0)                   return 'TESCILSORGU';
+  if(kod === 'FAAINQ' && (pm.tescilGrup !== 'N')) return 'TESCILSORGU';
+  if(kod === 'SEATMAP'){
+    var kt0 = pmKoltukSayisi(uatr);
+    if(kt0 === null)                                  return 'KOLTUKYOK';
+    if(kt0 < 20)                                      return 'KOLTUK20';
+    if(pm.asamalar && pm.asamalar['kuyruk'])          return 'KUYRUKONAY';
+  }
+  var t0 = EVRAK_TANIM[kod];
+  if(t0 && t0.sadeceFirma && pm.asamalar && pm.asamalar['firma']) return 'FIRMAONAY';
+  if(kod !== 'LEASE') return null;
+  var grup = pm.tescilGrup || 'OTHER';
+  if(grup === 'N' && pm.evraklar['LOA'] === 'geldi')  return 'LOA';
+  if(pm.evraklar['OPSPEC'] === 'geldi')               return 'OPSPEC';
+  return null;
+}
+
+/* Kaldirma sebebinin okunur adi */
+var KALDIRMA_ADI = {
+  LOA:    'LOA (Letter of Authorization)',
+  OPSPEC: 'OPS. SPEC. (Operation Specifications)'
+};
+
+/* Bir evrak bu ucus icin gerekli mi? Kosullu kaldirmalar burada. */
+/* Kaydin tescili (uatr'den). */
+function pmTescil(uatr){
+  if(!uatr) return '';
+  var k = tkKayitAl(uatr);
+  return k ? (k.reg || '') : '';
+}
+
+/* Ucagin koltuk sayisi — ucak kaydindan. Bilinmiyorsa null. */
+function pmKoltukSayisi(uatr){
+  if(!uatr || typeof evUcakBul !== 'function') return null;
+  var k = tkKayitAl(uatr);
+  var u = evUcakBul(k.reg || '');
+  if(!u) return null;
+  var n = parseInt(String(u.koltuk || '').replace(/[^0-9]/g,''), 10);
+  return isNaN(n) ? null : n;
+}
+
+function evrakGerekli(kod, pm, uatr){
+  var grup = pm.tescilGrup || 'OTHER';
+  var liste = (UCAK_EVRAK[pm.opTipi] || UCAK_EVRAK.private)[grup] || [];
+  if(liste.indexOf(kod) < 0) return false;
+
+  /* Tescil sorgusu: Brezilya'da RAB INQUIRY, ABD'de FAA INQUIRY — ikisi de
+     ARC'nin yerini alir, ciktisi AW evrakinin altina yuklenir.          */
+  var brMi = (typeof pmBrezilyaMi === 'function') && pmBrezilyaMi(pmTescil(uatr));
+  if(kod === 'RABINQ' && !brMi) return false;
+  if(kod === 'FAAINQ' && grup !== 'N') return false;
+  if(kod === 'ARC'    && brMi)  return false;
+
+  /* SEATMAP: yalniz 20 ve uzeri koltuklu ucaklarda, kuyruk kaydi
+     tamamlanana kadar istenir. Koltuk sayisi bilinmiyorsa gosterilmez. */
+  if(kod === 'SEATMAP'){
+    var kt = pmKoltukSayisi(uatr);
+    if(kt === null || kt < 20) return false;
+    if(pm.asamalar && pm.asamalar['kuyruk']) return false;
+  }
+
+  /* LOA temin edildiyse LEASE istenmez (sadece N tescil) */
+  if(kod === 'LEASE' && grup === 'N' && pm.evraklar['LOA'] === 'geldi') return false;
+
+  /* OpSpec / NCC / RVSM varsa LEASE istenmeyebilir */
+  if(kod === 'LEASE' && pm.evraklar['OPSPEC'] === 'geldi') return false;
+
+  /* Yalnizca FIRMA BASVURUSUNDA istenen evraklar (AUTH, FPDL, SGHA):
+     firma kaydi onaylandiysa kuyruk basvurusunda artik istenmez.      */
+  var t = EVRAK_TANIM[kod];
+  if(t && t.sadeceFirma && pm.asamalar && pm.asamalar['firma']) return false;
+
+  return true;
+}
+
+/* ==================== SHGM PERMI MODULU ==================== */
+/* Yildiz kurali:
+     yildizsiz  -> sadece KUYRUK onayi icin
+     (*)        -> hem FIRMA hem KUYRUK icin
+     (**)       -> sadece FIRMA kaydi icin                                   */
+
+var PERMI_EVRAK = [
+  /* --- KUYRUK (yildizsiz) --- */
+  { kod:'AW',       ad:'Airworthiness Certificate',            kapsam:'kuyruk' },
+  { kod:'ARC',      ad:'Airworthiness Review / Renewal Cert.', kapsam:'kuyruk', opsiyonel:true },
+  { kod:'REG',      ad:'Registration Certificate',             kapsam:'kuyruk' },
+  { kod:'NOISE',    ad:'Noise Certificate',                    kapsam:'kuyruk' },
+  { kod:'INS',      ad:'Insurance Cert. (TR formatı)',         kapsam:'kuyruk',
+    aciklama:'Operatör adı Türkçe formatta yazılmalı' },
+  { kod:'LEASE',    ad:'Lease / Management / Service Agr.',    kapsam:'kuyruk' },
+  { kod:'OPSPEC_AC',ad:'Operations Specifications (uçağa ait)',kapsam:'kuyruk',
+    sadece:'airtaxi', aciklama:'Air taxi kuyruk kaydında istenir' },
+
+  /* --- HER IKISI (*) --- */
+  { kod:'GAAC',     ad:'General Aviation / Private Flight Ops Approval', kapsam:'ikisi' },
+  { kod:'LOA',      ad:'LOA-1 / LOA-2 (FAA)',                  kapsam:'ikisi',
+    sadece:'usa', aciklama:'Sadece N tescil. Part91=private, Part135=air taxi. RVSM içerir, Lease ihtiyacını kaldırır' },
+
+  /* --- FIRMA (**) --- */
+  { kod:'YETKI',    ad:'Yetki Belgesi (Authorization Letter)', kapsam:'firma' },
+  { kod:'FPDL',     ad:'Flight Purpose Declaration Letter',    kapsam:'firma',
+    aciklama:'AOC yoksa zorunlu' },
+  { kod:'AOC',      ad:"Air Operator's Certificate",           kapsam:'firma', sadece:'airtaxi' },
+  { kod:'OPSPEC',   ad:'Operation Specification Cert.',        kapsam:'firma', sadece:'airtaxi' },
+  { kod:'CALLSIGN', ad:'ICAO 3-Letter Code (Callsign)',        kapsam:'firma', sadece:'airtaxi' },
+  { kod:'SGHA',     ad:'Standard Ground Handling Agreement',   kapsam:'firma', sadece:'airtaxi',
+    aciklama:'AOC + OpSpec varsa istenir' }
+];
+
+/* SHGM surec asamalari — sirayla tiklenir */
+var PERMI_ASAMA = [
+  { kod:'firma',    ad:'Firma Kaydı',                     kosul:null },
+  { kod:'hmms',     ad:'HMMS Onayı',                      kosul:'airtaxi',
+    aciklama:'Havayolu Mali Mesuliyet Sigortası — firma kaydından sonra' },
+  { kod:'kuyruk',   ad:'Kuyruk Kaydı',                    kosul:null },
+  { kod:'thirdp',   ad:'3rd Party Sigorta Onayı',         kosul:null,
+    aciklama:'Üçüncü Şahıs Mali Mesuliyet Sigortası' },
+  { kod:'permi',    ad:'Münferit Permi',                  kosul:'permigerek',
+    aciklama:'ICAO üyesi değil / ikili anlaşma yok' },
+  { kod:'overflight', ad:'Overflight Permi',              kosul:'overflight',
+    aciklama:'Türkiye hava sahasından geçiş izni' }
+];
+
+/* Tarih alanlari — bitis takibi */
+/* kaynak: bu tarih hangi kayittan okunur / nereye yazilir.
+     firma.<alan> -> EVF kaydi (operatorun TUM ucaklarini etkiler)
+     ucak.<alan>  -> EVU kaydi (o ucagin TUM seferlerini etkiler)
+   kaynagi olmayan alan yalniz bu kayitta durur.                      */
+var PERMI_TARIH = [
+  { kod:'ruhsat',  ad:'Firma Ruhsat Bitiş', kaynak:'firma.lisans'  },
+  { kod:'yetki',   ad:'Yetki Bitiş',        kaynak:'firma.otorite' },
+  { kod:'anlasma', ad:'Anlaşma Bitiş',      kaynak:'firma.anlasma' },
+  { kod:'hmms',    ad:'HMMS Bitiş',         kaynak:'firma.sigorta' },
+  { kod:'aw',      ad:'AW Bitiş',           kaynak:'ucak.aw'       },
+  { kod:'sigorta', ad:'3. Şahıs Sigorta Bitiş', kaynak:'ucak.sigorta3' },
+  { kod:'lease',   ad:'Lease Bitiş' }
+];
+
+/* Kaynaktaki tarihi GG.AA.YYYY olarak doner (yoksa bos) */
+function pmKaynakTarih(uatr, kaynak){
+  if(!kaynak) return '';
+  var k = tkKayitAl(uatr);
+  var u = (typeof evUcakBul === 'function') ? evUcakBul(k.reg || '') : null;
+  var parca = kaynak.split('.');
+  var kayit = null;
+  if(parca[0] === 'ucak')  kayit = u;
+  if(parca[0] === 'firma') kayit = (u && typeof evFirmaBul === 'function')
+                                   ? evFirmaBul(u.firmaKod, u.firmaAd) : null;
+  if(!kayit) return '';
+  var iso = kayit[parca[1]] || '';
+  var m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? (m[3] + '.' + m[2] + '.' + m[1]) : '';
+}
+
+/* Girilen tarihi uçak / firma kaydina yazar. Firma kaydina yazilan tarih
+   o operatorun TUM ucaklarini, ucak kaydina yazilan ise o ucagin TUM
+   seferlerini kendiliginden etkiler — hepsi ayni kayittan okuyor.     */
+function pmKaynagaYaz(uatr, kaynak, gg){
+  if(!kaynak) return false;
+  var iso = (typeof tkTarihGir === 'function') ? tkTarihGir(gg) : '';
+  if(gg && !iso) return false;
+  var k = tkKayitAl(uatr);
+  var u = (typeof evUcakBul === 'function') ? evUcakBul(k.reg || '') : null;
+  var parca = kaynak.split('.');
+  var kayit = null;
+  if(parca[0] === 'ucak')  kayit = u;
+  if(parca[0] === 'firma') kayit = (u && typeof evFirmaBul === 'function')
+                                   ? evFirmaBul(u.firmaKod, u.firmaAd) : null;
+  if(!kayit) return false;
+  kayit[parca[1]] = iso;
+  return true;
+}
+
+function pmVarsayilan(){
+  return {
+    opTipi: 'private',        // 'private' | 'airtaxi'
+    tescilGrup: 'OTHER',      // 'N' | 'OE' | 'T7' | 'OTHER'
+    usaTescil: false,
+    permiGerek: false,        // ICAO uyesi degil / ikili anlasma yok
+    asamalar: {},             // kod -> true/false
+    evraklar: {},             // kod -> 'yok'|'istendi'|'eksik'|'geldi'
+    tarihler: {},             // kod -> 'GG.AA.YYYY'
+    not: ''
+  };
+}
+
+function pmAl(uatr){
+  var k = tkKayitAl(uatr);
+  if(!k.permi) k.permi = pmVarsayilan();
+  // Tescil grubu bir kez otomatik belirlenir; sonra kullanici degistirebilir
+  if(!k.permi._grupSecildi && k.reg){
+    k.permi.tescilGrup = tescilGrubu(k.reg);
+    k.permi.usaTescil = (k.permi.tescilGrup === 'N');
+  }
+  /* Munferit permi gerektiren tesciller (M-, VP-C, VQ-B ...) kendiliginden
+     isaretlenir; kullanici degistirirse bir daha karisilmaz. */
+  if(!k.permi._permiSecildi && k.reg && typeof omPermiYeri === 'function'){
+    if(omPermiYeri(k.reg)) k.permi.permiGerek = true;
+  }
+  /* Operator tipi firma KOD'undan: PVT -> Private, digeri -> Air Taxi */
+  if(!k.permi._opSecildi && k.reg && typeof evUcakBul === 'function'){
+    var _ua = evUcakBul(k.reg);
+    if(_ua && _ua.firmaKod){
+      k.permi.opTipi = (String(_ua.firmaKod).toUpperCase().trim() === 'PVT')
+                       ? 'private' : 'airtaxi';
+    }
+  }
+  return k.permi;
+}
+
+/* Bir evrak bu ucus icin gerekli mi? */
+function pmGerekliMi(ev, pm){
+  if(ev.sadece === 'usa'     && !pm.usaTescil) return false;
+  if(ev.sadece === 'airtaxi' && pm.opTipi !== 'airtaxi') return false;
+  // Private firmada firma evraklarindan sadece YETKI ve FPDL istenir
+  if(pm.opTipi === 'private' && ev.kapsam === 'firma'){
+    return (ev.kod === 'YETKI' || ev.kod === 'FPDL');
+  }
+  // USA tescilde LOA varsa LEASE istenmez
+  if(ev.kod === 'LEASE' && pm.usaTescil && pm.evraklar['LOA'] === 'geldi') return false;
+  return true;
+}
+
+/* Bir asama bu ucus icin gerekli mi? */
+/* Kayit bir overflight (Turkiye'ye inmeyen gecis ucusu) mi? */
+function pmOverflightMi(uatr){
+  if(typeof tkKayitAl !== 'function') return false;
+  var k = tkKayitAl(uatr);
+  return !!(k && (k._overflight || k.status === 'O'));
+}
+
+/* Overflight kayitlarinda SHGM firma/HMMS/kuyruk zinciri ISLEMEZ:
+   ucak Turkiye'ye inmez, yer hizmeti verilmez, kuyruk kaydi aranmaz.
+   Tek gereken Turkiye hava sahasi gecis iznidir.                     */
+function pmAsamaGerekli(as, pm, oflt){
+  if(oflt)                      return as.kod === 'overflight';
+  if(as.kod === 'overflight')   return false;
+  if(as.kosul === 'airtaxi')    return pm.opTipi === 'airtaxi';
+  if(as.kosul === 'permigerek') return !!pm.permiGerek;
+  return true;
+}
+
+/* --------- DURUM METNI (otomatik) --------- */
+function pmDurumUret(pm, uatr){
+  var _oflt = uatr ? pmOverflightMi(uatr) : false;
+  var gerekliAsama = PERMI_ASAMA.filter(function(a){ return pmAsamaGerekli(a, pm, _oflt); });
+  var bitmeyen = gerekliAsama.filter(function(a){ return !pm.asamalar[a.kod]; });
+
+  /* Once suresi dolmus / dolacak evraklar */
+  var suresi = pmTarihUyarilari(pm);
+
+  if(!bitmeyen.length){
+    // Hepsi tamam — ama tarih sorunu varsa guncelleme gerekir
+    var awBitti  = pmSuresiDoldu(pm.tarihler.aw);
+    var insBitti = pmSuresiDoldu(pm.tarihler.sigorta);
+    if(awBitti && insBitti) return { metin:'KUYRUK VE SIGORTA GUNCELLE', tip:'uyari', tarih:suresi };
+    if(awBitti)             return { metin:'KUYRUK AW GUNCELLE',        tip:'uyari', tarih:suresi };
+    if(insBitti)            return { metin:'SIGORTA GUNCELLE',          tip:'uyari', tarih:suresi };
+    if(pm.permiGerek && !pm.asamalar['permi'])
+      return { metin:'KUYRUK OK PERMI BASVURULACAK', tip:'uyari', tarih:suresi };
+    return { metin:'OK', tip:'ok', tarih:suresi };
+  }
+
+  /* Eksik asamalara gore metin */
+  var eksikKod = bitmeyen.map(function(a){ return a.kod; });
+  var metin;
+  if(eksikKod.indexOf('firma') >= 0){
+    metin = 'FIRMA KAYDI GEREKIYOR';
+  } else if(eksikKod.indexOf('hmms') >= 0){
+    metin = 'HMMS ONAYI GEREKIYOR';
+  } else if(eksikKod.indexOf('kuyruk') >= 0 || eksikKod.indexOf('thirdp') >= 0){
+    metin = eksikKod.indexOf('permi') >= 0
+      ? 'KUYRUK, SIGORTA VE PERMI GEREKIYOR'
+      : 'KUYRUK VE SIGORTA GEREKIYOR';
+  } else if(eksikKod.indexOf('permi') >= 0){
+    metin = 'KUYRUK OK PERMI BASVURULACAK';
+  } else {
+    metin = bitmeyen[0].ad.toUpperCase() + ' GEREKIYOR';
+  }
+  return { metin:metin, tip:'uyari', tarih:suresi };
+}
+
+function pmTarihCoz(s){
+  s = String(s||'').trim();
+  var m = s.match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})$/);
+  return m ? new Date(+m[3], +m[2]-1, +m[1]) : null;
+}
+function pmSuresiDoldu(s){
+  var d = pmTarihCoz(s);
+  if(!d) return false;
+  var b = new Date(); b.setHours(0,0,0,0);
+  return d < b;
+}
+function pmGunKaldi(s){
+  var d = pmTarihCoz(s);
+  if(!d) return null;
+  var b = new Date(); b.setHours(0,0,0,0);
+  return Math.round((d - b) / 86400000);
+}
+
+/* Tarih uyarilari: bitmis veya 30 gunden az kalmis olanlar */
+function pmTarihUyarilari(pm){
+  var out = [];
+  PERMI_TARIH.forEach(function(t){
+    var v = pm.tarihler[t.kod];
+    if(!v) return;
+    var g = pmGunKaldi(v);
+    if(g === null) return;
+    if(g < 0)       out.push({kod:t.kod, ad:t.ad, tarih:v, gun:g, seviye:'bitti'});
+    else if(g <= 30) out.push({kod:t.kod, ad:t.ad, tarih:v, gun:g, seviye:'yakin'});
+  });
+  return out;
+}
+
+/* --------- PERMI POP-UP --------- */
+function pmModalAc(uatr){
+  var k  = tkKayitAl(uatr);
+  var pm = pmAl(uatr);
+  _tkAcik = { uatr:uatr, alanKod:'permi', permi:true };
+  _pmTarihDuzenle = false;      /* her acilista kilitli baslar */
+  tkModalYedekAl(uatr, 'permi');
+  tkModalTuslariBagla();
+
+  document.getElementById('tk-modal-baslik').textContent = 'PERMISSION — SHGM Otomasyon';
+  document.getElementById('tk-modal-alt').textContent =
+    'UATR ' + uatr + (k.reg ? '  ·  ' + tescilYaz(k.reg) : '') + (k.operator ? '  ·  ' + k.operator : '');
+  document.getElementById('tk-modal-not').value = pm.not || '';
+  document.getElementById('tk-modal-not').oninput = function(){
+    pm.not = this.value; pmOzetGuncelle(uatr);
+    if(typeof tkRender === 'function') tkRender();
+  };
+
+  pmModalCiz(uatr);
+  pmOzetGuncelle(uatr);
+  document.getElementById('tk-modal').style.display = 'flex';
+}
+
+function pmModalCiz(uatr){
+  var pm = pmAl(uatr);
+  var k  = tkKayitAl(uatr);
+  var h = '';
+
+  /* 1) Operator tipi ve tescil */
+  h += '<div style="display:flex;gap:18px;flex-wrap:wrap;padding:10px 12px;'+
+       'background:var(--surface2);border-radius:6px;margin-bottom:14px;">';
+  h += '<div><div style="font-size:0.72rem;color:var(--muted);margin-bottom:5px;">Operatör tipi</div>'+
+       pmSecBtn(uatr,'opTipi','private','Private') + pmSecBtn(uatr,'opTipi','airtaxi','Air Taxi') + '</div>';
+  h += '<div><div style="font-size:0.72rem;color:var(--muted);margin-bottom:5px;">Tescil grubu</div>';
+  TESCIL_GRUP.forEach(function(g){
+    var aktif = (pm.tescilGrup === g.kod);
+    h += '<button onclick="pmGrupDegis(\''+uatr+'\',\''+g.kod+'\')" '+
+         'style="margin-right:4px;padding:5px 11px;border-radius:5px;cursor:pointer;'+
+         'font-size:0.76rem;border:1px solid '+(aktif?'var(--accent)':'var(--border)')+';'+
+         'background:'+(aktif?'var(--accent)':'transparent')+';'+
+         'color:'+(aktif?'#fff':'var(--muted)')+';font-weight:'+(aktif?'700':'400')+';">'+
+         g.kod+'</button>';
+  });
+  h += '</div>';
+  h += '<div><div style="font-size:0.72rem;color:var(--muted);margin-bottom:5px;">Permi</div>'+
+       pmTikBtn(uatr,'permiGerek','Münferit permi gerekli') + '</div>';
+  h += '</div>';
+
+  /* 2) Asamalar */
+  h += '<div style="font-size:0.8rem;font-weight:700;margin-bottom:7px;">SHGM Aşamaları</div>';
+  h += '<div style="margin-bottom:14px;">';
+  var _ofltM = pmOverflightMi(uatr);
+  PERMI_ASAMA.forEach(function(a){
+    if(!pmAsamaGerekli(a, pm, _ofltM)) return;
+    var acik = !!pm.asamalar[a.kod];
+    h += '<label style="display:flex;align-items:center;gap:9px;padding:6px 9px;'+
+         'border-radius:5px;cursor:pointer;margin-bottom:3px;'+
+         'background:'+(acik?'rgba(48,209,88,.13)':'var(--surface2)')+';">'+
+         '<input type="checkbox" '+(acik?'checked':'')+
+         ' onchange="pmAsamaDegis(\''+uatr+'\',\''+a.kod+'\',this.checked)" '+
+         'style="width:16px;height:16px;cursor:pointer;accent-color:var(--success);">'+
+         '<span style="font-size:0.85rem;font-weight:'+(acik?'700':'500')+';">'+a.ad+'</span>'+
+         (a.aciklama ? '<span style="font-size:0.7rem;color:var(--muted);margin-left:auto;">'+
+                       a.aciklama+'</span>' : '')+
+         '</label>';
+  });
+  h += '</div>';
+
+  /* 3) UCAK EVRAKLARI — tescil grubuna gore */
+  var grupAd = '';
+  TESCIL_GRUP.forEach(function(g){ if(g.kod===pm.tescilGrup) grupAd = g.ad; });
+
+  h += '<div style="display:flex;align-items:center;gap:10px;margin:14px 0 7px;">'+
+       '<span style="font-size:0.8rem;font-weight:700;">Uçak Evrakları</span>'+
+       '<span style="font-size:0.72rem;color:var(--muted);">'+grupAd+'</span></div>';
+
+  /* E-imza dogrulama: OE (Avusturya) tescilde Austro Control, digerlerinde AB
+     DSS dogrulama sayfasinin ekran goruntusu istenir.                      */
+  var imzaAdres = (pm.tescilGrup === 'OE')
+    ? 'https://www.austrocontrol.at/en/aviation_authority/safety/certificate_verification'
+    : 'https://ec.europa.eu/digital-building-blocks/DSS/webapp-demo/validation';
+  h += '<div style="margin:0 0 10px;padding:8px 11px;background:rgba(255,159,10,.10);'+
+       'border-left:3px solid var(--warning);border-radius:4px;font-size:0.72rem;'+
+       'line-height:1.55;">'+
+       '* E-IMZALI TUM EVRAKLARIN IMZA DOGRULAMA SAYFASINA AIT EKRAN GORUNTUSUDE '+
+       '.pdf FORMATINDA OTOMASYON SISTEMINE YUKLENMELIDIR.<br>'+
+       '<a href="'+imzaAdres+'" target="_blank" rel="noopener" '+
+       'style="color:var(--accent);word-break:break-all;">'+imzaAdres+'</a>'+
+       '</div>';
+
+  var kodlar = (UCAK_EVRAK[pm.opTipi] || UCAK_EVRAK.private)[pm.tescilGrup] || [];
+  var gosterilen = kodlar.filter(function(kod){ return evrakGerekli(kod, pm, uatr); });
+  var kaldirilan = kodlar.filter(function(kod){ return !evrakGerekli(kod, pm, uatr); });
+
+  h += '<table style="width:100%;border-collapse:collapse;">';
+  gosterilen.forEach(function(kod){
+    var ev = EVRAK_TANIM[kod];
+    if(!ev) return;
+    var d = pm.evraklar[kod] || 'yok';
+    h += '<tr style="border-bottom:1px solid var(--border);">'+
+         '<td style="padding:7px 0;font-size:0.8rem;width:56%;vertical-align:top;">'+
+           '<b>'+kod+'</b> <span style="color:var(--muted);">'+ev.ad+'</span>'+
+           (ev.opsiyonel ? ' <i style="font-size:0.68rem;color:var(--muted);">(varsa)</i>' : '')+
+           (ev.kisa ? '<div style="font-size:0.67rem;color:var(--muted);margin-top:1px;">'+
+                      ev.kisa+'</div>' : '')+
+           /* Adres kural detayi acilmadan da gorunur ve tiklanir */
+           (ev.baglanti ? '<div style="font-size:0.68rem;margin-top:3px;">'+
+                      '<a href="'+ev.baglanti+'" target="_blank" rel="noopener" '+
+                      'style="color:var(--accent);word-break:break-all;">🔗 '+
+                      ev.baglanti+'</a></div>' : '')+
+           (ev.dipnot ? '<div style="font-size:0.66rem;margin-top:3px;">'+
+                        '<a href="#" onclick="pmDipnot(\''+ev.dipnot+'\');return false;" '+
+                        'style="color:var(--accent);text-decoration:underline dotted;">'+
+                        'kural detayı</a></div>' : '')+
+         '</td><td style="padding:7px 0;text-align:right;vertical-align:top;">';
+    TK_DURUMLAR.forEach(function(dd){
+      var aktif = (d === dd.kod);
+      h += '<button onclick="pmEvrakDegis(\''+uatr+'\',\''+kod+'\',\''+dd.kod+'\')" '+
+           'style="margin-left:4px;padding:3px 9px;border-radius:4px;cursor:pointer;'+
+           'font-size:0.72rem;border:1px solid '+(aktif?dd.renk:'var(--border)')+';'+
+           'background:'+(aktif?dd.renk:'transparent')+';'+
+           'color:'+(aktif?'#0a0a0a':'var(--muted)')+';font-weight:'+(aktif?'700':'400')+';">'+
+           dd.ad+'</button>';
+    });
+    h += '</td></tr>';
+  });
+  h += '</table>';
+
+  if(kaldirilan.length){
+    h += '<div style="margin-top:8px;padding:8px 10px;background:rgba(48,209,88,.10);'+
+         'border-left:3px solid var(--success);border-radius:4px;font-size:0.72rem;">';
+    kaldirilan.forEach(function(kod){
+      var seb = evrakKaldirmaSebebi(kod, pm, uatr);
+      if(seb === 'TESCILSORGU'){
+        h += '<div><b>'+kod+'</b> — bu tescil grubunda istenmiyor</div>';
+        return;
+      }
+      if(seb === 'ARCBREZILYA'){
+        h += '<div><b>ARC</b> — Brezilya tescilinde istenmiyor; yerine RAB INQUIRY</div>';
+        return;
+      }
+      if(seb === 'KOLTUKYOK'){
+        h += '<div><b>'+kod+'</b> — uçağın koltuk sayısı kayıtlı değil; '+
+             'VERİ sekmesinden tamamlanınca 20+ ise istenecek</div>';
+        return;
+      }
+      if(seb === 'KOLTUK20'){
+        h += '<div><b>'+kod+'</b> — koltuk kapasitesi 20\'nin altında, gerekmiyor</div>';
+        return;
+      }
+      if(seb === 'KUYRUKONAY'){
+        h += '<div><b>'+kod+'</b> — kuyruk kaydı tamamlandı; tekrar istenmiyor</div>';
+        return;
+      }
+      if(seb === 'FIRMAONAY'){
+        h += '<div><b>'+kod+'</b> — firma kaydı onaylandı; kuyruk başvurusunda istenmiyor</div>';
+        return;
+      }
+      var ad  = seb ? (KALDIRMA_ADI[seb] || seb) : '';
+      h += '<div><b>'+kod+'</b> — '+
+           (ad ? tkEsc(ad)+' temin edildiğinden gerekmiyor'
+               : 'bu tescil grubunda istenmiyor')+'</div>';
+    });
+    h += '</div>';
+  }
+
+  /* 4) Bitis tarihleri — bos birakilan alan ucak/firma kaydindan okunur */
+  var duzenlenir = !!_pmTarihDuzenle;
+  h += '<div style="display:flex;align-items:center;gap:10px;margin:14px 0 7px;flex-wrap:wrap;">'+
+       '<span style="font-size:0.8rem;font-weight:700;">Bitiş Tarihleri</span>'+
+       (duzenlenir
+         ? '<span style="font-size:0.72rem;color:var(--success);font-weight:700;">'+
+           '✏️ düzenleniyor — girdiğin tarihler uçak ve firma kayıtlarına yazılır</span>'+
+           '<button onclick="pmTarihDuzenleKapat(\''+uatr+'\')" '+
+           'style="margin-left:auto;padding:3px 10px;border-radius:5px;cursor:pointer;'+
+           'font-size:0.72rem;border:1px solid var(--border);background:transparent;'+
+           'color:var(--muted);">Bitir</button>'
+         : '<button onclick="pmTarihGuncelleSor(\''+uatr+'\')" '+
+           'style="padding:3px 10px;border-radius:5px;cursor:pointer;font-size:0.72rem;'+
+           'border:1px solid var(--accent);background:transparent;color:var(--accent);">'+
+           '🗓 Tarihleri Güncelle</button>')+
+       '</div>';
+  h += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;">';
+  PERMI_TARIH.forEach(function(t){
+    var kaynakDeger = pmKaynakTarih(uatr, t.kaynak);
+    var v = pm.tarihler[t.kod] || kaynakDeger || '';
+    var kaynaktan = !pm.tarihler[t.kod] && !!kaynakDeger;
+    var g = pmGunKaldi(v);
+    var renk = 'var(--border)';
+    if(g !== null){ renk = (g < 0) ? 'var(--danger)' : (g <= 30 ? 'var(--warning)' : 'var(--success)'); }
+    h += '<div>'+
+         '<div style="font-size:0.7rem;color:var(--muted);margin-bottom:3px;">'+t.ad+
+           (g!==null ? ' <b style="color:'+renk+';">('+(g<0?Math.abs(g)+' gün geçti':g+' gün)')+'</b>' : '')+
+           (kaynaktan ? ' <span title="Uçak / firma kaydından okundu" style="opacity:.6;">·kayıttan</span>' : '')+
+         '</div>'+
+         '<input type="text" value="'+tkEsc(v)+'" placeholder="GG.AA.YYYY · 8 · 8.12" '+
+         (duzenlenir ? '' : 'readonly ')+
+         'onchange="pmTarihDegis(\''+uatr+'\',\''+t.kod+'\',this.value)" '+
+         'style="width:100%;padding:6px 8px;border-radius:5px;border:1px solid '+renk+';'+
+         'background:var(--surface2);color:var(--text);font-size:0.8rem;'+
+         (duzenlenir ? '' : 'opacity:.75;cursor:default;')+'">'+
+         '</div>';
+  });
+  h += '</div>';
+
+  document.getElementById('tk-modal-items').innerHTML = h;
+}
+
+function pmDipnot(kod){
+  var metin = EVRAK_DIPNOT[kod];
+  if(!metin) return;
+  var eski = document.getElementById('pm-dipnot');
+  if(eski) eski.remove();
+  var d = document.createElement('div');
+  d.id = 'pm-dipnot';
+  d.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.65);'+
+                    'display:flex;align-items:center;justify-content:center;padding:24px;';
+  d.onclick = function(e){ if(e.target===d) d.remove(); };
+  d.innerHTML = '<div style="background:var(--surface);border:1px solid var(--border);'+
+    'border-radius:10px;padding:20px;max-width:620px;width:100%;max-height:80vh;overflow:auto;">'+
+    '<div style="font-weight:700;margin-bottom:10px;">Kural detayı</div>'+
+    '<div style="font-size:0.84rem;line-height:1.65;white-space:pre-wrap;">'+
+    tkEsc(metin)+'</div>'+
+    '<div style="text-align:right;margin-top:14px;">'+
+    '<button class="btn btn-primary" style="padding:7px 16px;" '+
+    'onclick="document.getElementById(\'pm-dipnot\').remove()">Kapat</button></div></div>';
+  document.body.appendChild(d);
+}
+
+function pmSecBtn(uatr, alan, deger, etiket){
+  var pm = pmAl(uatr);
+  var aktif = (pm[alan] === deger);
+  return '<button onclick="pmAlanDegis(\''+uatr+'\',\''+alan+'\',\''+deger+'\')" '+
+    'style="margin-right:5px;padding:5px 13px;border-radius:5px;cursor:pointer;font-size:0.78rem;'+
+    'border:1px solid '+(aktif?'var(--accent)':'var(--border)')+';'+
+    'background:'+(aktif?'var(--accent)':'transparent')+';'+
+    'color:'+(aktif?'#fff':'var(--muted)')+';font-weight:'+(aktif?'700':'400')+';">'+etiket+'</button>';
+}
+function pmTikBtn(uatr, alan, etiket){
+  var pm = pmAl(uatr);
+  var aktif = !!pm[alan];
+  return '<button onclick="pmAlanDegis(\''+uatr+'\',\''+alan+'\','+(!aktif)+')" '+
+    'style="padding:5px 13px;border-radius:5px;cursor:pointer;font-size:0.78rem;'+
+    'border:1px solid '+(aktif?'var(--warning)':'var(--border)')+';'+
+    'background:'+(aktif?'var(--warning)':'transparent')+';'+
+    'color:'+(aktif?'#0a0a0a':'var(--muted)')+';font-weight:'+(aktif?'700':'400')+';">'+
+    (aktif?'✓ ':'')+etiket+'</button>';
+}
+
+function pmGrupDegis(uatr, kod){
+  var pm = pmAl(uatr);
+  pm.tescilGrup = kod;
+  pm._grupSecildi = true;              // elle secildi, artik otomatik degismez
+  pm.usaTescil = (kod === 'N');
+  pmModalCiz(uatr); pmOzetGuncelle(uatr);
+}
+
+function pmAlanDegis(uatr, alan, deger){
+  /* Elle secim yapildi — bu alana bir daha otomatik dokunulmaz */
+  var _pm0 = pmAl(uatr);
+  if(alan === 'opTipi')     _pm0._opSecildi    = true;
+  if(alan === 'permiGerek') _pm0._permiSecildi = true;
+  var pm = pmAl(uatr);
+  pm[alan] = deger;
+  pmModalCiz(uatr); pmOzetGuncelle(uatr);
+}
+function pmAsamaDegis(uatr, kod, deger){
+  var pm = pmAl(uatr);
+  pm.asamalar[kod] = deger;
+  pmModalCiz(uatr); pmOzetGuncelle(uatr);
+}
+function pmEvrakDegis(uatr, kod, durum){
+  var pm = pmAl(uatr);
+  pm.evraklar[kod] = durum;
+  pmModalCiz(uatr); pmOzetGuncelle(uatr);
+}
+var _pmTarihDuzenle = false;   /* "Tarihleri Güncelle" acik mi */
+
+function pmTarihDegis(uatr, kod, deger){
+  var pm = pmAl(uatr);
+  var ham = String(deger||'').trim();
+  var t = null;
+  PERMI_TARIH.forEach(function(x){ if(x.kod === kod) t = x; });
+  /* Kisayol kabul edilir: 8 / 8.12 / 8.12.27 */
+  var iso = (typeof tkTarihGir === 'function') ? tkTarihGir(ham) : '';
+  if(ham && !iso){ alert('Tarih anlaşılmadı: ' + ham + '\n\nÖrnek: 8 · 8.12 · 08.12.2027'); return; }
+  var gg = iso ? (typeof tkTarihKutuya === 'function' ? tkTarihKutuya(iso) : ham) : '';
+  pm.tarihler[kod] = gg;
+  /* Duzenleme acikken ucak / firma kaydina da yazilir */
+  if(_pmTarihDuzenle && t && t.kaynak){
+    if(pmKaynagaYaz(uatr, t.kaynak, gg)){
+      /* Kaynaga yazildi — kayit artik kaynaktan okunsun, kopya tutulmasin */
+      pm.tarihler[kod] = '';
+      if(typeof evKaydet === 'function') evKaydet();
+    }
+  }
+  if(typeof save === 'function') save();
+  pmModalCiz(uatr); pmOzetGuncelle(uatr);
+  if(typeof tkRender === 'function') tkRender();
+}
+
+/* "Tarihleri Güncelle" — once onay sorar (ENTER = EVET, ESC / disari = HAYIR) */
+function pmTarihGuncelleSor(uatr){
+  var eski = document.getElementById('pm-onay');
+  if(eski) eski.remove();
+  var d = document.createElement('div');
+  d.id = 'pm-onay';
+  d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10000;' +
+    'display:flex;align-items:center;justify-content:center;padding:20px;';
+  d.innerHTML =
+    '<div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;' +
+    'padding:20px 22px;max-width:460px;width:100%;box-shadow:0 18px 50px rgba(0,0,0,.5);">' +
+    '<div style="font-size:0.95rem;font-weight:700;margin-bottom:8px;">Tarihleri güncelle</div>' +
+    '<div style="font-size:0.85rem;line-height:1.55;color:var(--text);">' +
+    'Uçağa ve Operatöre ait kayıtları güncelleyeceksiniz. Devam etmek istiyor musunuz?' +
+    '<div style="font-size:0.76rem;color:var(--muted);margin-top:7px;">' +
+    'Firma tarihleri o operatörün tüm uçaklarında, uçak tarihleri o uçağın tüm ' +
+    'seferlerinde geçerli olur.</div></div>' +
+    '<div style="display:flex;gap:8px;margin-top:16px;">' +
+    '<button id="pm-onay-evet" class="btn btn-success">EVET <span style="opacity:.6;font-weight:400;">(Enter)</span></button>' +
+    '<button id="pm-onay-hayir" class="btn btn-outline">HAYIR <span style="opacity:.6;font-weight:400;">(Esc)</span></button>' +
+    '</div></div>';
+  document.body.appendChild(d);
+
+  function kapat(){
+    document.removeEventListener('keydown', tus, true);
+    var e = document.getElementById('pm-onay'); if(e) e.remove();
+  }
+  function evet(){ kapat(); _pmTarihDuzenle = true; pmModalCiz(uatr); }
+  function tus(ev){
+    if(ev.key === 'Enter'){ ev.preventDefault(); ev.stopPropagation(); evet(); }
+    else if(ev.key === 'Escape'){ ev.preventDefault(); ev.stopPropagation(); kapat(); }
+  }
+  d.addEventListener('click', function(ev){ if(ev.target === d) kapat(); });
+  document.getElementById('pm-onay-evet').onclick  = evet;
+  document.getElementById('pm-onay-hayir').onclick = kapat;
+  document.addEventListener('keydown', tus, true);
+  setTimeout(function(){ var b = document.getElementById('pm-onay-evet'); if(b) b.focus(); }, 20);
+}
+
+function pmTarihDuzenleKapat(uatr){
+  _pmTarihDuzenle = false;
+  pmModalCiz(uatr);
+}
+
+function pmOzetGuncelle(uatr){
+  var pm = pmAl(uatr);
+  var k  = tkKayitAl(uatr);
+  /* Onizleme, hucrenin birebir aynisini gosterir — rengiyle birlikte. */
+  var h  = pmKararHucresi(uatr, k.alanlar['permi']);
+  var d  = pmDurumUret(pm, uatr);
+  var tarihNot = d.tarih.map(function(t){
+    return t.ad.replace(' Bitiş','') + ' ' + t.tarih +
+           (t.seviye==='bitti' ? ' BITTI' : ' (' + t.gun + ' gün)');
+  }).join(' · ');
+  document.getElementById('tk-modal-ozet').innerHTML =
+    '<span style="display:inline-block;padding:4px 9px;border-radius:5px;background:' +
+    h.renk.bg + ';color:' + h.renk.fg + ';">' + tkEsc(h.yazi) + '</span>' +
+    (tarihNot ? '<div style="font-size:0.75rem;color:var(--warning);margin-top:5px;">⚠️ '+
+    tkEsc(tarihNot)+'</div>' : '');
+  k.alanlar['permi'].ozet  = h.yazi + (tarihNot ? ' | ' + tarihNot : '');
+  k.alanlar['acdocs'].ozet = k.alanlar['permi'].ozet;
+}
+
 
 /* ==================== FIRMA VE UCAK EVRAK MODULU ==================== */
 
@@ -9111,6 +10717,1081 @@ function evBaslat(){
 }
 
 
+/* ==================== OVERFLIGHT IZIN KURALI ====================
+   Asagidaki tescil on eklerine sahip ucaklar Turkiye ustunden gecerken
+   munferit izin (permi) gerektirir. FW de bu ucuslar P#### numarasiyla,
+   handling kayitlarinin altindaki ayri blokta durur.
+   Bunlar TAKVIM ve UCUSLAR sekmesine GIRMEZ — yer hizmeti yoktur — ama
+   A/C DOCS ve PERMISSION takibi gerektigi icin TAKIP e O kodu ile alinir. */
+var OM_PERMI_ONEK = [
+  { onek:'M',   kalip:/^M[A-Z]{4}$/,    yer:'Man Adası' },
+  { onek:'VPB', kalip:/^VPB/,           yer:'Bermuda' },
+  { onek:'VQB', kalip:/^VQB/,           yer:'Bermuda' },
+  { onek:'VPC', kalip:/^VPC/,           yer:'Cayman Adaları' },
+  { onek:'VQC', kalip:/^VQC/,           yer:'Cayman Adaları' },
+  { onek:'P4',  kalip:/^P4/,            yer:'Aruba' },
+  { onek:'2',   kalip:/^2[A-Z]{4}$/,    yer:'Guernsey' },
+  { onek:'ZJ',  kalip:/^ZJ/,            yer:'Jersey' },
+  { onek:'VPL', kalip:/^VPL/,           yer:'Britanya Virjin Ad.' },
+  { onek:'VQL', kalip:/^VQL/,           yer:'Britanya Virjin Ad.' },
+  { onek:'VQT', kalip:/^VQT/,           yer:'Turks & Caicos' },
+  { onek:'VPG', kalip:/^VPG/,           yer:'Cebelitarık' },
+  { onek:'VPA', kalip:/^VPA/,           yer:'Anguilla' }
+];
+
+function omPermiYeri(reg){
+  var r = String(reg||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(!r) return null;
+  for(var i=0;i<OM_PERMI_ONEK.length;i++){
+    if(OM_PERMI_ONEK[i].kalip.test(r)) return OM_PERMI_ONEK[i];
+  }
+  return null;
+}
+function omPermiGerekli(reg){ return !!omPermiYeri(reg); }
+
+/* Overflight kaydini TAKIP e yazar (UCUSLAR a DEGIL). */
+/* Overflight satirlarinin tarih/saati FW'de ham metin olarak gelir
+   ("30.12.2025" + "15:00" gibi) ve saat UTC'dir. ISO tarihe ve UTC+3
+   lokal saate cevrilir ki CHECKLIST'te tarih sutunlari calissin. */
+function omOfltZaman(hamTarih, hamSaat){
+  var t = String(hamTarih || '').trim();
+  var iso = '';
+  var m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if(m) iso = m[1] + '-' + ('0'+m[2]).slice(-2) + '-' + ('0'+m[3]).slice(-2);
+  else {
+    m = t.match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})/);
+    if(m){
+      var y = +m[3]; if(y < 100) y += 2000;
+      iso = y + '-' + ('0'+m[2]).slice(-2) + '-' + ('0'+m[1]).slice(-2);
+    }
+  }
+  var sm = String(hamSaat || '').match(/(\d{1,2}):(\d{2})/);
+  var saat = '';
+  if(sm){
+    var h = parseInt(sm[1],10) + 3;              /* UTC -> UTC+3 */
+    var dk = sm[2];
+    if(h >= 24){
+      h -= 24;
+      if(iso){                                    /* gun atlamasi */
+        var d = new Date(iso + 'T00:00:00');
+        d.setDate(d.getDate() + 1);
+        iso = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') +
+              '-' + String(d.getDate()).padStart(2,'0');
+      }
+    }
+    saat = ('0'+h).slice(-2) + ':' + dk;
+  }
+  return { iso: iso, tam: [iso || t, saat].filter(Boolean).join(' ') };
+}
+
+function omOverflightYaz(o){
+  var uatr = String(o.uatr || '').trim();
+  if(!uatr) return false;
+  var k = tkKayitAl(uatr);
+  /* FW ne diyorsa o gecerlidir: daha once iptal (C) ya da pasif (P)
+     isaretlenmis bir kayit, FW'de yeniden aktif gecis olarak gelirse
+     geri acilir. Yalnizca elle girilen bilgi (I) kayitlari korunur —
+     onlar FW'de yoktur, kullanicinin kendi kayitlaridir.             */
+  if(k.status === 'I') return false;
+  k.status   = 'O';
+  k.reg      = o.reg || k.reg;
+  k.operator = o.op  || k.operator;
+  k.ap       = (o.from || '') + (o.to ? '→' + o.to : '');
+  var kalk = omOfltZaman(o.depTarih, o.std);
+  var inis = omOfltZaman(o.arrTarih, o.sta);
+  k.arr      = kalk.tam;
+  k.dep      = inis.tam;
+  k._arrISO  = kalk.iso;
+  k._depISO  = inis.iso;
+  k._overflight = true;
+
+  /* Overflight uyarisi artik elle not olarak yazilmaz; PERMISSION ve
+     A/C DOCS hucrelerinin karari zaten bunu soyluyor (pmKararUret).
+     Eski kayitlardaki not pmKararHucresi icinde temizleniyor.         */
+  return true;
+}
+
+/* ==================== TAKIP — KAYIT TURETME ====================
+   Liste artik CHK den DEGIL, UCUSLAR (U) dizisinden turetilir.
+   Ucus nereden gelirse gelsin (elle girilmis ya da FW den cekilmis)
+   TAKIP te kendiliginden belirir. CHK yalnizca TAKIP e ozel durumu
+   tutar: evrak/islem durumlari, status, remarks, elle eklenen kayitlar. */
+
+var TK_STATUS = [
+  { kod:'A', ad:'A',  baslik:'Aktif',            renk:'var(--success)' },
+  { kod:'O', ad:'O',  baslik:'Overflight permi', renk:'#9b6bff' },
+  { kod:'I', ad:'I',  baslik:'Bilgi / takip',    renk:'var(--accent)' },
+  { kod:'P', ad:'P',  baslik:'Pasif (günü geçti)', renk:'var(--muted)' },
+  { kod:'C', ad:'C',  baslik:'İptal',            renk:'var(--danger)' }
+];
+var TK_GIZLI = ['P','C'];          /* ana listede gorunmez */
+
+/* U dizisinden UATR bazinda ucus haritasi */
+function tkUcusHaritasi(){
+  var h = {};
+  if(typeof U === 'undefined' || !U) return h;
+  for(var i=0;i<U.length;i++){
+    var f = U[i];
+    var no = String(f.uatr || '').trim();
+    if(!no) continue;
+    var k = h[no] || (h[no] = { uatr:no, reg:'', operator:'', ap:'', arr:'', dep:'',
+                                arrISO:'', depISO:'', pax:'', ekip:'' });
+    /* TESCIL yalnizca tescil alanindan gelir. Ucus numarasi (FW'nin J
+       sutunu) cagri adidir; tescil yerine KULLANILMAZ.                */
+    if(!k.reg && f.reg) k.reg = String(f.reg).toUpperCase();
+    if(!k.operator && f.operator) k.operator = f.operator;
+    if(!k.ap && f.havalimanıICAO) k.ap = f.havalimanıICAO;
+    var zaman = (f.tarih || '') + (f.saat ? ' ' + f.saat : '');
+    if(f.tip === 'inis' || f.tip === 'tech_in'){
+      if(!k.arr){ k.arr = zaman; k.arrISO = f.tarih || ''; }
+      if(f.pax !== undefined && f.pax !== null && k.pax === '') k.pax = f.pax;
+    } else if(f.tip === 'kalkis' || f.tip === 'tech_out'){
+      if(!k.dep){ k.dep = zaman; k.depISO = f.tarih || ''; }
+      if(f.ekip !== undefined && f.ekip !== null && k.ekip === '') k.ekip = f.ekip;
+    }
+  }
+  return h;
+}
+
+/* CHK kaydini al/olustur — ucus bilgisi varsa uzerine yazar */
+function tkKayitAl(uatr, ucus){
+  if(!CHK[uatr]) CHK[uatr] = { status:'A', reg:'', operator:'', arr:'', dep:'', ap:'', alanlar:{} };
+  var k = CHK[uatr];
+  if(!k.alanlar) k.alanlar = {};
+  if(!k.status) k.status = 'A';
+  if(k.remarks === undefined) k.remarks = '';
+  /* Ucus bilgileri UCUSLAR dan gelir; TAKIP te ayrica girilmez */
+  if(ucus){
+    k.reg      = ucus.reg || k.reg;
+    k.operator = ucus.operator || k.operator;
+    k.ap       = ucus.ap  || k.ap;
+    k.arr      = ucus.arr || k.arr;
+    k.dep      = ucus.dep || k.dep;
+    k._arrISO  = ucus.arrISO || '';
+    k._depISO  = ucus.depISO || '';
+  }
+  TK_ALANLAR.forEach(function(a){
+    if(!k.alanlar[a.kod]) k.alanlar[a.kod] = tkBosAlan(a.kod);
+    var alan = k.alanlar[a.kod];
+
+    if(a.tekSecim){
+      /* Artik gecerli olmayan kalemleri at: eski TALEP/ONAY gibi olanlar ve
+         havalimani degistiyse diger bicimin kalemleri. Elle eklenen kalemler
+         korunur.                                                            */
+      var beklenen = tkBeklenenItemler(a.kod, k);
+      var atilacak = (TK_ESKI_KALEM[a.kod] || []).slice();
+      if(a.kod === 'slot'){
+        var oteki = (beklenen === TK_SLOT_ITEMS || beklenen[0] === TK_SLOT_ITEMS[0])
+                    ? TK_PPR_ITEMS : TK_SLOT_ITEMS;
+        atilacak = atilacak.concat(oteki);
+      }
+      alan.items = alan.items.filter(function(i){ return atilacak.indexOf(i.ad) < 0; });
+      var varOlan = alan.items.map(function(i){ return i.ad; });
+      /* Beklenenler listenin BASINDA, dogru sirada dursun */
+      var yeniler = [];
+      beklenen.forEach(function(ad){
+        var idx = varOlan.indexOf(ad);
+        if(idx >= 0) yeniler.push(alan.items[idx]);
+        else yeniler.push({ad:ad, durum:'yok'});
+      });
+      alan.items.forEach(function(i){ if(beklenen.indexOf(i.ad) < 0) yeniler.push(i); });
+      alan.items = yeniler;
+      return;
+    }
+
+    var mevcut = alan.items.map(function(i){ return i.ad; });
+    a.items.forEach(function(ad){
+      if(mevcut.indexOf(ad) < 0) alan.items.push({ad:ad, durum:'yok'});
+    });
+  });
+  return k;
+}
+
+/* ============================================================
+   ARR / DEP TARİH HÜCRELERİ
+   Biçim : "30 Nov 12:30"  — yıl yazılmaz, saat her zaman LOKAL.
+   Renk  : uçuşa kaç gün kaldığına göre.
+   ------------------------------------------------------------
+   Geçmiş        soluk gri
+   Bugün         yeşil
+   1-3 gün       sarı
+   4-7 gün       yavru ağzı
+   8-14 gün      açık mavi
+   15+ gün       açık lila
+   ============================================================ */
+var TK_AY_KISA = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+/* "2026-11-30 12:30" -> {gun:'30 Nov', saat:'12:30', iso:'2026-11-30'} */
+function tkTarihCoz(metin){
+  var t = String(metin || '').trim();
+  if(!t) return null;
+  var m = t.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?/);
+  if(!m){
+    /* "30.12.2025 15:00" gibi eski bicimler de okunur */
+    var g = t.match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})(?:[ T](\d{1,2}):(\d{2}))?/);
+    if(!g) return null;
+    m = [g[0], g[3], ('0'+g[2]).slice(-2), ('0'+g[1]).slice(-2), g[4], g[5]];
+  }
+  var ay = parseInt(m[2],10) - 1;
+  if(ay < 0 || ay > 11) return null;
+  return {
+    iso : m[1] + '-' + m[2] + '-' + m[3],
+    gun : m[3] + ' ' + TK_AY_KISA[ay],
+    saat: (m[4] !== undefined) ? (String(m[4]).length < 2 ? '0'+m[4] : m[4]) + ':' + m[5] : ''
+  };
+}
+
+/* Bugünden kaç gün sonra? Geçmiş için negatif. */
+function tkGunFarki(iso){
+  if(!iso) return null;
+  var p = iso.split('-');
+  var h = new Date(+p[0], +p[1]-1, +p[2]); h.setHours(0,0,0,0);
+  var b = new Date(); b.setHours(0,0,0,0);
+  return Math.round((h - b) / 86400000);
+}
+
+function tkTarihRenk(iso){
+  var f = tkGunFarki(iso);
+  if(f === null)        return { bg:'transparent', fg:'var(--text)' };
+  if(f <  0)            return { bg:'#8e98a5', fg:'#2a2f36' };   /* geçmiş — soluk gri */
+  if(f === 0)           return { bg:'#22c55e', fg:'#052e16' };   /* bugün  — yeşil     */
+  if(f <= 3)            return { bg:'#facc15', fg:'#422006' };   /* 1-3    — sarı      */
+  if(f <= 7)            return { bg:'#fdba74', fg:'#431407' };   /* 4-7    — yavru ağzı*/
+  if(f <= 14)           return { bg:'#93c5fd', fg:'#0c2a52' };   /* 8-14   — açık mavi */
+  return                       { bg:'#d8b4fe', fg:'#3b0764' };   /* 15+    — açık lila */
+}
+
+/* ARR / DEP hücresinin tam HTML'i */
+function tkTarihHucresi(metin){
+  var d = tkTarihCoz(metin);
+  if(!d) return '<td style="white-space:nowrap;font-size:0.84rem;opacity:.35;">—</td>';
+  var r = tkTarihRenk(d.iso);
+  var f = tkGunFarki(d.iso);
+  var ipucu = (f === 0) ? 'Bugün' : (f < 0 ? Math.abs(f)+' gün önce' : f+' gün sonra');
+  return '<td title="' + ipucu + '" style="white-space:nowrap;text-align:center;' +
+         'font-size:0.88rem;font-weight:700;letter-spacing:0.2px;padding:5px 8px;' +
+         'background:' + r.bg + ';color:' + r.fg + ';">' +
+         tkEsc(d.gun) + (d.saat ? ' <span style="font-weight:800;">' + d.saat + '</span>' : '') +
+         '</td>';
+}
+
+/* Siralama icin tarih anahtari: ARR, yoksa DEP, yoksa elle girilen bas tarihi */
+function tkSiraTarihi(k){
+  return k._arrISO || k._depISO || k.bas || k.arr || k.dep || '';
+}
+
+/* Ana liste: ucuslardan turetilenler + elle eklenen kayitlar */
+function tkListe(){
+  var harita = tkUcusHaritasi();
+  var anahtarlar = {};
+  Object.keys(harita).forEach(function(u){ anahtarlar[u] = 1; });
+  Object.keys(CHK).forEach(function(u){ anahtarlar[u] = 1; });
+
+  return Object.keys(anahtarlar).map(function(u){
+    var k = tkKayitAl(u, harita[u]);
+    k._uatr = u;
+    k._ucustaVar = !!harita[u];
+    return k;
+  });
+}
+
+
+
+/* ==================== TABLO ==================== */
+var _tkSira   = { alan:'tarih', yon:1 };
+var _tkSuzgec = {};               /* sutun kodu -> metin */
+
+function tkSutunlar(){
+  return [{ kod:'status', ad:'STATUS', g:62 },
+          { kod:'uatr',   ad:'UATR',   g:76 },
+          { kod:'reg',    ad:'REG',    g:82 },
+          { kod:'arr',    ad:'ARR',    g:112 },
+          { kod:'dep',    ad:'DEP',    g:112 },
+          { kod:'ap',     ad:'A/P',    g:56 }]
+    .concat(TK_ALANLAR.map(function(a){ return { kod:a.kod, ad:a.ad, alan:true, g:120 }; }))
+    .concat([{ kod:'remarks', ad:'REMARKS', g:150 }]);
+}
+
+function tkHucreMetni(k, s){
+  if(s.alan) return (k.alanlar[s.kod] && k.alanlar[s.kod].ozet) || '';
+  if(s.kod === 'status')  return k.status || 'A';
+  if(s.kod === 'uatr')    return k._uatr;
+  if(s.kod === 'remarks') return k.remarks || '';
+  return k[s.kod] || '';
+}
+
+function tkSirala(alan){
+  if(_tkSira.alan === alan) _tkSira.yon = -_tkSira.yon;
+  else _tkSira = { alan:alan, yon:1 };
+  tkRender();
+}
+function tkSuzgecDegis(kod, deger, el){
+  if(deger) _tkSuzgec[kod] = String(deger).toUpperCase();
+  else delete _tkSuzgec[kod];
+  /* Metin kutusundan geliyorsa yalnizca govdeyi tazele — odak korunsun */
+  tkRender(!!el);
+}
+function tkSuzgecTemizle(){
+  _tkSuzgec = {};
+  _tkAralik = { arr:0, dep:0 };
+  var a = document.getElementById('tk-ara'); if(a) a.value = '';
+  tkRender();
+}
+
+function tkRender(sadeceGovde){
+  var thead = document.getElementById('tk-thead');
+  var tbody = document.getElementById('tk-tbody');
+  if(!thead || !tbody) return;
+
+  var S = tkSutunlar();
+
+  /* --- baslik + sutun suzgec satiri --- */
+  var h1 = '<tr>' + S.map(function(s){
+      var ok = (_tkSira.alan === s.kod) ? (_tkSira.yon > 0 ? ' ▲' : ' ▼') : '';
+      var dugme = '';
+      if(s.kod === 'arr' || s.kod === 'dep'){
+        var a = TK_ARALIK[_tkAralik[s.kod] || 0];
+        var acik = (a.gun > 0);
+        dugme = ' <span onclick="event.stopPropagation();tkAralikDegis(\'' + s.kod + '\')" ' +
+                'title="' + a.baslik + '" style="cursor:pointer;display:inline-block;' +
+                'padding:1px 5px;border-radius:4px;font-size:0.62rem;font-weight:700;' +
+                'border:1px solid ' + (acik ? '#22c55e' : 'var(--border)') + ';' +
+                'background:' + (acik ? '#22c55e' : 'transparent') + ';' +
+                'color:' + (acik ? '#052e16' : 'var(--muted)') + ';">' + a.etiket + '</span>';
+      }
+      return '<th onclick="tkSirala(\'' + s.kod + '\')" title="Sıralamak için tıkla" ' +
+             'style="cursor:pointer;white-space:nowrap;font-size:0.82rem;min-width:' + s.g + 'px;">' +
+             s.ad + ok + dugme + '</th>';
+    }).join('') + '</tr>';
+
+  var h2 = '<tr>' + S.map(function(s){
+      if(s.kod === 'status'){
+        var o = '<option value="">hepsi</option>' + TK_STATUS.map(function(x){
+          return '<option value="' + x.kod + '"' +
+                 ((_tkSuzgec.status === x.kod) ? ' selected' : '') + '>' + x.kod + '</option>';
+        }).join('');
+        return '<th style="padding:2px 3px;"><select onchange="tkSuzgecDegis(\'status\',this.value)" ' +
+               'style="width:100%;font-size:0.78rem;padding:5px;border-radius:4px;' +
+               'border:1px solid var(--border);background:var(--surface2);color:var(--text);">' +
+               o + '</select></th>';
+      }
+      var ipucu = (s.kod === 'arr' || s.kod === 'dep') ? '30 / 30.12' : 'süz…';
+      return '<th style="padding:2px 3px;"><input type="text" id="tk-suz-' + s.kod + '" value="' +
+             tkEsc(_tkSuzgec[s.kod] || '') + '" placeholder="' + ipucu + '" ' +
+             'oninput="tkSuzgecDegis(\'' + s.kod + '\',this.value,this)" ' +
+             'style="width:100%;font-size:0.78rem;padding:5px 7px;border-radius:4px;' +
+             'border:1px solid var(--border);background:var(--surface2);color:var(--text);"></th>';
+    }).join('') + '</tr>';
+  /* Yalnizca govde tazeleniyorsa baslik satirina DOKUNMA; yoksa yazarken
+     kutu yeniden olusur ve imlec kaybolur. */
+  if(!sadeceGovde) thead.innerHTML = h1 + h2;
+
+  /* --- filtreleme --- */
+  var ara    = ((document.getElementById('tk-ara')||{}).value || '').toUpperCase().trim();
+  var durumF = ((document.getElementById('tk-durum')||{}).value || 'aktif');
+
+  var liste = tkListe().filter(function(k){
+    var st = k.status || 'A';
+    if(durumF === 'aktif'){ if(TK_GIZLI.indexOf(st) >= 0) return false; }
+    else if(durumF !== 'tumu' && st !== durumF) return false;
+
+    /* Kalkisi gecmis ucuslar listede durmaz */
+    if(durumF === 'aktif' && !tkGuncelMi(k)) return false;
+
+    /* Hizli aralik dugmeleri (ARR / DEP) */
+    for(var ak=0; ak<2; ak++){
+      var akod = ak ? 'dep' : 'arr';
+      var an = TK_ARALIK[_tkAralik[akod] || 0].gun;
+      if(!an) continue;
+      if(st === 'I') continue;                      /* elle girilen bilgi her zaman gorunur */
+      var ai = tkIsoAl(k, akod);
+      if(!ai) return false;
+      if(ai < todayStr() || ai > tkAralikSon(an)) return false;
+    }
+
+    if(ara){
+      var hepsi = [k._uatr, k.reg, tescilYaz(k.reg), k.operator, k.ap, k.remarks].join(' ').toUpperCase();
+      if(hepsi.indexOf(ara) < 0) return false;
+    }
+    for(var kod in _tkSuzgec){
+      if(!_tkSuzgec.hasOwnProperty(kod)) continue;
+      var s = null;
+      for(var i=0;i<S.length;i++) if(S[i].kod === kod){ s = S[i]; break; }
+      if(!s) continue;
+      /* ARR / DEP: once tarih kisayolunu coz, olmazsa duz metin ara */
+      if(kod === 'arr' || kod === 'dep'){
+        var hedef = tkTarihSuzgecCoz(_tkSuzgec[kod]);
+        if(hedef){
+          var kiso = tkIsoAl(k, kod);
+          if(!kiso) return false;
+          /* {gunAy} geldiyse yil onemsiz, yoksa tam tarih eslesmesi */
+          if(hedef.gunAy){ if(kiso.slice(5) !== hedef.gunAy) return false; }
+          else if(kiso !== hedef) return false;
+          continue;
+        }
+      }
+      var v = String(tkHucreMetni(k, s) || '').toUpperCase();
+      if(kod === 'status'){ if(v !== _tkSuzgec[kod]) return false; }
+      else if(v.indexOf(_tkSuzgec[kod]) < 0) return false;
+    }
+    return true;
+  });
+
+  /* --- siralama --- */
+  liste.sort(function(a,b){
+    var x, y;
+    if(_tkSira.alan === 'tarih'){ x = tkSiraTarihi(a); y = tkSiraTarihi(b); }
+    else {
+      var s = null;
+      for(var i=0;i<S.length;i++) if(S[i].kod === _tkSira.alan){ s = S[i]; break; }
+      x = s ? tkHucreMetni(a, s) : ''; y = s ? tkHucreMetni(b, s) : '';
+    }
+    /* Tarihsiz kayitlar (elle girilen bilgiler) her zaman en USTTE durur */
+    var bx = !String(x||'').trim(), by = !String(y||'').trim();
+    if(bx !== by) return bx ? -1 : 1;
+    return String(x||'').localeCompare(String(y||''), 'tr') * _tkSira.yon;
+  });
+
+  var bosKutu = document.getElementById('tk-bos');
+  if(bosKutu) bosKutu.style.display = liste.length ? 'none' : 'block';
+
+  tbody.innerHTML = liste.map(function(k){
+    var u = k._uatr;
+    var hucreler = S.map(function(s){
+      if(s.kod === 'status') return '<td style="padding:3px 4px;">' + tkStatusKutu(u, k.status) + '</td>';
+
+      if(s.kod === 'reg'){
+        var d = (typeof evTescilDurum === 'function') ? evTescilDurum(k.reg) : {kod:'yok'};
+        var isaret = (d.kod === 'dolmus')  ? ' <span title="Evrak süresi dolmuş" style="color:#ff8f88;">●</span>'
+                   : (d.kod === 'turuncu') ? ' <span title="Evrak süresi kritik" style="color:#ffb163;">●</span>'
+                   : (d.kod === 'sari')    ? ' <span title="Evrak süresi yaklaşıyor" style="color:#ffe08a;">●</span>' : '';
+        /* Bilgi (I) kaydinda ucak kunyesi yok — kaydin kendisi acilir */
+        var regTik = (k.status === 'I') ? 'tkKayitFormu' : 'tkRegBilgi';
+        return '<td onclick="' + regTik + '(\'' + tkEsc(u) + '\')" ' +
+               'title="' + (k.status === 'I' ? 'Tıkla: kaydı düzenle' : 'Uçak bilgisi') + '" ' +
+               'style="cursor:pointer;white-space:nowrap;font-weight:600;text-decoration:underline dotted;">' +
+               tkEsc(tescilYaz(k.reg) || '—') + isaret + '</td>';
+      }
+      if(s.kod === 'remarks'){
+        return '<td onclick="tkRemarksAc(\'' + tkEsc(u) + '\')" title="Tıkla: düzenle" ' +
+               'style="cursor:pointer;font-size:0.82rem;white-space:normal;line-height:1.45;">' +
+               (k.remarks ? tkEsc(k.remarks) : '<span style="opacity:.35">+</span>') + '</td>';
+      }
+      if(s.alan){
+        var alan = k.alanlar[s.kod];
+        var ozet = alan.ozet || '';
+        var renk = tkHucreRenk(alan, s.kod);
+        /* PERMISSION ve A/C DOCS: ikisi de permi karar zincirini gosterir
+           ve ikisi de ayni pencereyi acar. */
+        var bilgiKaydi = (k.status === 'I');
+        if((s.kod === 'permi' || s.kod === 'acdocs') && !bilgiKaydi){
+          var kr = pmKararHucresi(u, alan);
+          ozet = kr.yazi; renk = kr.renk;
+        }
+        /* Bilgi (I) kaydinda uçak evrakı takibi yapilmaz: bu iki sutun
+           serbest not kutusudur, yazilan dogrudan hucrede gorunur.      */
+        if((s.kod === 'permi' || s.kod === 'acdocs') && bilgiKaydi){
+          ozet = String(alan.not || '').trim();
+          renk = { bg:'transparent', fg:'var(--text)' };
+        }
+        var tiklama = ((s.kod === 'permi' || s.kod === 'acdocs') && !bilgiKaydi)
+                    ? 'pmModalAc(\'' + u + '\')'
+                    : (bilgiKaydi && (s.kod === 'permi' || s.kod === 'acdocs'))
+                      ? 'tkAlanNotAc(\'' + u + '\',\'' + s.kod + '\')'
+                      : 'tkModalAc(\'' + u + '\',\'' + s.kod + '\')';
+        return '<td onclick="' + tiklama + '" title="Tıkla: düzenle" ' +
+               'style="cursor:pointer;font-size:0.82rem;max-width:230px;background:' + renk.bg +
+               ';color:' + renk.fg + ';white-space:normal;line-height:1.45;">' +
+               (ozet ? tkEsc(ozet) : '<span style="opacity:.35">+</span>') + '</td>';
+      }
+      if(s.kod === 'arr' || s.kod === 'dep') return tkTarihHucresi(tkHucreMetni(k, s));
+      if(s.kod === 'ap'){
+        var apm = String(tkHucreMetni(k, s) || '').trim();
+        if(!apm || apm === '—')
+          return '<td style="white-space:nowrap;font-size:0.72rem;opacity:.35;">—</td>';
+        var apr = (typeof icaoRenk === 'function') ? icaoRenk(apm) : 'var(--accent)';
+        return '<td style="white-space:nowrap;text-align:center;padding:3px 6px;">' +
+               '<span style="display:inline-block;padding:2px 9px;border-radius:4px;' +
+               'font-family:\'Noto Sans Mono\',monospace;font-size:0.88rem;font-weight:700;' +
+               'letter-spacing:0.4px;background:' + apr + ';color:#0a0e1a;">' +
+               tkEsc(apm) + '</span></td>';
+      }
+      var metin = tkHucreMetni(k, s);
+      if(s.kod === 'uatr'){
+        return '<td onclick="tkKayitFormu(\'' + tkEsc(u) + '\')" title="Tıkla: kaydı düzenle" ' +
+               'style="white-space:nowrap;font-size:0.86rem;font-weight:700;cursor:pointer;' +
+               'text-decoration:underline dotted;">' + tkEsc(metin) + '</td>';
+      }
+      return '<td style="white-space:nowrap;font-size:0.86rem;">' + tkEsc(metin) + '</td>';
+    }).join('');
+    return '<tr>' + hucreler + '</tr>';
+  }).join('');
+
+  tkUyarilariGoster(liste);
+  tkSayacGuncelle();
+}
+
+/* Satir basindaki STATUS secim kutusu */
+function tkStatusKutu(uatr, mevcut){
+  var st = mevcut || 'A';
+  var renk = tkStatusRenk(st);
+  var o = TK_STATUS.map(function(x){
+    return '<option value="' + x.kod + '"' + (x.kod === st ? ' selected' : '') + '>' + x.kod + '</option>';
+  }).join('');
+  return '<select onchange="tkStatusDegis(\'' + tkEsc(uatr) + '\',this.value,this)" ' +
+         'title="Durum değiştir" style="font-weight:700;font-size:0.88rem;padding:4px 7px;' +
+         'border-radius:4px;border:1px solid var(--border);background:' + renk + ';color:#fff;' +
+         'cursor:pointer;">' + o + '</select>';
+}
+
+function tkSayacGuncelle(){
+  var el = document.getElementById('tk-arsiv-sayi');
+  if(!el) return;
+  var n = tkListe().filter(function(k){ return TK_GIZLI.indexOf(k.status || 'A') >= 0; }).length;
+  el.textContent = n;
+}
+
+
+
+/* ==================== DURUM DEGISTIRME ====================
+   P ve C secildiginde kayit ana listeden KALKAR. Bu yuzden once onay
+   sorulur; vazgecilirse kutu eski degerine doner. Kayit silinmez,
+   arsive tasinir ve oradan tekrar A / I / O yapilabilir.              */
+function tkStatusDegis(uatr, yeni, el){
+  var k = tkKayitAl(uatr);
+  var eski = k.status || 'A';
+  if(yeni === eski) return;
+
+  if(TK_GIZLI.indexOf(yeni) >= 0){
+    var ad = (yeni === 'P') ? 'PASİF' : 'İPTAL';
+    var soru = (yeni === 'P')
+      ? 'UATR ' + uatr + ' PASİF yapılacak.\n\nTakip listesinden kalkacak, ama silinmeyecek.\n' +
+        '“🗄️ Pasif / iptal kayıtlar” bölümünden bulup tekrar aktif edebilirsiniz.\n\nDevam edilsin mi?'
+      : 'UATR ' + uatr + ' İPTAL (C) olarak işaretlenecek.\n\nTakip listesinden kalkacak, ama silinmeyecek.\n' +
+        '“🗄️ Pasif / iptal kayıtlar” bölümünden tekrar A, I veya O yapabilirsiniz.\n\nDevam edilsin mi?';
+    if(!confirm(soru)){ if(el) el.value = eski; return; }
+    k._eskiStatus = eski;
+    k._degisim = new Date().toISOString().slice(0,10);
+  }
+  k.status = yeni;
+  if(typeof save === 'function') save();
+  tkRender();
+}
+
+/* ==================== PASIF / IPTAL ARSIVI ==================== */
+function tkArsivAc(){
+  var govde =
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">' +
+      '<input type="text" id="tk-ars-ara" placeholder="UATR, tescil, havalimanı ara…" ' +
+        'oninput="tkArsivCiz()" style="flex:1;min-width:190px;padding:7px 10px;border-radius:6px;' +
+        'border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:0.82rem;">' +
+      '<select id="tk-ars-ay" onchange="tkArsivCiz()" style="padding:7px 10px;border-radius:6px;' +
+        'border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:0.82rem;">' +
+        '<option value="">Ay: hepsi</option>' +
+        ['01','02','03','04','05','06','07','08','09','10','11','12'].map(function(m){
+          return '<option value="' + m + '">' + m + '</option>'; }).join('') +
+      '</select>' +
+      '<select id="tk-ars-gun" onchange="tkArsivCiz()" style="padding:7px 10px;border-radius:6px;' +
+        'border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:0.82rem;">' +
+        '<option value="">Gün: hepsi</option>' +
+        Array.apply(null,{length:31}).map(function(_,i){
+          var g = ('0' + (i+1)).slice(-2);
+          return '<option value="' + g + '">' + g + '</option>'; }).join('') +
+      '</select>' +
+      '<select id="tk-ars-st" onchange="tkArsivCiz()" style="padding:7px 10px;border-radius:6px;' +
+        'border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:0.82rem;">' +
+        '<option value="">P ve C</option><option value="P">Sadece P</option><option value="C">Sadece C</option>' +
+      '</select>' +
+    '</div><div id="tk-ars-liste"></div>';
+
+  evPencereAc('🗄️ Pasif / iptal kayıtlar',
+              'Buradan tekrar A, I veya O yaparak takip listesine geri alabilirsiniz',
+              govde, []);
+  tkArsivCiz();
+}
+
+function tkArsivCiz(){
+  var kutu = document.getElementById('tk-ars-liste');
+  if(!kutu) return;
+  var ara = ((document.getElementById('tk-ars-ara')||{}).value || '').toUpperCase().trim();
+  var ay  = ((document.getElementById('tk-ars-ay')||{}).value || '');
+  var gun = ((document.getElementById('tk-ars-gun')||{}).value || '');
+  var st  = ((document.getElementById('tk-ars-st')||{}).value || '');
+
+  var liste = tkListe().filter(function(k){
+    var s = k.status || 'A';
+    if(TK_GIZLI.indexOf(s) < 0) return false;
+    if(st && s !== st) return false;
+    if(ara){
+      var hepsi = [k._uatr, k.reg, tescilYaz(k.reg), k.ap, k.operator, k.baslik].join(' ').toUpperCase();
+      if(hepsi.indexOf(ara) < 0) return false;
+    }
+    var t = tkSiraTarihi(k);                       /* YYYY-AA-GG */
+    if(ay  && String(t).slice(5,7) !== ay)  return false;
+    if(gun && String(t).slice(8,10) !== gun) return false;
+    return true;
+  });
+
+  if(!liste.length){
+    kutu.innerHTML = '<div style="padding:16px;text-align:center;color:var(--muted);font-size:0.84rem;">' +
+                     'Ölçütlere uyan pasif ya da iptal kayıt yok.</div>';
+    return;
+  }
+  liste.sort(function(a,b){ return String(tkSiraTarihi(b)).localeCompare(String(tkSiraTarihi(a))); });
+
+  var h = '<div style="max-height:46vh;overflow:auto;border:1px solid var(--border);border-radius:7px;">' +
+          '<table class="data-table" style="width:100%;font-size:0.76rem;"><tbody>';
+  liste.forEach(function(k){
+    h += '<tr>' +
+      '<td><span style="padding:2px 7px;border-radius:4px;font-weight:700;font-size:0.7rem;' +
+        'background:' + tkStatusRenk(k.status) + ';color:#fff;">' + tkEsc(k.status) + '</span></td>' +
+      '<td style="font-weight:700;white-space:nowrap;">' + tkEsc(k._uatr) + '</td>' +
+      '<td style="white-space:nowrap;">' + tkEsc(tescilYaz(k.reg)) + '</td>' +
+      '<td style="white-space:nowrap;">' + tkEsc(k.ap || '') + '</td>' +
+      '<td style="white-space:nowrap;font-size:0.72rem;">' + tkEsc(k.arr || k.bas || '') + '</td>' +
+      '<td style="white-space:nowrap;font-size:0.72rem;">' + tkEsc(k.dep || k.bit || '') + '</td>' +
+      '<td>' + tkEsc(k.baslik || k.operator || '') + '</td>' +
+      '<td style="white-space:nowrap;">' +
+        ['A','I','O'].map(function(s){
+          return '<button class="btn btn-outline" style="padding:3px 9px;font-size:0.7rem;margin-right:3px;" ' +
+                 'onclick="tkArsivGeriAl(\'' + tkEsc(k._uatr) + '\',\'' + s + '\')">' + s + '</button>';
+        }).join('') + '</td></tr>';
+  });
+  h += '</tbody></table></div>' +
+       '<div style="font-size:0.76rem;color:var(--muted);margin-top:8px;">' +
+       liste.length + ' kayıt. A / I / O düğmesine basınca kayıt takip listesine geri döner.</div>';
+  kutu.innerHTML = h;
+}
+
+function tkArsivGeriAl(uatr, yeni){
+  var k = tkKayitAl(uatr);
+  k.status = yeni;
+  delete k._eskiStatus;
+  if(typeof save === 'function') save();
+  tkArsivCiz();
+  tkRender();
+}
+
+/* ==================== REMARKS ==================== */
+function tkRemarksAc(uatr){
+  var k = tkKayitAl(uatr);
+  evPencereAc('REMARKS', 'UATR ' + uatr + (k.reg ? '  ·  ' + tescilYaz(k.reg) : ''),
+    '<textarea id="tk-rmk" rows="5" style="width:100%;padding:9px 11px;border-radius:7px;' +
+    'border:1px solid var(--border);background:var(--surface2);color:var(--text);' +
+    'font-size:0.85rem;resize:vertical;">' + tkEsc(k.remarks || '') + '</textarea>',
+    [{ ad:'💾 Kaydet', sinif:'btn-success', islev:function(){
+        var t = document.getElementById('tk-rmk');
+        k.remarks = t ? t.value.trim() : '';
+        if(typeof save === 'function') save();
+        evPencereKapat(); tkRender();
+      }},
+     { ad:'İptal', sinif:'btn-outline', islev:evPencereKapat }]);
+  setTimeout(function(){ var t = document.getElementById('tk-rmk'); if(t) t.focus(); }, 30);
+}
+
+
+
+/* ==================== SERBEST ALAN NOTU ====================
+   Bilgi (I) kayitlarinda A/C DOCS ve PERMISSION sutunlari ucak evraki
+   takibi yapmaz; serbest not kutusudur. Yazilan metin dogrudan hucrede
+   gorunur — REMARKS sutununa gitmez (o sutun en sagda, gorunmuyor).  */
+function tkAlanNotAc(uatr, kod){
+  var k = tkKayitAl(uatr);
+  var a = tkAlanBul(kod);
+  var alan = k.alanlar[kod] || (k.alanlar[kod] = tkBosAlan(kod));
+  evPencereAc((a ? a.ad : kod) + ' — not',
+    (k.baslik || uatr) + (k.reg ? '  ·  ' + tescilYaz(k.reg) : ''),
+    '<textarea id="tk-alan-not" rows="5" placeholder="Buraya istediğini yaz…" ' +
+    'style="width:100%;padding:9px 11px;border-radius:7px;border:1px solid var(--border);' +
+    'background:var(--surface2);color:var(--text);font-size:0.9rem;line-height:1.5;' +
+    'resize:vertical;">' + tkEsc(alan.not || '') + '</textarea>' +
+    '<div style="font-size:0.74rem;color:var(--muted);margin-top:8px;">' +
+    'Bu yazı doğrudan ' + (a ? a.ad : kod) + ' hücresinde görünür.</div>',
+    [{ ad:'💾 Kaydet', sinif:'btn-success', islev:function(){
+        var t = document.getElementById('tk-alan-not');
+        alan.not = t ? t.value.trim() : '';
+        if(typeof tkOzetUret === 'function') alan.ozet = tkOzetUret(alan);
+        if(typeof save === 'function') save();
+        evPencereKapat(); tkRender();
+      }},
+     { ad:'İptal', sinif:'btn-outline', islev:evPencereKapat }]);
+  setTimeout(function(){ var t = document.getElementById('tk-alan-not'); if(t) t.focus(); }, 30);
+}
+
+/* ==================== TARIH KISAYOLU ====================
+   Kayit formundaki tarih kutulari icin:
+     8   ya da 08           -> icinde bulunulan ayin 8'i
+     8.12 / 8,12 / 8/12     -> bu yilin 8 Aralik'i
+     8.12.27 / 8.12.2027    -> 8 Aralik 2027
+     2027-12-08             -> oldugu gibi
+   Tanimadigi metinde bos doner; tarih istege baglidir.            */
+function tkTarihGir(metin){
+  var t = String(metin === null || metin === undefined ? '' : metin).trim();
+  if(!t) return '';
+  var b = new Date(), m;
+  function kur(y, a, g){
+    if(!(a >= 1 && a <= 12) || !(g >= 1 && g <= 31)) return '';
+    var d = new Date(y, a - 1, g);
+    if(d.getFullYear() !== y || d.getMonth() !== a - 1 || d.getDate() !== g) return '';
+    return y + '-' + (a < 10 ? '0' : '') + a + '-' + (g < 10 ? '0' : '') + g;
+  }
+  if((m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/)))        return kur(+m[1], +m[2], +m[3]);
+  if((m = t.match(/^(\d{1,2})$/)))                          return kur(b.getFullYear(), b.getMonth() + 1, +m[1]);
+  if((m = t.match(/^(\d{1,2})[.,\/\- ](\d{1,2})$/)))        return kur(b.getFullYear(), +m[2], +m[1]);
+  if((m = t.match(/^(\d{1,2})[.,\/\- ](\d{1,2})[.,\/\- ](\d{2,4})$/))){
+    var y = +m[3]; if(y < 100) y += 2000;
+    return kur(y, +m[2], +m[1]);
+  }
+  return '';
+}
+/* ISO tarihi kutuda gosterilecek bicime cevirir: 2026-12-08 -> 08.12.2026 */
+function tkTarihKutuya(iso){
+  var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? (m[3] + '.' + m[2] + '.' + m[1]) : '';
+}
+/* Kutudan cikinca yazilani duzgun bicime oturtur */
+function tkTarihDuzelt(el){
+  if(!el) return;
+  var iso = tkTarihGir(el.value);
+  if(iso){ el.value = tkTarihKutuya(iso); el.style.borderColor = 'var(--border)'; }
+  else if(el.value.trim()){ el.style.borderColor = 'var(--danger)'; }
+  else { el.style.borderColor = 'var(--border)'; }
+}
+
+/* ==================== KAYIT FORMU (YENI / DUZENLE) ====================
+   uatr verilirse MEVCUT kayit duzenlenir, verilmezse yeni kayit acilir.
+   UATR sorulmaz; STATUS elle secilir. Tarih zorunlu degildir —
+   tarihsiz kayitlar listenin EN USTUNDE durur.
+   I kodu, ucusla ilgisi olmayan takip bilgileri icindir:
+     I - MEHTAP IGA KART - 01.11.2026 - 05.11.2026 - basvuru yap        */
+function tkKayitFormu(uatr){
+  var duzenle = !!uatr;
+  var k = duzenle ? tkKayitAl(uatr) : null;
+  var v = function(x){ return tkEsc(x || ''); };
+  var kutu = 'width:100%;padding:8px 9px;border-radius:6px;border:1px solid var(--border);' +
+             'background:var(--surface2);color:var(--text);font-size:0.85rem;';
+  var etiket = 'font-size:0.74rem;color:var(--muted);display:block;margin-bottom:3px;';
+
+  var govde =
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:11px;">' +
+      '<div><label style="' + etiket + '">STATUS</label>' +
+        '<select id="tky-st" onchange="tkYeniTipDegisti()" style="' + kutu + '">' +
+        TK_STATUS.map(function(x){
+          var sec = duzenle ? (x.kod === (k.status || 'A')) : (x.kod === 'A');
+          return '<option value="' + x.kod + '"' + (sec ? ' selected' : '') + '>' +
+                 x.kod + ' — ' + x.baslik + '</option>'; }).join('') +
+      '</select></div>' +
+      '<div><label style="' + etiket + '">UATR / Kayıt no</label>' +
+        '<input type="text" id="tky-uatr" ' + (duzenle ? 'readonly ' : '') +
+        'value="' + (duzenle ? v(uatr) : '') + '" ' +
+        'placeholder="5707 — boş bırakılırsa otomatik" style="' + kutu +
+        (duzenle ? 'opacity:.65;cursor:not-allowed;' : '') + '"></div>' +
+      '<div><label style="' + etiket + '"><span id="tky-l-reg">Tescil</span></label>' +
+        '<input type="text" id="tky-reg" value="' + (duzenle ? v(k.reg) : '') + '" style="' + kutu + '"></div>' +
+      '<div><label style="' + etiket + '"><span id="tky-l-ap">Havalimanı</span></label>' +
+        '<input type="text" id="tky-ap" value="' + (duzenle ? v(k.ap) : '') + '" style="' + kutu + '"></div>' +
+      '<div><label style="' + etiket + '"><span id="tky-l-bas">ARR / başlangıç</span> ' +
+        '<span style="opacity:.6">(isteğe bağlı)</span></label>' +
+        '<input type="text" id="tky-bas" onblur="tkTarihDuzelt(this)" placeholder="8 · 8.12 · 08.12.2027" ' +
+        'value="' + (duzenle ? tkTarihKutuya(k._arrISO || k.bas) : '') + '" style="' + kutu + '"></div>' +
+      '<div><label style="' + etiket + '"><span id="tky-l-bit">DEP / bitiş</span> ' +
+        '<span style="opacity:.6">(isteğe bağlı)</span></label>' +
+        '<input type="text" id="tky-bit" onblur="tkTarihDuzelt(this)" placeholder="8 · 8.12 · 08.12.2027" ' +
+        'value="' + (duzenle ? tkTarihKutuya(k._depISO || k.bit) : '') + '" style="' + kutu + '"></div>' +
+    '</div>' +
+    '<div style="margin-top:11px;"><label style="' + etiket + '">' +
+      '<span id="tky-l-baslik">Operatör / başlık</span></label>' +
+      '<input type="text" id="tky-baslik" value="' + (duzenle ? v(k.baslik) : '') + '" ' +
+      'placeholder="örn. MEHTAP IGA KART" style="' + kutu + '"></div>' +
+    '<div style="margin-top:11px;"><label style="' + etiket + '">Açıklama / REMARKS</label>' +
+      '<textarea id="tky-rmk" rows="3" placeholder="örn. MEHTAP İÇİN 5-20 KASIM ARASI IGA KART BAŞVURUSU YAP" ' +
+      'style="' + kutu + 'resize:vertical;">' + (duzenle ? v(k.remarks) : '') + '</textarea></div>' +
+    '<div style="font-size:0.74rem;color:var(--muted);margin-top:9px;">' +
+      'Tarih kısayolu: <b>8</b> = bu ayın 8\'i · <b>8.12</b> = 8 Aralık · <b>8.12.27</b> = 8 Aralık 2027. ' +
+      'Boş bırakılırsa kayıt listenin en üstünde durur.<br>Enter = KAYDET · Esc = İPTAL</div>';
+
+  var dugmeler = [{ ad: duzenle ? '💾 KAYDET' : 'EKLE', sinif:'btn-success',
+                    islev:function(){ tkKayitFormuKaydet(duzenle ? uatr : null); } },
+                  { ad:'İPTAL', sinif:'btn-outline', islev:evPencereKapat }];
+  if(duzenle) dugmeler.push({ ad:'🗑️ Kaydı sil', sinif:'btn-danger', islev:function(){
+      if(!confirm('“' + uatr + '” kaydı tamamen silinsin mi?\n\nBu işlem geri alınamaz.')) return;
+      delete CHK[uatr];
+      if(typeof save === 'function') save();
+      evPencereKapat(); tkRender();
+  }});
+
+  evPencereAc(duzenle ? '✏️ Kaydı Düzenle' : '➕ Uçuş / Info Ekle',
+              duzenle ? ('Kayıt no: ' + uatr) : 'Takip listesine yeni kayıt', govde, dugmeler);
+
+  tkYeniTipDegisti();
+  setTimeout(function(){
+    var el = document.getElementById(duzenle ? 'tky-reg' : 'tky-uatr'); if(el) el.focus();
+    var p = document.getElementById('ev-pencere');
+    if(p) p.addEventListener('keydown', function(e){
+      if(e.key === 'Enter' && e.target && e.target.tagName !== 'TEXTAREA'){
+        e.preventDefault(); tkKayitFormuKaydet(duzenle ? uatr : null);
+      }
+    });
+  }, 30);
+}
+/* Eski ad korunur — "+ Uçuş / Info Ekle" dugmesi bunu cagiriyor */
+function tkYeniUcus(){ tkKayitFormu(null); }
+
+/* I (bilgi) secilince alan adlari degisir — ucus degil, is takibi girilir */
+function tkYeniTipDegisti(){
+  var st = (document.getElementById('tky-st')||{}).value || 'A';
+  var bilgi = (st === 'I');
+  var yaz = function(id, m){ var e = document.getElementById(id); if(e) e.textContent = m; };
+  yaz('tky-l-reg',    bilgi ? 'İlgili kişi / tescil' : 'Tescil');
+  yaz('tky-l-ap',     bilgi ? 'Yer / havalimanı'     : 'Havalimanı');
+  yaz('tky-l-bas',    bilgi ? 'Başlangıç tarihi'     : 'ARR / başlangıç');
+  yaz('tky-l-bit',    bilgi ? 'Bitiş tarihi'         : 'DEP / bitiş');
+  yaz('tky-l-baslik', bilgi ? 'Konu başlığı'         : 'Operatör / başlık');
+}
+
+function tkKayitFormuKaydet(mevcutNo){
+  var al = function(id){ var e = document.getElementById(id); return e ? e.value.trim() : ''; };
+  var st = al('tky-st') || 'A';
+  var no = mevcutNo;
+
+  if(!no){
+    no = al('tky-uatr').replace(/[^0-9A-Za-z-]/g,'').toUpperCase();
+    if(!no){
+      /* Numara verilmediyse uretilir: I kaydi icin INFO-1, digerleri icin KAYIT-1 */
+      var onek = (st === 'I') ? 'INFO' : 'KAYIT';
+      var n = 1;
+      while(CHK[onek + '-' + n]) n++;
+      no = onek + '-' + n;
+    }
+    if(CHK[no] && !confirm('“' + no + '” zaten kayıtlı.\n\nÜzerine yazılsın mı?')) return;
+  }
+
+  /* Tarihler kisayoldan cozulur; bos birakilirsa temizlenir */
+  var basISO = tkTarihGir(al('tky-bas'));
+  var bitISO = tkTarihGir(al('tky-bit'));
+  if(al('tky-bas') && !basISO){ alert('Başlangıç tarihi anlaşılmadı: ' + al('tky-bas')); return; }
+  if(al('tky-bit') && !bitISO){ alert('Bitiş tarihi anlaşılmadı: ' + al('tky-bit')); return; }
+
+  var k = tkKayitAl(no);
+  k.status   = st;
+  k.reg      = al('tky-reg').toUpperCase();
+  k.ap       = al('tky-ap').toUpperCase();
+  k.bas      = basISO;
+  k.bit      = bitISO;
+  k.arr      = basISO;
+  k.dep      = bitISO;
+  k._arrISO  = basISO;
+  k._depISO  = bitISO;
+  k.baslik   = al('tky-baslik');
+  k.operator = k.baslik || k.operator || '';
+  k.remarks  = al('tky-rmk');
+  k.elle     = true;
+
+  if(typeof save === 'function') save();
+  evPencereKapat();
+  tkRender();
+}
+
+/* Eski TAKIP penceresi de disariya tiklayinca kapanir */
+function tkModalDisTik(e){
+  var ic = document.getElementById('tk-modal-ic');
+  if(ic && !ic.contains(e.target)) tkModalKapat();
+}
+
+/* ==================== REG BILGI PENCERESI ====================
+   Uçağın kisa kunyesi: uretici + tip BIRLIKTE okunmus tam ad, ICAO 4'lu
+   kod, koltuk, MTOW ve bagli firma bilgisi evrak tarihleriyle.         */
+function tkRegBilgi(uatr){
+  var k = tkKayitAl(uatr);
+  var reg = k.reg || '';
+  var u = (typeof evUcakBul === 'function') ? evUcakBul(reg) : null;
+  var f = (u && typeof evFirmaBul === 'function') ? evFirmaBul(u.firmaKod, u.firmaAd) : null;
+
+  var h = '';
+  if(!reg){
+    h = '<div style="color:var(--muted);font-size:0.86rem;">Bu kayıtta tescil yazmıyor.</div>';
+  } else if(!u){
+    h = '<div style="background:rgba(255,159,10,.14);border:1px solid rgba(255,159,10,.4);' +
+        'border-radius:7px;padding:11px 13px;font-size:0.84rem;">' +
+        '<b>' + tkEsc(reg) + '</b> firma/uçak kayıtlarında bulunamadı.<br>' +
+        '<span style="color:var(--muted);font-size:0.79rem;">VERİ sekmesindeki ' +
+        '<b>FIRMA VE UCAKLARIN VERILERINI GUNCELLE</b> bölümünden Excel yükleyin ' +
+        'ya da elle ekleyin.</span></div>';
+  } else {
+    var satir = function(ad, deg, durum){
+      var st = durum || {renk:'',yazi:'var(--text)'};
+      return '<tr><td style="padding:5px 10px 5px 0;color:var(--muted);font-size:0.78rem;' +
+             'white-space:nowrap;">' + ad + '</td>' +
+             '<td style="padding:5px 0;font-size:0.84rem;background:' + st.renk + ';color:' + st.yazi +
+             ';font-weight:600;">' + (deg || '—') + '</td></tr>';
+    };
+    var dAw = evDurum(u.aw);
+    var kalan = function(d){
+      if(d.kalan === null) return '';
+      return ' <span style="opacity:.8;font-size:0.74rem;">(' +
+             (d.kalan < 0 ? Math.abs(d.kalan) + ' gün geçti' : d.kalan + ' gün') + ')</span>';
+    };
+
+    h += '<div style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:12px;">' +
+         '<div style="font-size:1.25rem;font-weight:800;letter-spacing:1px;">' + tkEsc(u.reg) + '</div>' +
+         (u.icao ? '<div style="padding:3px 9px;border-radius:5px;background:var(--accent);color:#fff;' +
+                   'font-weight:700;font-size:0.8rem;">' + tkEsc(u.icao) + '</div>' : '') +
+         (u.ulke ? '<div style="color:var(--muted);font-size:0.82rem;">' + tkEsc(u.ulke) + '</div>' : '') +
+         '</div>';
+
+    h += '<table style="width:100%;border-collapse:collapse;margin-bottom:14px;">';
+    h += satir('Üretici / tip / model', tkEsc(u.tamTip));
+    h += satir('ICAO tip kodu',   tkEsc(u.icao || '—'));
+    h += satir('Koltuk kapasitesi', u.koltuk !== '' && u.koltuk !== undefined ? tkEsc(u.koltuk) + ' koltuk' : '—');
+    h += satir('MTOW', u.mtow ? tkEsc(u.mtow) + ' kg' + (u.mtow ? ' · ' + Math.ceil(Number(u.mtow)/1000) + ' ton' : '') : '—');
+    h += satir('Seri no', tkEsc(u.seri || '—'));
+    h += satir('Uçuşa elverişlilik', evTarihGoster(u.aw) + kalan(dAw), dAw);
+    var dS3 = evDurum(u.sigorta3);
+    h += satir('3. şahıs mali mes. sigortası',
+               u.sigorta3 ? (evTarihGoster(u.sigorta3) + kalan(dS3)) : '—', dS3);
+    h += '</table>';
+
+    h += '<div style="font-size:0.8rem;font-weight:700;margin-bottom:6px;">İŞLETEN FİRMA</div>';
+    if(!f){
+      h += '<div style="color:var(--muted);font-size:0.82rem;">' +
+           tkEsc(u.firmaAd || u.firmaKod || 'bilinmiyor') +
+           ' — firma evrak kaydı yok.</div>';
+    } else {
+      h += '<table style="width:100%;border-collapse:collapse;">';
+      h += satir('Firma', tkEsc(f.ad) + (f.kod ? ' <span style="opacity:.7">(' + tkEsc(f.kod) + ')</span>' : ''));
+      h += satir('Uyruk', tkEsc(f.uyruk || '—'));
+      var d1 = evDurum(f.lisans), d2 = evDurum(f.otorite), d3 = evDurum(f.anlasma), d4 = evDurum(f.sigorta);
+      h += satir('İşletme ruhsatı',   evTarihGoster(f.lisans)  + kalan(d1), d1);
+      h += satir('Yetki belgesi', evTarihGoster(f.otorite) + kalan(d2), d2);
+      h += satir('Anlaşma',           evTarihGoster(f.anlasma) + kalan(d3), d3);
+      h += satir('Mali mes. sigortası', evTarihGoster(f.sigorta) + kalan(d4), d4);
+      h += '</table>';
+    }
+    if(u.not) h += '<div style="margin-top:10px;font-size:0.8rem;color:var(--muted);">Not: ' + tkEsc(u.not) + '</div>';
+    if(u.guncelleme) h += '<div style="margin-top:8px;font-size:0.74rem;color:var(--muted);">' +
+                          'Kayıt güncellemesi: ' + evTarihGoster(u.guncelleme) + '</div>';
+  }
+
+  evPencereAc('✈️ Uçak bilgisi', 'UATR ' + uatr + (k.ap ? '  ·  ' + k.ap : ''), h,
+    [{ ad:'✏️ Kaydı düzenle', sinif:'btn-success', islev:function(){
+             evPencereKapat(); tkKayitFormu(uatr);
+           }}].concat(reg ? [{ ad:'🛠 Uçak evrakını düzenle (VERİ)', sinif:'btn-outline', islev:function(){
+             evPencereKapat();
+             if(typeof showPage === 'function'){
+               var btn = document.querySelector('.tab-btn[onclick*="transfer"]');
+               showPage('transfer', btn);
+             }
+             setTimeout(function(){
+               _evSekme = 'ucak';
+               var a = document.getElementById('ev-ara'); if(a) a.value = reg;
+               if(typeof evRender === 'function') evRender();
+             }, 60);
+           }}] : []));
+}
+
+/* ==================== AC DOCS — DETAYLI MENU ====================
+   PERMISSION penceresindeki duzene benzer, ama SADECE evrak.
+   Firma ve kuyruk permi bilgisi burada YOK — o PERMISSION tarafinda.   */
+function tkAcDocsAc(uatr){
+  var k = tkKayitAl(uatr);
+  var u = (typeof evUcakBul === 'function') ? evUcakBul(k.reg) : null;
+  _tkAcik = { uatr:uatr, alanKod:'acdocs' };
+  tkModalYedekAl(uatr, 'acdocs');
+  tkModalTuslariBagla();
+
+  var h = '';
+  if(u){
+    var d = evDurum(u.aw);
+    h += '<div style="display:flex;gap:16px;flex-wrap:wrap;padding:9px 12px;background:var(--surface2);' +
+         'border-radius:6px;margin-bottom:13px;font-size:0.8rem;">' +
+         '<div><span style="color:var(--muted);">Uçak</span><br><b>' + tkEsc(u.reg) + '</b>' +
+         (u.icao ? ' · ' + tkEsc(u.icao) : '') + '</div>' +
+         '<div><span style="color:var(--muted);">Tip</span><br>' + tkEsc(u.tamTip || '—') + '</div>' +
+         '<div><span style="color:var(--muted);">Koltuk</span><br>' + tkEsc(u.koltuk || '—') + '</div>' +
+         '<div style="background:' + d.renk + ';color:' + d.yazi + ';padding:0 6px;border-radius:4px;">' +
+         '<span style="color:var(--muted);">Uçuşa elverişlilik</span><br><b>' +
+         (evTarihGoster(u.aw) || '—') +
+         (d.kalan !== null ? ' (' + (d.kalan < 0 ? Math.abs(d.kalan) + ' gün geçti' : d.kalan + ' gün') + ')' : '') +
+         '</b></div></div>';
+  } else if(k.reg){
+    h += '<div style="font-size:0.8rem;color:var(--muted);margin-bottom:11px;">' +
+         tkEsc(tescilYaz(k.reg)) + ' için uçak kaydı yok — evrak tarihleri gösterilemiyor.</div>';
+  }
+
+  h += '<div style="font-size:0.8rem;font-weight:700;margin-bottom:7px;">EVRAK DURUMU</div>';
+  h += '<div id="tk-acdocs-items"></div>';
+  h += '<div style="margin-top:12px;display:flex;gap:8px;">' +
+       '<input type="text" id="tk-acd-yeni" placeholder="Yeni evrak adı…" ' +
+       'style="flex:1;padding:7px 10px;border-radius:6px;border:1px solid var(--border);' +
+       'background:var(--surface2);color:var(--text);font-size:0.82rem;">' +
+       '<button class="btn btn-outline" onclick="tkAcDocsItemEkle()">+ Ekle</button></div>';
+  h += '<div style="margin-top:13px;"><label style="font-size:0.76rem;color:var(--muted);' +
+       'display:block;margin-bottom:4px;">Elle not</label>' +
+       '<input type="text" id="tk-acd-not" value="' + tkEsc(k.alanlar.acdocs.not || '') + '" ' +
+       'oninput="tkAcDocsOzet()" style="width:100%;padding:8px 10px;border-radius:6px;' +
+       'border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:0.84rem;"></div>';
+  h += '<div style="margin-top:11px;padding:9px 12px;background:var(--surface2);border-radius:6px;">' +
+       '<span style="font-size:0.74rem;color:var(--muted);">Tabloda görünecek özet</span><br>' +
+       '<b id="tk-acd-ozet" style="font-size:0.86rem;"></b></div>';
+
+  evPencereAc('A/C DOCS — Uçak evrakları',
+              'UATR ' + uatr + (k.reg ? '  ·  ' + tescilYaz(k.reg) : ''), h,
+              [{ ad:'Kapat & Kaydet', sinif:'btn-success', islev:function(){
+                   if(typeof save === 'function') save();
+                   evPencereKapat(); tkRender();
+                 }}]);
+  tkAcDocsCiz();
+  tkAcDocsOzet();
+}
+
+function tkAcDocsCiz(){
+  var kutu = document.getElementById('tk-acdocs-items');
+  if(!kutu) return;
+  var k = tkKayitAl(_tkAcik.uatr);
+  var alan = k.alanlar.acdocs;
+  var h = '<table style="width:100%;border-collapse:collapse;">';
+  alan.items.forEach(function(it, idx){
+    h += '<tr style="border-bottom:1px solid var(--border);">' +
+         '<td style="padding:7px 0;font-size:0.85rem;font-weight:600;width:34%;">' + tkEsc(it.ad) + '</td>' +
+         '<td style="padding:7px 0;">';
+    TK_DURUMLAR.forEach(function(d){
+      var aktif = (it.durum === d.kod);
+      h += '<button onclick="tkAcDocsDurum(' + idx + ',\'' + d.kod + '\')" ' +
+           'style="margin-right:5px;padding:4px 11px;border-radius:5px;cursor:pointer;font-size:0.75rem;' +
+           'border:1px solid ' + (aktif ? d.renk : 'var(--border)') + ';' +
+           'background:' + (aktif ? d.renk : 'transparent') + ';' +
+           'color:' + (aktif ? '#0a0a0a' : 'var(--muted)') + ';font-weight:' + (aktif ? '700' : '400') + ';">' +
+           d.ad + '</button>';
+    });
+    h += '</td></tr>';
+  });
+  h += '</table>';
+  kutu.innerHTML = h;
+}
+
+function tkAcDocsDurum(idx, durum){
+  var k = tkKayitAl(_tkAcik.uatr);
+  k.alanlar.acdocs.items[idx].durum = durum;
+  tkAcDocsCiz(); tkAcDocsOzet();
+}
+function tkAcDocsItemEkle(){
+  var el = document.getElementById('tk-acd-yeni');
+  var ad = el ? el.value.trim().toUpperCase() : '';
+  if(!ad) return;
+  tkKayitAl(_tkAcik.uatr).alanlar.acdocs.items.push({ ad:ad, durum:'yok' });
+  if(el) el.value = '';
+  tkAcDocsCiz(); tkAcDocsOzet();
+}
+function tkAcDocsOzet(){
+  var k = tkKayitAl(_tkAcik.uatr);
+  var n = document.getElementById('tk-acd-not');
+  if(n) k.alanlar.acdocs.not = n.value;
+  k.alanlar.acdocs.ozet = tkOzetUret(k.alanlar.acdocs);
+  var o = document.getElementById('tk-acd-ozet');
+  if(o) o.textContent = k.alanlar.acdocs.ozet || '—';
+}
+
+
 // ============================================================
 // ROSTER İÇE AKTAR — Google Sheets (Turkey Roster)
 // ============================================================
@@ -9615,7 +12296,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '7.9.3';
+const APP_SURUM = '7.9.4';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
