@@ -8419,16 +8419,44 @@ function omGecerliMi(ad, x){
   return Array.isArray(x);
 }
 
+/* Her parca KENDI BASINA yazilir. Biri hata verirse (belge 1 MiB sinirini
+   asmis, yetki reddedilmis, ag kopmus) digerleri yine de yazilir.
+   Eskiden tek bir for dongusu await ile ilerliyordu: ilk hata sonraki
+   butun parcalari sessizce atliyordu ve listede EN SONDA duran ucak/firma
+   evraklari (data_ev) hic buluta gitmiyordu — kullanici kaydi degistirip
+   sayfayi yenileyince eski tarihi geri goruyordu.                       */
+const OM_PARCA_SINIR = 900 * 1024;   /* Firestore sinirina (1 MiB) guvenlik payi */
+
 async function fbBelgeleriYaz(){
   const db=window._fbDb;
   const zaman=Date.now();
+  const hatalar=[], buyukler=[];
   for(const parca of OM_PARCALAR){
     /* Bos veriyle ortak listeyi ezme (bkz. OM_PARCALAR) */
     if(parca.bosYazma &&
        !parca.alanlar.some(function(ad){ return omGecerliMi(ad, omVeriAl(ad)); })) continue;
-    const yuk={ ts:zaman };
-    parca.alanlar.forEach(function(ad){ yuk[ad]=JSON.stringify(omVeriAl(ad)); });
-    await window._fbSetDoc(window._fbDoc(db,'ops','data'+parca.son), yuk);
+    const ad = 'data' + parca.son;
+    try{
+      const yuk={ ts:zaman };
+      let boyut = 0;
+      parca.alanlar.forEach(function(alan){
+        const metin = JSON.stringify(omVeriAl(alan));
+        yuk[alan] = metin;
+        boyut += (metin ? metin.length : 0);
+      });
+      if(boyut > OM_PARCA_SINIR) buyukler.push(ad + ' (' + Math.round(boyut/1024) + ' KB)');
+      await window._fbSetDoc(window._fbDoc(db,'ops',ad), yuk);
+    }catch(e){
+      console.error('[FB] ' + ad + ' yazilamadi:', e);
+      hatalar.push(ad + (e && e.code ? ' (' + e.code + ')' : ''));
+    }
+  }
+  if(buyukler.length) console.warn('[FB] Sinira yaklasan parca:', buyukler.join(', '));
+  if(hatalar.length){
+    const h = new Error('Şu kayıtlar buluta yazılamadı: ' + hatalar.join(', ') +
+      (buyukler.length ? ' · Boyut sınırına yaklaşan: ' + buyukler.join(', ') : ''));
+    h.parcalar = hatalar;
+    throw h;
   }
 }
 
@@ -8457,7 +8485,20 @@ function fbSave(){
       if(!ind) return;
       // Hata sebebine göre açıklayıcı mesaj
       let errMsg='⚠ Senkronizasyon hatası';
-      if(e&&e.code){
+      /* Hangi kaydin yazilamadigi bilinirse adiyla soylenir — hangi
+         verinin buluta gitmedigi belli olsun, sessizce kaybolmasin.   */
+      if(e && e.parcalar && e.parcalar.length){
+        const adlar = e.parcalar.map(function(x){
+          const k = String(x).split(' ')[0];
+          return ({ 'data':'ayarlar/personel', 'data_u':'uçuşlar', 'data_v':'vardiyalar',
+                    'data_chk':'CHECKLIST', 'data_ev':'uçak/firma evrakları' })[k] || k;
+        });
+        errMsg = '⚠ Buluta yazılamadı: ' + adlar.join(', ');
+        if(typeof toast === 'function'){
+          toast(errMsg + ' — değişiklik yalnızca bu bilgisayarda duruyor.', 'danger');
+        }
+      }
+      else if(e&&e.code){
         if(e.code==='resource-exhausted'||e.message?.includes('quota'))
           errMsg='⚠ Firebase kota doldu';
         else if(e.code==='permission-denied')
@@ -12913,7 +12954,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '7.9.8';
+const APP_SURUM = '7.9.9';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
