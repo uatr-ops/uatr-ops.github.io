@@ -541,6 +541,25 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(0,198,255,0.12)
     </div>
     <div id="roster-ucus-uyari" style="margin-bottom:6px;"></div>
     <div class="roster-scroll" id="roster-wrap"></div>
+
+    <!-- ---------- GÜN NOTLARI ---------- -->
+    <div style="margin-top:12px;padding-top:11px;border-top:1px solid var(--border);">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:7px;">
+        <span style="font-size:0.74rem;font-weight:700;letter-spacing:.6px;color:var(--warning);">📝 GÜN NOTLARI</span>
+        <span style="font-size:0.72rem;color:var(--muted);">
+          Tablodaki not satırına tıkla, ya da buraya kısayolla yaz:
+          <b>06.12 IGA</b> · <b>06 IGA</b> · <b>08/12 SAW</b> · <b>0812 LTFJ</b>
+        </span>
+        <span id="rnot-secim-bilgi" style="margin-left:auto;font-size:0.74rem;color:var(--accent);font-weight:700;"></span>
+        <button class="btn btn-outline btn-sm" onclick="rnotSeciliyeNot()">Seçili günlere not</button>
+      </div>
+      <div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;">
+        <textarea id="rnot-hizli" rows="2" placeholder="06.12 IGA&#10;08/12 SAW — ikinci uçak"
+          style="flex:1;min-width:260px;padding:8px 11px;border-radius:7px;border:1px solid var(--border);
+                 background:var(--surface2);color:var(--text);font-size:0.86rem;resize:vertical;"></textarea>
+        <button class="btn btn-primary btn-sm" onclick="rnotHizliKaydet()">💾 Not Ekle</button>
+      </div>
+    </div>
   </div>
 
 </div>
@@ -917,8 +936,59 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(0,198,255,0.12)
 <!-- VERİ -->
 <div class="page" id="page-transfer">
 
-  <!-- ============ FIRMA VE UCAK EVRAK GUNCELLEME ============ -->
-  <div class="card">
+  <!-- ============ 1) UCUS AKTARIMI ============ -->
+<div class="card">
+    <div class="card-title">📊 Google Sheets'ten Uçuş Aktar</div>
+    <p style="font-size:0.8rem;color:var(--muted);margin-bottom:12px;">
+      Uçuşlar FLIGHT WATCH 2026'dan, giriş yaptığınız hesapla güvenli bağlantı üzerinden çekilir; adres girmeniz gerekmez.<br>
+      Saat UTC+3'e çevrilir. TECH tespiti otomatik yapılır (5 saat kural). Bugünden eski tarihler atlanır.
+    </p>
+    <div style="display:flex;gap:8px;margin-bottom:10px;">
+      <input type="hidden" id="gs-link">
+      <button class="btn btn-primary" onclick="gsSyncBaslat()">📥 Aktar</button>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+      <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:0.82rem;color:var(--muted);">
+        <input type="checkbox" id="gs-oto-cb" onchange="gsOtoToggle(this)" style="accent-color:var(--accent);cursor:pointer;">
+        Saat başı otomatik senkronizasyon
+      </label>
+      <span id="gs-oto-durum" style="font-size:0.75rem;color:var(--muted);"></span>
+    </div>
+    <div id="gs-durum" style="font-size:0.82rem;color:var(--muted);min-height:20px;"></div>
+    <div id="gs-onizleme" style="margin-top:10px;display:none;">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+        <input type="checkbox" id="gs-select-all" checked onchange="gsTumSecToggle(this)" style="accent-color:var(--accent);width:14px;height:14px;cursor:pointer;">
+        <span style="font-size:0.75rem;font-weight:700;color:var(--accent);letter-spacing:1px;">ÖNİZLEME — Aktarılacak Uçuşlar</span>
+      </div>
+      <div id="gs-onizleme-liste" style="max-height:300px;overflow-y:auto;"></div>
+      <div style="display:flex;gap:8px;margin-top:10px;">
+        <button class="btn btn-success" onclick="gsOnaylaVeEkle()">✅ Onayla ve Ekle</button>
+        <button class="btn btn-outline" onclick="gsIptal()">İptal</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 2) VARDIYA AKTARIMI ============ -->
+<div class="card" style="margin-bottom:14px;">
+    <div class="card-title" style="display:flex;align-items:center;justify-content:space-between;">
+      <span>📋 Turkey Roster — Google Sheets'ten Vardiya Aktar</span>
+    </div>
+    <p style="font-size:0.8rem;color:var(--muted);margin-bottom:10px;">
+      Vardiyalar Turkey Roster tablosundan (CALISMA PROGRAMI 2026), giriş yaptığınız hesapla güvenli bağlantı üzerinden çekilir; adres girmeniz gerekmez.
+    </p>
+    <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+      <button class="btn btn-primary" onclick="rosterGSSyncBaslat()">📥 Vardiyaları Çek</button>
+    </div>
+    <label style="display:flex;align-items:center;gap:7px;font-size:0.78rem;color:var(--muted);margin-bottom:8px;cursor:pointer;user-select:none;">
+      <input type="checkbox" id="roster-gs-gecmis" style="width:15px;height:15px;cursor:pointer;">
+      Geçmiş tarihleri de güncelle <span style="opacity:0.7">(kapalıyken sadece bugün ve sonrası yazılır)</span>
+    </label>
+    <div id="roster-gs-durum" style="font-size:0.82rem;min-height:18px;"></div>
+    <div id="roster-gs-onizleme" style="display:none;margin-top:10px;"></div>
+  </div>
+
+  <!-- ============ 3) FIRMA VE UCAK EVRAKLARI ============ -->
+<div class="card">
     <div class="card-title">📄 FIRMA VE UCAKLARIN VERILERINI GUNCELLE</div>
     <p style="font-size:0.8rem;color:var(--muted);margin-bottom:10px;">
       Firma ve uçak evraklarının geçerlilik tarihlerini içeren <strong>.xlsx</strong> dosyalarını yükleyin.
@@ -966,73 +1036,6 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(0,198,255,0.12)
       </div>
     </div>
   </div>
-
-  <div class="card">
-    <div class="card-title">📤 Verileri Dışa Aktar</div>
-    <p style="font-size:0.8rem;color:var(--muted);margin-bottom:10px;">Tüm verilerini <strong>.json</strong> dosyasına indirir.</p>
-    <div class="btn-row"><button class="btn btn-success" onclick="disaAktar()">📥 JSON İndir</button></div>
-  </div>
-  <div class="card">
-    <div class="card-title">📥 Verileri İçe Aktar</div>
-    <div class="transfer-box" onclick="document.getElementById('import-input').click()">
-      <div style="font-size:1.6rem;margin-bottom:5px;">📂</div>
-      <div style="font-weight:700;font-size:0.85rem;">Tıkla veya dosya seç</div>
-    </div>
-    <input type="file" id="import-input" accept=".json" style="display:none" onchange="iceAktar(this)">
-  </div>
-  <div class="card" style="margin-bottom:14px;">
-    <div class="card-title" style="display:flex;align-items:center;justify-content:space-between;">
-      <span>📋 Turkey Roster — Google Sheets'ten Vardiya Aktar</span>
-    </div>
-    <p style="font-size:0.8rem;color:var(--muted);margin-bottom:10px;">
-      Vardiyalar Turkey Roster tablosundan (CALISMA PROGRAMI 2026), giriş yaptığınız hesapla güvenli bağlantı üzerinden çekilir; adres girmeniz gerekmez.
-    </p>
-    <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
-      <button class="btn btn-primary" onclick="rosterGSSyncBaslat()">📥 Vardiyaları Çek</button>
-    </div>
-    <label style="display:flex;align-items:center;gap:7px;font-size:0.78rem;color:var(--muted);margin-bottom:8px;cursor:pointer;user-select:none;">
-      <input type="checkbox" id="roster-gs-gecmis" style="width:15px;height:15px;cursor:pointer;">
-      Geçmiş tarihleri de güncelle <span style="opacity:0.7">(kapalıyken sadece bugün ve sonrası yazılır)</span>
-    </label>
-    <div id="roster-gs-durum" style="font-size:0.82rem;min-height:18px;"></div>
-    <div id="roster-gs-onizleme" style="display:none;margin-top:10px;"></div>
-  </div>
-
-  <div class="card">
-    <div class="card-title">📊 Google Sheets'ten Uçuş Aktar</div>
-    <p style="font-size:0.8rem;color:var(--muted);margin-bottom:12px;">
-      Uçuşlar FLIGHT WATCH 2026'dan, giriş yaptığınız hesapla güvenli bağlantı üzerinden çekilir; adres girmeniz gerekmez.<br>
-      Saat UTC+3'e çevrilir. TECH tespiti otomatik yapılır (5 saat kural). Bugünden eski tarihler atlanır.
-    </p>
-    <div style="display:flex;gap:8px;margin-bottom:10px;">
-      <input type="hidden" id="gs-link">
-      <button class="btn btn-primary" onclick="gsSyncBaslat()">📥 Aktar</button>
-    </div>
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
-      <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:0.82rem;color:var(--muted);">
-        <input type="checkbox" id="gs-oto-cb" onchange="gsOtoToggle(this)" style="accent-color:var(--accent);cursor:pointer;">
-        Saat başı otomatik senkronizasyon
-      </label>
-      <span id="gs-oto-durum" style="font-size:0.75rem;color:var(--muted);"></span>
-    </div>
-    <div id="gs-durum" style="font-size:0.82rem;color:var(--muted);min-height:20px;"></div>
-    <div id="gs-onizleme" style="margin-top:10px;display:none;">
-      <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
-        <input type="checkbox" id="gs-select-all" checked onchange="gsTumSecToggle(this)" style="accent-color:var(--accent);width:14px;height:14px;cursor:pointer;">
-        <span style="font-size:0.75rem;font-weight:700;color:var(--accent);letter-spacing:1px;">ÖNİZLEME — Aktarılacak Uçuşlar</span>
-      </div>
-      <div id="gs-onizleme-liste" style="max-height:300px;overflow-y:auto;"></div>
-      <div style="display:flex;gap:8px;margin-top:10px;">
-        <button class="btn btn-success" onclick="gsOnaylaVeEkle()">✅ Onayla ve Ekle</button>
-        <button class="btn btn-outline" onclick="gsIptal()">İptal</button>
-      </div>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="card-title">🗑️ Tehlikeli Bölge</div>
-    <div class="btn-row"><button class="btn btn-danger" onclick="tumVerileriSil()">⚠️ Tüm Verileri Sil</button></div>
-  </div>
 </div>
 
 <!-- ISLEM KAYDI -->
@@ -1044,8 +1047,9 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(0,198,255,0.12)
       Kayıtlar Firebase'de tutulur; hangi bilgisayardan girilirse girilsin aynı listeyi görürsünüz.
     </p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
-      <input type="text" id="log-ara" placeholder="Kullanıcı, kayıt adı, işlem ara…" oninput="logCiz()"
-        style="flex:1;min-width:200px;padding:8px 11px;border-radius:7px;border:1px solid var(--border);
+      <input type="text" id="log-ara" placeholder="Tescil, UATR, kişi, kayıt adı ara — örn. N811TM" oninput="logCiz()"
+        title="Yazdığın metni içeren DEĞİŞİKLİKLER listelenir; aynı kayıttaki ilgisiz satırlar gizlenir."
+        style="flex:1;min-width:230px;padding:8px 11px;border-radius:7px;border:1px solid var(--border);
                background:var(--surface2);color:var(--text);font-size:0.84rem;">
       <select id="log-kullanici" onchange="logCiz()"
         style="padding:8px 11px;border-radius:7px;border:1px solid var(--border);
@@ -1060,6 +1064,8 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(0,198,255,0.12)
       <input type="date" id="log-tarih" onchange="logCiz()"
         style="padding:8px 11px;border-radius:7px;border:1px solid var(--border);
                background:var(--surface2);color:var(--text);font-size:0.84rem;">
+      <button class="btn btn-outline" onclick="logHepsiniAc(true)">▼ Hepsini aç</button>
+      <button class="btn btn-outline" onclick="logHepsiniAc(false)">▲ Hepsini kapat</button>
       <button class="btn btn-outline" onclick="logYenile()">🔄 Yenile</button>
     </div>
     <div id="log-durum" style="font-size:0.82rem;color:var(--muted);margin-bottom:8px;"></div>
@@ -1074,6 +1080,7 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(0,198,255,0.12)
     <button class="sub-tab-btn active" id="stab-tarih" onclick="showSubTab('tarih')">⚙️ Tarih & Saat</button>
     <button class="sub-tab-btn" id="stab-havalimanlar" onclick="showSubTab('havalimanlar')">🏢 Havalimanları</button>
     <button class="sub-tab-btn" id="stab-vardiyalar" onclick="showSubTab('vardiyalar')">⏰ Vardiya Tanımları</button>
+    <button class="sub-tab-btn" id="stab-yedek" onclick="showSubTab('yedek')">💾 Yedek & Veri</button>
   </div>
 
   <!-- Tarih & Saat -->
@@ -1152,6 +1159,45 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(0,198,255,0.12)
       <div id="vardiya-tanim-list2"></div>
     </div>
   </div>
+
+  <!-- Yedek & Veri -->
+  <div id="sub-yedek" style="display:none">
+    <div class="card">
+      <div class="card-title">📤 Verileri Dışa Aktar</div>
+      <p style="font-size:0.8rem;color:var(--muted);margin-bottom:10px;">
+        Personel, uçuş, vardiya, kart, CHECKLIST ve evrak verilerinin tamamını tek bir
+        <strong>.json</strong> dosyası olarak bilgisayarına indirir. Yedek almak için budur.
+      </p>
+      <div class="btn-row"><button class="btn btn-success" onclick="disaAktar()">📥 JSON İndir</button></div>
+    </div>
+    <div class="card">
+      <div class="card-title">📥 Verileri İçe Aktar</div>
+      <p style="font-size:0.8rem;color:var(--muted);margin-bottom:10px;">
+        Daha önce indirdiğin <strong>.json</strong> yedeğini geri yükler.
+        <strong style="color:var(--warning);">Dikkat:</strong> yüklenen dosya mevcut verilerin
+        <strong>üzerine yazar</strong>; şu an sistemde olan kayıtlar silinir. Öncesinde dışa aktar.
+      </p>
+      <div class="transfer-box" onclick="document.getElementById('import-input').click()">
+        <div style="font-size:1.6rem;margin-bottom:5px;">📂</div>
+        <div style="font-weight:700;font-size:0.85rem;">Tıkla veya dosya seç</div>
+      </div>
+      <input type="file" id="import-input" accept=".json" style="display:none" onchange="iceAktar(this)">
+    </div>
+    <!-- Yalnizca yonetici gorur: uatr_ayar/genel -> yoneticiler listesi -->
+    <div class="card" data-yonetici style="display:none;border-color:var(--danger);">
+      <div class="card-title">🗑️ Tehlikeli Bölge</div>
+      <p style="font-size:0.8rem;color:var(--muted);margin-bottom:10px;">
+        Buluttaki tüm kayıtları siler ve geri alınamaz. Yalnızca yönetici hesabı görür.
+      </p>
+      <div class="btn-row"><button class="btn btn-danger" onclick="tumVerileriSil()">⚠️ Tüm Verileri Sil</button></div>
+    </div>
+    <div class="card" data-yonetici-yok style="display:none;">
+      <div class="card-title">🔒 Veri Silme</div>
+      <p style="font-size:0.8rem;color:var(--muted);margin:0;">
+        Toplu veri silme yetkisi yalnızca yöneticidedir.
+      </p>
+    </div>
+  </div>
 </div>
 
 </main>
@@ -1199,14 +1245,31 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(0,198,255,0.12)
     <div class="qa-panel" id="rm-options"></div>
     <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);">
       <div style="font-size:0.7rem;color:var(--muted);margin-bottom:6px;">Manuel saat gir:</div>
-      <div style="display:flex;gap:6px;align-items:center;">
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
         <input type="text" placeholder="SS:DD" id="rm-bas" style="width:110px;">
         <span style="color:var(--muted)">—</span>
         <input type="text" placeholder="SS:DD" id="rm-bit" style="width:110px;">
-        <button class="btn btn-primary btn-sm" onclick="rosterManuelKaydet()">Kaydet</button>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:0.78rem;color:var(--muted);margin-left:4px;">
+          <input type="checkbox" id="rm-fm-cb" onchange="rosterFazlaMesaiToggle()"
+                 style="accent-color:var(--warning);width:15px;height:15px;cursor:pointer;">
+          ⏱ Fazla Mesai Ekle
+        </label>
+      </div>
+      <!-- Fazla mesai — yalnizca kutucuk isaretliyken gorunur -->
+      <div id="rm-fm-alani" style="display:none;margin-top:8px;padding:9px 11px;border:1px dashed var(--warning);border-radius:7px;">
+        <div style="font-size:0.7rem;color:var(--warning);margin-bottom:6px;letter-spacing:.4px;">FAZLA MESAİ</div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <input type="text" placeholder="SS:DD" id="rm-fm-bas" oninput="rosterFazlaMesaiSure()" style="width:110px;">
+          <span style="color:var(--muted)">—</span>
+          <input type="text" placeholder="SS:DD" id="rm-fm-bit" oninput="rosterFazlaMesaiSure()" style="width:110px;">
+          <span id="rm-fm-sure" style="font-size:0.74rem;color:var(--muted);font-family:'Noto Sans Mono',monospace;"></span>
+        </div>
+        <input type="text" id="rm-fm-not" placeholder="Not (yalnızca bu pencerede görünür)"
+               style="margin-top:7px;width:100%;font-size:0.82rem;">
       </div>
     </div>
     <div class="btn-row" style="margin-top:8px;">
+      <button class="btn btn-primary btn-sm" onclick="rosterManuelKaydet()">💾 Kaydet</button>
       <button class="btn btn-danger btn-sm" id="rm-sil-btn" onclick="rosterSil()" style="display:none">🗑️ Sil</button>
       <button class="btn btn-outline btn-sm" onclick="closeModal('roster-modal')">Kapat</button>
     </div>
@@ -1214,7 +1277,7 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(0,198,255,0.12)
 </div>
 
 <!-- Tek tık uçuş özeti popup -->
-<div id="ucus-popup" style="display:none;position:fixed;z-index:9999;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:10px 14px;min-width:220px;max-width:300px;box-shadow:0 8px 32px rgba(0,0,0,0.5);pointer-events:none;"></div>
+<div id="ucus-popup" style="display:none;position:fixed;z-index:9999;background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:14px 18px;min-width:300px;max-width:420px;box-shadow:0 10px 38px rgba(0,0,0,0.55);pointer-events:none;"></div>
 <div id="warn-popup" style="display:none;position:fixed;z-index:10000;background:#1a0a00;border:2px solid var(--warning);border-radius:10px;padding:10px 14px;min-width:220px;max-width:320px;box-shadow:0 8px 32px rgba(255,184,0,0.3);pointer-events:none;white-space:pre-line;font-size:0.75rem;color:var(--warning);line-height:1.5;"></div>
 </div>
 
@@ -1544,6 +1607,8 @@ function invalidateCache(){_conflictCache.clear();_tamponCache.clear();_opZamanC
 let P=[{"id": "1772973804275", "ad": "EREN", "soyad": "DOGAN", "tel": "05392204387", "kisaltma": "EREN", "rol": "normal", "kisitliICAO": null, "unvan": "Operasyon Şefi", "oncelik": 1, "kartBas": "", "kartBit": "", "kartSure": 0}, {"id": "1772973819158", "ad": "TOLGA", "soyad": "AKBAS", "tel": "", "kisaltma": "TOL", "rol": "ofis", "kisitliICAO": null, "unvan": "OCC Sorumlusu", "oncelik": -1}, {"id": "1772973829139", "ad": "YUSRA", "soyad": "NALBANT", "tel": "", "kisaltma": "YUS", "unvan": "Operasyon Spv", "oncelik": 2, "rol": "normal", "kisitliICAO": null, "kartBas": "", "kartBit": "", "kartSure": 0}, {"id": "1772973834595", "ad": "DURUKAN", "soyad": "KOSAR", "tel": "", "kisaltma": "DURU", "unvan": "Operasyon Spv", "oncelik": 2, "rol": "normal", "kisitliICAO": null, "kartBas": "", "kartBit": "", "kartSure": 0}, {"id": "1772982530064", "ad": "NILGUN", "soyad": "SEVDI", "kisaltma": "NIL", "tel": "", "rol": "normal", "kisitliICAO": null, "unvan": "Operasyon Spv", "oncelik": 2, "kartBas": "", "kartBit": "", "kartSure": 0}, {"id": "1773080013582", "ad": "ENGIN", "soyad": "DARICILI", "kisaltma": "ENG", "tel": "", "unvan": "Operasyon Spv", "oncelik": 2, "rol": "kisitli", "kisitliICAO": "LTAC", "kartBas": "", "kartBit": "", "kartSure": 0}];
 let V=[{"id": "1772982424163", "personelId": "1772973819158", "tarih": "2026-03-09", "tip": "status", "statusCode": "OFF"}, {"id": "1772982450963", "personelId": "1772973834595", "tarih": "2026-03-09", "tip": "status", "statusCode": "Y"}, {"id": "1772982937607", "personelId": "1772973804275", "tarih": "2026-03-09", "tip": "tanim", "tanimId": "vt1", "baslangic": "06:00", "bitis": "15:00"}, {"id": "1772982949595", "personelId": "1772973829139", "tarih": "2026-03-09", "tip": "tanim", "tanimId": "vt3", "baslangic": "17:30", "bitis": "01:30"}, {"id": "1772983298576", "personelId": "1772973804275", "tarih": "2026-03-10", "tip": "tanim", "tanimId": "vt1", "baslangic": "06:00", "bitis": "15:00"}, {"id": "1772984798544", "personelId": "1772982530064", "tarih": "2026-03-10", "tip": "manuel", "baslangic": "05:00", "bitis": "14:00"}, {"id": "17729903772220.6358512408048862", "personelId": "1772973804275", "tarih": "2026-03-13", "tip": "tanim", "tanimId": "vt1", "baslangic": "06:00", "bitis": "15:00"}, {"id": "17729903823470.964730452105817", "personelId": "1772973804275", "tarih": "2026-03-15", "tip": "status", "statusCode": "OFF"}, {"id": "17730390363160.9289117548671926", "personelId": "1772973819158", "tarih": "2026-03-12", "tip": "tanim", "tanimId": "vt2", "baslangic": "09:00", "bitis": "18:00"}, {"id": "17730797365390.9624793615588474", "personelId": "1772973804275", "tarih": "2026-03-14", "tip": "tanim", "tanimId": "vt3", "baslangic": "17:30", "bitis": "01:30"}, {"id": "17730797386140.9869289769504473", "personelId": "1772973804275", "tarih": "2026-03-16", "tip": "status", "statusCode": "OFF"}, {"id": "17730797607470.6271484300781244", "personelId": "1772973819158", "tarih": "2026-03-10", "tip": "tanim", "tanimId": "vt2", "baslangic": "09:00", "bitis": "18:00"}, {"id": "17730797629940.5389265837546987", "personelId": "1772973819158", "tarih": "2026-03-13", "tip": "tanim", "tanimId": "vt2", "baslangic": "09:00", "bitis": "18:00"}, {"id": "17730797678270.8652990963201941", "personelId": "1772973819158", "tarih": "2026-03-14", "tip": "status", "statusCode": "OFF"}, {"id": "17730797682600.08480456557466409", "personelId": "1772973819158", "tarih": "2026-03-15", "tip": "status", "statusCode": "OFF"}, {"id": "17730798487170.872929086276459", "personelId": "1772973829139", "tarih": "2026-03-10", "tip": "tanim", "tanimId": "vt3", "baslangic": "17:30", "bitis": "01:30"}, {"id": "17730798505990.8899465332033959", "personelId": "1772973829139", "tarih": "2026-03-11", "tip": "status", "statusCode": "OFF"}, {"id": "17730798628220.04234903323212402", "personelId": "1772973829139", "tarih": "2026-03-13", "tip": "tanim", "tanimId": "vt2", "baslangic": "09:00", "bitis": "18:00"}, {"id": "17730798650950.19294034597340737", "personelId": "1772973829139", "tarih": "2026-03-15", "tip": "status", "statusCode": "OFF"}, {"id": "17730798894350.3788605322343074", "personelId": "1772973834595", "tarih": "2026-03-10", "tip": "status", "statusCode": "Y"}, {"id": "17730798899800.2668069839800763", "personelId": "1772973834595", "tarih": "2026-03-11", "tip": "status", "statusCode": "Y"}, {"id": "17730798905910.11200395919857709", "personelId": "1772973834595", "tarih": "2026-03-12", "tip": "status", "statusCode": "Y"}, {"id": "17730798962960.27354744907679696", "personelId": "1772973834595", "tarih": "2026-03-13", "tip": "status", "statusCode": "OFF"}, {"id": "17730798967280.6490190565435513", "personelId": "1772973834595", "tarih": "2026-03-14", "tip": "status", "statusCode": "OFF"}, {"id": "17730798988330.5130242832623728", "personelId": "1772973834595", "tarih": "2026-03-15", "tip": "tanim", "tanimId": "vt2", "baslangic": "09:00", "bitis": "18:00"}, {"id": "1773080134391", "personelId": "1772982530064", "tarih": "2026-03-13", "tip": "tanim", "tanimId": "vt3", "baslangic": "17:30", "bitis": "01:30"}, {"id": "17730802182190.15881920091059087", "personelId": "1772982530064", "tarih": "2026-03-15", "tip": "status", "statusCode": "OFF"}, {"id": "17730802390970.8019511556164777", "personelId": "1773080013582", "tarih": "2026-03-09", "tip": "tanim", "tanimId": "vt2", "baslangic": "09:00", "bitis": "18:00"}, {"id": "17730802421660.4736546924719801", "personelId": "1773080013582", "tarih": "2026-03-10", "tip": "status", "statusCode": "OFF"}, {"id": "17730802456390.2890030624732003", "personelId": "1773080013582", "tarih": "2026-03-12", "tip": "tanim", "tanimId": "vt3", "baslangic": "17:30", "bitis": "01:30"}, {"id": "17730802663770.14775404996721986", "personelId": "1773080013582", "tarih": "2026-03-11", "tip": "tanim", "tanimId": "vt3", "baslangic": "17:30", "bitis": "01:30"}, {"id": "17730802698620.16589264868366893", "personelId": "1773080013582", "tarih": "2026-03-13", "tip": "status", "statusCode": "OFF"}, {"id": "17730802711250.26459589651478876", "personelId": "1773080013582", "tarih": "2026-03-14", "tip": "status", "statusCode": "OFF"}, {"id": "17730802894640.06359470309130222", "personelId": "1773080013582", "tarih": "2026-03-15", "tip": "tanim", "tanimId": "vt3", "baslangic": "17:30", "bitis": "01:30"}, {"id": "1773090352439", "personelId": "1772973819158", "tarih": "2026-03-17", "tip": "tanim", "tanimId": "vt2", "baslangic": "09:00", "bitis": "18:00"}, {"id": "17730972689450.38012025109688885", "personelId": "1772973829139", "tarih": "2026-03-19", "tip": "tanim", "tanimId": "vt2", "baslangic": "09:00", "bitis": "18:00"}, {"id": "17730994150380.38028393532401783", "personelId": "1772982530064", "tarih": "2026-03-19", "tip": "tanim", "tanimId": "vt3", "baslangic": "17:30", "bitis": "01:30"}, {"id": "17731006648450.09796991369160657", "personelId": "1772973834595", "tarih": "2026-03-20", "tip": "tanim", "tanimId": "vt1", "baslangic": "06:00", "bitis": "15:00"}, {"id": "17731016390040.7865679111567269", "personelId": "1772982530064", "tarih": "2026-03-17", "tip": "tanim", "tanimId": "vt3", "baslangic": "17:30", "bitis": "01:30"}, {"id": "17731016640170.8279838037210299", "personelId": "1772973834595", "tarih": "2026-03-19", "tip": "tanim", "tanimId": "vt3", "baslangic": "17:30", "bitis": "01:30"}, {"id": "1773102308993", "personelId": "1772973819158", "tarih": "2026-03-21", "tip": "tanim", "tanimId": "vt2", "baslangic": "09:00", "bitis": "18:00"}, {"id": "1773103251986", "personelId": "1772982530064", "tarih": "2026-03-24", "tip": "tanim", "tanimId": "vt2", "baslangic": "09:00", "bitis": "18:00"}, {"id": "1773103511353", "personelId": "1772982530064", "tarih": "2026-03-23", "tip": "tanim", "tanimId": "vt2", "baslangic": "09:00", "bitis": "18:00"}, {"id": "1773103601665", "personelId": "1772973829139", "tarih": "2026-03-24", "tip": "status", "statusCode": "OFF"}, {"id": "1773103606000", "personelId": "1772973834595", "tarih": "2026-03-23", "tip": "status", "statusCode": "OFF"}, {"id": "1773103690189", "personelId": "1772973834595", "tarih": "2026-03-22", "tip": "tanim", "tanimId": "vt3", "baslangic": "17:30", "bitis": "01:30"}, {"id": "1773103704157", "personelId": "1772973829139", "tarih": "2026-03-23", "tip": "tanim", "tanimId": "vt3", "baslangic": "17:30", "bitis": "01:30"}, {"id": "1773104386708", "personelId": "1772973829139", "tarih": "2026-03-18", "tip": "status", "statusCode": "OFF"}, {"id": "1773104408157", "personelId": "1772973819158", "tarih": "2026-03-18", "tip": "tanim", "tanimId": "vt2", "baslangic": "09:00", "bitis": "18:00"}, {"id": "1773104428232", "personelId": "1772982530064", "tarih": "2026-03-18", "tip": "tanim", "tanimId": "vt3", "baslangic": "17:30", "bitis": "01:30"}, {"id": "1773104499325", "personelId": "1772982530064", "tarih": "2026-03-22", "tip": "status", "statusCode": "OFF"}, {"id": "1773104503081", "personelId": "1772973829139", "tarih": "2026-03-22", "tip": "tanim", "tanimId": "vt2", "baslangic": "09:00", "bitis": "18:00"}, {"id": "1773123932863", "personelId": "1772973834595", "tarih": "2026-03-18", "tip": "tanim", "tanimId": "vt2", "baslangic": "09:00", "bitis": "18:00"}, {"id": "1773126986615", "personelId": "1772973829139", "tarih": "2026-03-20", "tip": "status", "statusCode": "OFF"}, {"id": "1773127581904", "personelId": "1772973819158", "tarih": "2026-03-20", "tip": "tanim", "tanimId": "vt1", "baslangic": "06:00", "bitis": "15:00"}, {"id": "1773127593091", "personelId": "1772982530064", "tarih": "2026-03-20", "tip": "tanim", "tanimId": "vt1", "baslangic": "06:00", "bitis": "15:00"}, {"id": "1773127632415", "personelId": "1772973829139", "tarih": "2026-03-21", "tip": "status", "statusCode": "OFF"}, {"id": "1773127651831", "personelId": "1772982530064", "tarih": "2026-03-21", "tip": "tanim", "tanimId": "vt2", "baslangic": "09:00", "bitis": "18:00"}, {"id": "1773135590460", "personelId": "1772973834595", "tarih": "2026-03-17", "tip": "tanim", "tanimId": "vt1", "baslangic": "06:00", "bitis": "15:00"}, {"id": "17732256517560.985752020694222", "personelId": "1772973804275", "tarih": "2026-03-11", "tip": "tanim", "tanimId": "vt1", "baslangic": "06:00", "bitis": "15:00"}, {"id": "17732256979030.2431819557069549", "personelId": "1772973819158", "tarih": "2026-03-11", "tip": "tanim", "tanimId": "vt2", "baslangic": "09:00", "bitis": "18:00"}, {"id": "17732257109150.26181523444004573", "personelId": "1772973829139", "tarih": "2026-03-12", "tip": "tanim", "tanimId": "vt2", "baslangic": "09:00", "bitis": "18:00"}, {"id": "17732257116120.7629793581629357", "personelId": "1772973829139", "tarih": "2026-03-14", "tip": "tanim", "tanimId": "vt2", "baslangic": "09:00", "bitis": "18:00"}, {"id": "17732257237590.9515150253311434", "personelId": "1772982530064", "tarih": "2026-03-09", "tip": "tanim", "tanimId": "vt2", "baslangic": "09:00", "bitis": "18:00"}, {"id": "1773225730050", "personelId": "1772982530064", "tarih": "2026-03-12", "tip": "status", "statusCode": "R"}, {"id": "1773225749158", "personelId": "1772982530064", "tarih": "2026-03-14", "tip": "status", "statusCode": "OFF"}, {"id": "1773225751362", "personelId": "1772982530064", "tarih": "2026-03-16", "tip": "status", "statusCode": "OFF"}, {"id": "1773226524566", "personelId": "1772982530064", "tarih": "2026-03-11", "tip": "status", "statusCode": "R"}, {"id": "1773267691826", "personelId": "1772973804275", "tarih": "2026-03-12", "tip": "manuel", "baslangic": "01:00", "bitis": "09:00"}, {"id": "17732682405890.42277570517496477", "personelId": "1772973819158", "tarih": "2026-03-16", "tip": "tanim", "tanimId": "vt2", "baslangic": "09:00", "bitis": "18:00"}, {"id": "17732682454500.48123119417886473", "personelId": "1772973829139", "tarih": "2026-03-16", "tip": "manuel", "baslangic": "01:00", "bitis": "09:00"}, {"id": "17732682602460.43977423041023345", "personelId": "1772973834595", "tarih": "2026-03-16", "tip": "tanim", "tanimId": "vt2", "baslangic": "09:00", "bitis": "18:00"}, {"id": "17732682623810.912055363861473", "personelId": "1773080013582", "tarih": "2026-03-16", "tip": "tanim", "tanimId": "vt3", "baslangic": "17:30", "bitis": "01:30"}];
 let U=[{"id":"1773226455896","ucusNo":"T7888","havalimanıICAO":"LTBA","tip":"inis","tarih":"2026-03-12","saat":"01:55","sure":90,"pax":0,"ekip":3,"uatr":"5238","not":"","atananPersonelId":"1772973804275","_ltfmTamponIhlali":false},{"id":"1773226455897","ucusNo":"T7888","havalimanıICAO":"LTBA","tip":"kalkis","tarih":"2026-03-12","saat":"13:00","sure":120,"pax":4,"ekip":3,"uatr":"5238","not":"","atananPersonelId":"1772973829139","techPairId":null,"_ltfmTamponIhlali":false}];
+/* Roster gun notlari — { 'YYYY-MM-DD':[{id,metin,icao,kim,ts}] } */
+let RNOT={};
 let H=[{"id": "pre_0", "icao": "LTFM", "iata": "IST", "ad": "İstanbul Havalimanı", "sehir": "İstanbul"}, {"id": "pre_1", "icao": "LTBA", "iata": "ISL", "ad": "Atatürk Havalimanı", "sehir": "İstanbul"}, {"id": "pre_2", "icao": "LTAI", "iata": "AYT", "ad": "Antalya Havalimanı", "sehir": "Antalya"}, {"id": "pre_3", "icao": "LTAC", "iata": "ESB", "ad": "Esenboğa Havalimanı", "sehir": "Ankara"}, {"id": "pre_4", "icao": "LTBJ", "iata": "ADB", "ad": "Adnan Menderes", "sehir": "İzmir"}, {"id": "pre_5", "icao": "LTCG", "iata": "TZX", "ad": "Trabzon Havalimanı", "sehir": "Trabzon"}, {"id": "pre_6", "icao": "LTFE", "iata": "BJV", "ad": "Milas-Bodrum", "sehir": "Bodrum"}, {"id": "pre_7", "icao": "LTDB", "iata": "COV", "ad": "Çukurova Havalimanı", "sehir": "Adana"}, {"id": "pre_8", "icao": "LTAJ", "iata": "GZT", "ad": "Gaziantep Oğuzeli", "sehir": "Gaziantep"}, {"id": "pre_9", "icao": "LTCE", "iata": "ERZ", "ad": "Erzurum Havalimanı", "sehir": "Erzurum"}, {"id": "pre_10", "icao": "LTBS", "iata": "DLM", "ad": "Dalaman Havalimanı", "sehir": "Muğla"}, {"id": "pre_12", "icao": "LTFJ", "iata": "SAW", "ad": "Sabiha Gökçen", "sehir": "İstanbul"}, {"id": "pre_13", "icao": "LTCJ", "iata": "BAL", "ad": "Batman Havalimanı", "sehir": "Batman"}, {"id": "1772978310191", "icao": "LTAZ", "iata": "NAV", "ad": "Nevşehir Havalimanı", "sehir": "Nevşehir"}, {"id": "1773091167259", "icao": "LTAU", "iata": "ASR", "ad": "Kayseri Havalimanı", "sehir": "Kayseri"}];
 let VT=[{"id": "vt1", "ad": "6-15", "bas": "06:00", "bit": "15:00"}, {"id": "vt2", "ad": "9-18", "bas": "09:00", "bit": "18:00"}, {"id": "vt3", "ad": "17-01", "bas": "17:30", "bit": "01:30"}];
 let CFG={"dateFmt": "dmy", "ayFmt": "isim"};
@@ -1687,7 +1752,7 @@ function toggleCollapse(bodyId, arrowId){
   if(arrow) arrow.style.transform=open?'':'rotate(180deg)';
 }
 function showSubTab(name){
-  ['tarih','havalimanlar','vardiyalar'].forEach(n=>{
+  ['tarih','havalimanlar','vardiyalar','yedek'].forEach(n=>{
     const el=document.getElementById('sub-'+n);
     if(el) el.style.display=n===name?'block':'none';
     const btn=document.getElementById('stab-'+n);
@@ -1695,6 +1760,7 @@ function showSubTab(name){
   });
   if(name==='havalimanlar') renderAirportGrid2();
   if(name==='vardiyalar') renderVardiyaTanimList2();
+  if(name==='yedek' && typeof yoneticiAlanlariTazele==='function') yoneticiAlanlariTazele();
 }
 function havalimanıEkle2(){
   // Değerleri asıl input'lara kopyala ve ekle
@@ -1843,6 +1909,42 @@ function displayToISO(s){
     if(mm){
       const yyyy = ayYaziliMatch[3].length===2?'20'+ayYaziliMatch[3]:ayYaziliMatch[3];
       return `${yyyy}-${mm}-${dd}`;
+    }
+  }
+
+  /* ---- Ay adi HERHANGI bir sirada ve ayirac ne olursa olsun ----
+     Baska bir sayfadan kopyalanan tarihler cogu zaman su bicimde gelir:
+       06-Mar-2028 · May,05,2028 · May05, 2028 · 2028 Mar 06 · 6 MAR 28
+     Yukaridaki kalip bunlari yakalamaz; burada parcalara ayirip
+     ay adini nerede olursa olsun buluyoruz.                            */
+  if(/[A-Za-zÇĞİÖŞÜçğıöşü]/.test(s)){
+    const parcalar = s
+      .replace(/([0-9])([A-Za-zÇĞİÖŞÜçğıöşü])/g,'$1 $2')   /* 06Mar -> 06 Mar */
+      .replace(/([A-Za-zÇĞİÖŞÜçğıöşü])([0-9])/g,'$1 $2')   /* May05 -> May 05 */
+      .split(/[^0-9A-Za-zÇĞİÖŞÜçğıöşü]+/).filter(Boolean);
+    let ay = null; const sayilar = [];
+    parcalar.forEach(function(p){
+      if(/^\d+$/.test(p)){ sayilar.push(p); return; }
+      if(ay) return;
+      const t = p.toLowerCase()
+        .replace(/ş/g,'s').replace(/ğ/g,'g').replace(/ı/g,'i')
+        .replace(/ö/g,'o').replace(/ü/g,'u').replace(/ç/g,'c');
+      ay = AY_TR_MAP[t] || AY_EN_MAP[t] || AY_TR_MAP[t.substring(0,3)] || AY_EN_MAP[t.substring(0,3)] || null;
+    });
+    if(ay && sayilar.length){
+      let gun = '', yil = '';
+      if(sayilar.length === 1){
+        gun = sayilar[0]; yil = String(curY);
+      } else if(sayilar[0].length === 4){        /* 2028 Mar 06 */
+        yil = sayilar[0]; gun = sayilar[1];
+      } else {                                   /* 06 Mar 2028 · May 05 2028 */
+        gun = sayilar[0]; yil = sayilar[1];
+      }
+      if(yil.length <= 2) yil = '20' + yil.padStart(2,'0');
+      const g = parseInt(gun,10);
+      if(g >= 1 && g <= 31 && yil.length === 4){
+        return yil + '-' + ay + '-' + String(g).padStart(2,'0');
+      }
     }
   }
 
@@ -3186,6 +3288,207 @@ function gunDetay(ds){
 // ============================================================
 // ROSTER — Haftalık Görünüm (Pazartesi–Pazar, tüm yıl)
 // ============================================================
+/* ==================== ROSTER NOTLARI — MOTOR ====================
+   Gun hucresine not yazmak icin kisayol dili:
+     "06.12 IGA"  "06 IGA"  "08/12 saw"  "08,12 SAW"  "0812 ltfj"  "LTFJ"
+   Once tarih (varsa) sonra serbest metin okunur. Metnin icindeki
+   havalimani kodu (ICAO, IATA ya da takma ad) cozulup rozete donusur. */
+
+/* Havalimani takma adlari — kod tablosunda olmayan gunluk kullanim */
+var RNOT_TAKMA = { 'IGA':'LTFM', 'ISTANBUL':'LTFM', 'ATATURK':'LTBA', 'ATATÜRK':'LTBA',
+                   'SABIHA':'LTFJ', 'SABİHA':'LTFJ', 'SAW':'LTFJ', 'IST':'LTFM' };
+
+/* Metindeki havalimani kodunu ICAO ya cevirir; bulamazsa null */
+function rnotHavalimani(metin){
+  var kelimeler = String(metin||'').toUpperCase().match(/[A-ZÇĞİÖŞÜ0-9]{3,5}/g) || [];
+  for(var i=0;i<kelimeler.length;i++){
+    var k = kelimeler[i];
+    if(RNOT_TAKMA[k]) return RNOT_TAKMA[k];
+    if(typeof H !== 'undefined' && H){
+      for(var j=0;j<H.length;j++){
+        var h = H[j];
+        if(String(h.icao||'').toUpperCase() === k) return String(h.icao).toUpperCase();
+        if(String(h.iata||'').toUpperCase() === k) return String(h.icao||'').toUpperCase();
+      }
+    }
+    if(/^LT[A-Z]{2}$/.test(k)) return k;      /* tabloda yoksa bile Turk meydani */
+  }
+  return null;
+}
+
+/* "06.12 IGA" -> { iso:'2026-12-06', metin:'IGA' }  ·  tarih yoksa iso boş */
+function rnotSatirCoz(satir, varsayilanAy, varsayilanYil){
+  var t = String(satir||'').trim();
+  if(!t) return null;
+  var ay  = (varsayilanAy  === undefined || varsayilanAy  === null) ? CM : varsayilanAy;
+  var yil = (varsayilanYil === undefined || varsayilanYil === null) ? CY : varsayilanYil;
+  var iso = '', m;
+
+  function kur(y,a,g){
+    if(!(a>=1&&a<=12)||!(g>=1&&g<=31)) return '';
+    var d=new Date(y,a-1,g);
+    if(d.getFullYear()!==y||d.getMonth()!==a-1||d.getDate()!==g) return '';
+    return y+'-'+('0'+a).slice(-2)+'-'+('0'+g).slice(-2);
+  }
+  /* 08.12.2026 / 08-12-26 */
+  if((m = t.match(/^(\d{1,2})[.,\/\-](\d{1,2})[.,\/\-](\d{2,4})\s*(.*)$/))){
+    var y = +m[3]; if(y < 100) y += 2000;
+    iso = kur(y, +m[2], +m[1]); t = m[4];
+  }
+  /* 06.12 · 08/12 · 08,12 */
+  else if((m = t.match(/^(\d{1,2})[.,\/\-](\d{1,2})\s*(.*)$/))){
+    iso = kur(yil, +m[2], +m[1]); t = m[3];
+  }
+  /* 0812 — GGAA bitisik */
+  else if((m = t.match(/^(\d{2})(\d{2})\s+(.*)$/)) && +m[2] >= 1 && +m[2] <= 12){
+    iso = kur(yil, +m[2], +m[1]); t = m[3];
+  }
+  /* 06 IGA — yalnizca gun, icinde bulunulan ay */
+  else if((m = t.match(/^(\d{1,2})\s+(.*)$/))){
+    iso = kur(yil, ay + 1, +m[1]); t = m[2];
+  }
+  return { iso: iso, metin: String(t).trim() };
+}
+
+/* Bir gune not ekler */
+function rnotEkle(iso, metin){
+  if(!iso || !String(metin||'').trim()) return false;
+  if(!RNOT || typeof RNOT !== 'object') RNOT = {};
+  if(!Array.isArray(RNOT[iso])) RNOT[iso] = [];
+  RNOT[iso].push({
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2,6),
+    metin: String(metin).trim(),
+    icao: rnotHavalimani(metin) || '',
+    kim: (window._fbUser && typeof girisAdiKisa === 'function')
+           ? girisAdiKisa(window._fbUser.email || '') : '',
+    ts: Date.now()
+  });
+  return true;
+}
+
+function rnotSil(iso, id){
+  if(!RNOT || !Array.isArray(RNOT[iso])) return;
+  RNOT[iso] = RNOT[iso].filter(function(n){ return n.id !== id; });
+  if(!RNOT[iso].length) delete RNOT[iso];
+}
+
+function rnotVar(iso){ return !!(RNOT && Array.isArray(RNOT[iso]) && RNOT[iso].length); }
+
+function rnotOzet(iso){
+  if(!rnotVar(iso)) return '';
+  return RNOT[iso].map(function(n){ return n.icao || n.metin; }).join(' ');
+}
+
+function rnotIpucu(iso){
+  if(!rnotVar(iso)) return '';
+  return RNOT[iso].map(function(n){
+    return '• ' + n.metin + (n.kim ? '  (' + n.kim + ')' : '');
+  }).join('\n');
+}
+
+/* ---------- Hizli giris kutusu: cok satirli kisayol ---------- */
+function rnotHizliKaydet(){
+  var el = document.getElementById('rnot-hizli');
+  if(!el) return;
+  var satirlar = String(el.value||'').split(/[\n;]+/).map(function(x){ return x.trim(); }).filter(Boolean);
+  if(!satirlar.length){ toast('Not yazılmadı','danger'); return; }
+  var eklenen = 0, hatali = [];
+  satirlar.forEach(function(sat){
+    var c = rnotSatirCoz(sat);
+    if(!c || !c.iso || !c.metin){ hatali.push(sat); return; }
+    if(rnotEkle(c.iso, c.metin)) eklenen++;
+  });
+  if(eklenen){ save(); el.value=''; renderRoster(); renderAll(); }
+  if(hatali.length) toast(hatali.length + ' satır anlaşılmadı: ' + hatali[0], 'warning');
+  else if(eklenen) toast(eklenen + ' not eklendi 📝', 'success');
+}
+
+/* ---------- Gun hucresi: tek tik = goster/ekle ---------- */
+var _rnotSecili = [];     /* cok gunlu secim */
+
+function rnotHucreTik(ev, iso){
+  if(ev && (ev.shiftKey || ev.ctrlKey || ev.metaKey)){
+    var i = _rnotSecili.indexOf(iso);
+    if(i >= 0) _rnotSecili.splice(i,1); else _rnotSecili.push(iso);
+    rnotSecimBoya();
+    return;
+  }
+  _rnotSecili = [iso];
+  rnotSecimBoya();
+  rnotPencereAc([iso]);
+}
+
+/* Secili gun araligina tek seferde not — "4-7 Aralik" gibi */
+function rnotSeciliyeNot(){
+  if(!_rnotSecili.length){ toast('Önce gün seç (Shift ya da Ctrl ile çoklu)','danger'); return; }
+  rnotPencereAc(_rnotSecili.slice().sort());
+}
+
+function rnotSecimBoya(){
+  document.querySelectorAll('td.rnot-cell').forEach(function(td){
+    var se = _rnotSecili.indexOf(td.getAttribute('data-ds')) >= 0;
+    td.style.outline = se ? '2px solid var(--accent)' : '';
+    td.style.outlineOffset = se ? '-2px' : '';
+  });
+  var b = document.getElementById('rnot-secim-bilgi');
+  if(b) b.textContent = _rnotSecili.length > 1 ? (_rnotSecili.length + ' gün seçili') : '';
+}
+
+function rnotPencereAc(gunler){
+  if(!gunler || !gunler.length) return;
+  var cokMu = gunler.length > 1;
+  var baslik = cokMu
+    ? (fmtDate(gunler[0]) + ' – ' + fmtDate(gunler[gunler.length-1]) + '  (' + gunler.length + ' gün)')
+    : fmtDate(gunler[0]);
+
+  var mevcut = '';
+  gunler.forEach(function(iso){
+    if(!rnotVar(iso)) return;
+    mevcut += '<div style="margin-bottom:7px;">' +
+      '<div style="font-size:0.72rem;color:var(--muted);margin-bottom:3px;">' + fmtDate(iso) + '</div>' +
+      RNOT[iso].map(function(n){
+        return '<div style="display:flex;align-items:center;gap:8px;padding:5px 9px;background:var(--surface2);' +
+               'border-radius:6px;margin-bottom:4px;">' +
+               (n.icao ? '<span style="font-family:\'Noto Sans Mono\',monospace;font-weight:700;font-size:0.78rem;color:' +
+                         (typeof icaoRenk==='function'?icaoRenk(n.icao):'var(--accent)') + ';">' + n.icao + '</span>' : '') +
+               '<span style="flex:1;font-size:0.85rem;">' + tkEsc(n.metin) + '</span>' +
+               (n.kim ? '<span style="font-size:0.7rem;color:var(--muted);">' + tkEsc(n.kim) + '</span>' : '') +
+               '<button onclick="rnotSilVeCiz(\'' + iso + '\',\'' + n.id + '\')" ' +
+               'style="border:1px solid var(--danger);background:transparent;color:var(--danger);' +
+               'border-radius:5px;padding:1px 7px;cursor:pointer;font-size:0.72rem;">Sil</button>' +
+               '</div>';
+      }).join('') + '</div>';
+  });
+  if(!mevcut) mevcut = '<div style="font-size:0.8rem;color:var(--muted);">Bu gün(ler) için not yok.</div>';
+
+  var h = '<div style="margin-bottom:11px;">' + mevcut + '</div>' +
+    '<label style="font-size:0.74rem;color:var(--muted);display:block;margin-bottom:4px;">Yeni not</label>' +
+    '<input type="text" id="rnot-yeni" placeholder="Örn: IGA — uçak var" ' +
+    'style="width:100%;padding:9px 11px;border-radius:7px;border:1px solid var(--border);' +
+    'background:var(--surface2);color:var(--text);font-size:0.9rem;">' +
+    '<div style="font-size:0.72rem;color:var(--muted);margin-top:6px;">' +
+    (cokMu ? 'Yazdığın not seçili <b>' + gunler.length + ' güne birden</b> eklenir.'
+           : 'Takvimde ve roster hücrelerinde görünmez; bu pencerede durur.') + '</div>';
+
+  evPencereAc('📝 Gün notu', baslik, h,
+    [ { ad:'💾 Kaydet', sinif:'btn-success', islev:function(){
+          var el = document.getElementById('rnot-yeni');
+          var metin = el ? el.value.trim() : '';
+          if(!metin){ evPencereKapat(); return; }
+          var n = 0;
+          gunler.forEach(function(iso){ if(rnotEkle(iso, metin)) n++; });
+          save(); evPencereKapat(); renderRoster();
+          toast(n + ' güne not eklendi 📝', 'success');
+        }},
+      { ad:'Kapat', sinif:'btn-outline', islev:evPencereKapat } ]);
+  setTimeout(function(){ var e=document.getElementById('rnot-yeni'); if(e) e.focus(); }, 30);
+}
+
+function rnotSilVeCiz(iso, id){
+  rnotSil(iso, id); save(); evPencereKapat(); renderRoster();
+  toast('Not silindi','success');
+}
+
 function renderRoster(){
   const rTitleEl=document.getElementById('roster-title');
   if(rTitleEl)rTitleEl.textContent=`${AY_TR[CM]} ${CY}`;
@@ -3384,7 +3687,27 @@ function renderRoster(){
     });
     html+=`<td><span class="hours-badge">${workDays*9}s</span></td></tr>`;
   }
+  /* ---- NOT SATIRI: her gun icin kucuk bir hucre ----
+     Tek tik notu acar, Shift/Ctrl ile birden fazla gun secilir.      */
+  html+=`<tr class="rnot-satir"><td class="rname" style="font-size:0.72rem;color:var(--muted);">📝 Notlar</td>`;
+  weeks.forEach(wk=>{
+    wk.forEach(ds=>{
+      const d=new Date(ds);
+      const inMonth=d.getMonth()===CM&&d.getFullYear()===CY;
+      const varMi=rnotVar(ds);
+      const ozet=varMi?rnotOzet(ds):'';
+      html+=`<td class="rnot-cell${ds===ts?' today-col':''}" data-ds="${ds}" tabindex="0"
+        title="${varMi?rnotIpucu(ds).replace(/"/g,'&quot;'):'Not eklemek için tıkla'}"
+        onclick="rnotHucreTik(event,'${ds}')"
+        style="cursor:pointer;text-align:center;padding:3px 2px;font-size:0.64rem;line-height:1.2;
+               ${!inMonth?'opacity:0.3;':''}${varMi?'background:rgba(255,184,0,0.14);':''}">${
+        varMi?`<span style="font-family:'Noto Sans Mono',monospace;font-weight:700;color:var(--warning);">${ozet.slice(0,9)}</span>`
+             :`<span style="opacity:.25;">+</span>`}</td>`;
+    });
+  });
+  html+=`<td></td></tr>`;
   wrap.innerHTML=html+`</tbody></table>`;
+  rnotSecimBoya();
 
   // Sadece ilk açılışta bugünün haftasına scroll et — sonraki renderRoster çağrılarında pozisyonu koru
   if(!window._rosterScrolled){
@@ -3421,6 +3744,7 @@ function openRosterCell(pId,ds){
     dv.forEach(v=>{
       if(v.tip==='status')currentHtml+=`<span class="sb ${sClass(v.statusCode||'OFF')}">${v.statusCode||'OFF'}</span> `;
       else currentHtml+=`<span style="font-family:'Noto Sans Mono',monospace;font-size:0.75rem;color:var(--accent)">${v.baslangic||''}–${v.bitis||''}</span> `;
+      if(v.fm&&v.fm.bas) currentHtml+=`<span title="${(v.fm.not||'').replace(/"/g,'&quot;')}" style="font-family:'Noto Sans Mono',monospace;font-size:0.72rem;color:var(--warning)">⏱ ${v.fm.bas}–${v.fm.bit}</span> `;
       _rVId=v.id;
     });
   } else {
@@ -3445,6 +3769,7 @@ function openRosterCell(pId,ds){
   document.getElementById('rm-options').innerHTML=opts;
   if(dv.length&&dv[0].tip!=='status'){setTimeVal('rm-bas',dv[0].baslangic||'');setTimeVal('rm-bit',dv[0].bitis||'');}
   else{document.getElementById('rm-bas').value='';document.getElementById('rm-bit').value='';}
+  rosterFazlaMesaiYukle(dv.find(function(v){return v.fm;}) || null);
   openModal('roster-modal');
 }
 
@@ -3465,13 +3790,85 @@ function rosterQuickAssign(tip,val){
   else toast(`${val} atandı`,'success');
 }
 
+/* ==================== FAZLA MESAI ====================
+   Vardiya kaydinin (V) uzerinde fm alani olarak durur:
+     fm = { bas:'SS:DD', bit:'SS:DD', not:'...' }
+   Takvim ve roster hucrelerinde GOSTERILMEZ — hucreye tiklayip
+   pencereyi acinca gorunur. Calisma saati hesabina da girmez.     */
+function rosterFazlaMesaiToggle(){
+  var cb = document.getElementById('rm-fm-cb');
+  var al = document.getElementById('rm-fm-alani');
+  if(!cb || !al) return;
+  al.style.display = cb.checked ? 'block' : 'none';
+  if(cb.checked){
+    var b = document.getElementById('rm-fm-bas');
+    if(b && !b.value){
+      /* varsayilan: vardiya bitisinden sonrasi */
+      var bit = document.getElementById('rm-bit');
+      if(bit && bit.value) b.value = normTime(bit.value);
+    }
+    if(b) b.focus();
+  }
+  rosterFazlaMesaiSure();
+}
+
+function rosterFazlaMesaiSure(){
+  var el = document.getElementById('rm-fm-sure');
+  if(!el) return;
+  var b = normTime((document.getElementById('rm-fm-bas')||{}).value||'');
+  var t = normTime((document.getElementById('rm-fm-bit')||{}).value||'');
+  if(!validTime(b) || !validTime(t)){ el.textContent=''; return; }
+  var d = s2m(t) - s2m(b); if(d <= 0) d += 1440;
+  el.textContent = '= ' + Math.floor(d/60) + ' sa ' + (d%60 ? (d%60)+' dk' : '');
+}
+
+/* Kayittaki fazla mesaiyi pencereye yaz */
+function rosterFazlaMesaiYukle(v){
+  var cb=document.getElementById('rm-fm-cb');
+  var fm=(v && v.fm) ? v.fm : null;
+  if(cb) cb.checked = !!fm;
+  var b=document.getElementById('rm-fm-bas'), t=document.getElementById('rm-fm-bit'), n=document.getElementById('rm-fm-not');
+  if(b) b.value = fm ? (fm.bas||'') : '';
+  if(t) t.value = fm ? (fm.bit||'') : '';
+  if(n) n.value = fm ? (fm.not||'') : '';
+  rosterFazlaMesaiToggle();
+}
+
+/* Pencereden fazla mesaiyi oku — gecersizse null doner */
+function rosterFazlaMesaiAl(){
+  var cb=document.getElementById('rm-fm-cb');
+  if(!cb || !cb.checked) return null;
+  var b=normTime((document.getElementById('rm-fm-bas')||{}).value||'');
+  var t=normTime((document.getElementById('rm-fm-bit')||{}).value||'');
+  var n=((document.getElementById('rm-fm-not')||{}).value||'').trim();
+  if(!validTime(b) || !validTime(t)){
+    if(b||t||n) toast('Fazla mesai saati SS:DD biçiminde olmalı','danger');
+    return null;
+  }
+  return { bas:b, bit:t, not:n };
+}
+
 function rosterManuelKaydet(){
   const bas=normTime(document.getElementById('rm-bas').value);
   const bit=normTime(document.getElementById('rm-bit').value);
+  const fm=rosterFazlaMesaiAl();
+  const fmIstendi=!!(document.getElementById('rm-fm-cb')||{}).checked;
+  if(fmIstendi && !fm) return;          /* saat hatali — uyari zaten verildi */
   if(!validTime(bas)||!validTime(bit)){toast('Saat formatı SS:DD olmalı','danger');return;}
   pushUndo();
-  V=V.filter(v=>!(v.personelId===_rPId&&v.tarih===_rDate));
-  V.push({id:Date.now().toString(),personelId:_rPId,tarih:_rDate,tip:'manuel',baslangic:bas,bitis:bit});
+  /* Saatler mevcut vardiyayla ayniysa kaydi BOZMA: tanimli vardiya
+     (tip:'tanim', tanimId) oldugu gibi kalir, sadece fazla mesai islenir.
+     Boylece "fazla mesai ekle" yuzunden vardiya tipi degismez.        */
+  const mevcut=V.find(v=>v.personelId===_rPId&&v.tarih===_rDate&&v.tip!=='status'
+                        &&(v.baslangic||'')===bas&&(v.bitis||'')===bit);
+  if(mevcut){
+    if(fm) mevcut.fm=fm; else delete mevcut.fm;
+  } else {
+    V=V.filter(v=>!(v.personelId===_rPId&&v.tarih===_rDate));
+    const yeniV={id:Date.now().toString(),personelId:_rPId,tarih:_rDate,tip:'manuel',baslangic:bas,bitis:bit};
+    if(fm) yeniV.fm=fm;
+    V.push(yeniV);
+  }
   const n=autoAtaUcaklar(_rDate);
   const yenidenAtanan=rosterVardiyaSonrasiYenidenAta(_rPId,_rDate);
   save();closeModal('roster-modal');renderAll();
@@ -4344,8 +4741,13 @@ function ucakEkleVeAta(){
     const not=document.getElementById(pfx+'-not').value.trim();
     const operator=document.getElementById(pfx+'-operator')?.value.trim()||'';
     const sure=sureRaw?parseInt(sureRaw):((tip==='inis'||tip==='tech_in')?90:120);
-    if(!tarih||!saat){toast(`${pfx==='u'?'1':'2'}. bacak: tarih ve saat zorunlu!`,'danger');return null;}
-    if(!validTime(saat)){toast('Saat formatı SS:DD olmalı','danger');return null;}
+    /* 2. bacakta tarih bos ise 1. bacagin tarihi devralinir, saat bos
+       kalabilir (TBA). 1. bacak icin tarih hep gerekli.               */
+    let tar = tarih;
+    if(!tar && pfx==='u2') tar = getDateVal('u-tarih') || '';
+    if(!tar){toast(`${pfx==='u'?'1':'2'}. bacak: tarih zorunlu!`,'danger');return null;}
+    if(saat && !validTime(saat)){toast('Saat biçimi SS:DD olmalı','danger');return null;}
+    if(pfx==='u' && !saat){toast('1. bacak: saat zorunlu!','danger');return null;}
     if(!icao){toast('Havalimanı seçin!','danger');return null;}
     const koordKutu=document.getElementById(pfx+'-koordine');
     const koordine=!!(koordKutu&&koordKutu.checked);
@@ -4356,7 +4758,7 @@ function ucakEkleVeAta(){
     /* TESCIL — CHECKLIST REG sutunu bunu kullanir (ucus no degil) */
     const reg=(document.getElementById(pfx+'-reg')?.value||'')
               .trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
-    return{no,icao,tip,tarih,saat,sure,pax:pax?parseInt(pax):null,ekip:ekip?parseInt(ekip):null,uatr,not,operator,yer,reg,_koordine:koordine,_koordineManuel:koordineManuel};
+    return{no,icao,tip,tarih:tar,saat,sure,pax:pax?parseInt(pax):null,ekip:ekip?parseInt(ekip):null,uatr,not,operator,yer,reg,_koordine:koordine,_koordineManuel:koordineManuel};
   }
 
   /* Nereden/nereye bilgisini ucusa isle — FW den gelen kayitlarla ayni
@@ -4408,7 +4810,8 @@ function ucakEkleVeAta(){
       } else {
         // 1. bacağa atanan kişiyi skip listesine ekle (aynı anda iki uçuşta olamaz)
         const skipForS2=ucak1?[ucak1.id]:[];
-        s2=atamaBul(b2.icao,b2.tarih,bas2,bit2,skipForS2,!!b2._koordine);
+        /* saat girilmediyse operasyon penceresi yok — atama yapilmaz */
+        s2=b2.saat?atamaBul(b2.icao,b2.tarih,bas2,bit2,skipForS2,!!b2._koordine):null;
       }
       const ucak2={id:(Date.now()+1).toString(),ucusNo:b2.no,reg:b2.reg||'',havalimanıICAO:b2.icao,tip:b2.tip,tarih:b2.tarih,saat:b2.saat,sure:b2.sure,pax:b2.pax,ekip:b2.ekip,uatr:b2.uatr,operator:b2.operator||'',not:b2.not,atananPersonelId:s2?s2.pId:null,techPairId:tech1?ucak1.id:null,_koordine:!!b2._koordine,_koordineManuel:!!b2._koordineManuel};
       yerAta(ucak2,b2);
@@ -4418,6 +4821,7 @@ function ucakEkleVeAta(){
       if(s2&&s2.warn)msg+=`<div class="alert alert-warning" style="cursor:pointer" onclick="flashUcakRow('${ucak2.id}','danger')">⚠️ <strong>${b2.no}</strong> ${tipStr2} → <strong>${s2.pAd}</strong>. Uyarı: ${s2.warn}</div>`;
       else if(s2)msg+=`<div class="alert alert-success" style="cursor:pointer" onclick="flashUcakRow('${ucak2.id}','success')">✅ <strong>${b2.no}</strong> ${tipStr2} (${b2.icao}) → <strong>${s2.pAd}</strong> Op: ${m2s(bas2)}–${m2s(bit2)}</div>`;
       if(s2?.zorunluUyari)msg+=`<div class="alert alert-danger" style="cursor:pointer;font-size:0.75rem" onclick="flashUcakRow('${ucak2.id}','danger')">${s2.zorunluUyari}</div>`;
+      else if(!s2 && !b2.saat)msg+=`<div class="alert alert-warning" style="cursor:pointer" onclick="flashUcakRow('${ucak2.id}','danger')">🕓 <strong>${b2.no}</strong> ${tipStr2} saatsiz eklendi (TBA) — saat girilince personel atanır.</div>`;
       else if(!s2)msg+=`<div class="alert alert-danger" style="cursor:pointer" onclick="flashUcakRow('${ucak2.id}','danger')">⚠️ <strong>${b2.no}</strong> ${tipStr2} için personel bulunamadı!</div>`;
     }
   }
@@ -4634,12 +5038,14 @@ function ucakGuncellePfx(pfx, forceUpdate=false){
   if(!id)return true;
   const u=U.find(x=>x.id===id);if(!u)return true;
   const newPId=document.getElementById(pfx+'-personel').value||null;
-  const newSaat=normTime(document.getElementById(pfx+'-saat').value);
+  const saatHam=document.getElementById(pfx+'-saat').value.trim();
+  const newSaat=saatHam?normTime(saatHam):'';
   const newTip=document.getElementById(pfx+'-tip').value;
   const newSure=parseInt(document.getElementById(pfx+'-sure').value)||((newTip==='inis'||newTip==='tech_in')?90:120);
-  const newTarih=getDateVal(pfx+'-tarih');
-  if(!validTime(newSaat)){toast('Saat formatı SS:DD olmalı','danger');return false;}
-  if(newPId){
+  /* Tarih bos birakilirsa kaydin eski tarihi korunur — zorunlu degil */
+  const newTarih=getDateVal(pfx+'-tarih') || u.tarih || '';
+  if(newSaat && !validTime(newSaat)){toast('Saat biçimi SS:DD olmalı','danger');return false;}
+  if(newPId && newSaat){
     const newIcao=document.getElementById(pfx+'-havalimanı').value;
     const{bas,bit}=opZaman({tip:newTip,saat:newSaat,sure:newSure});
     const conflicts=checkConflict(newPId,newTarih,bas,bit,id,newIcao);
@@ -4740,12 +5146,19 @@ function ucakGuncelleHepsi(){
     const no2=document.getElementById('ue2-no').value.trim().toUpperCase();
     const icao2=document.getElementById('ue2-havalimanı').value;
     const tip2=document.getElementById('ue2-tip').value;
-    const tarih2=getDateVal('ue2-tarih');
-    const saat2=normTime(document.getElementById('ue2-saat').value);
+    /* Tarih ve saat ZORUNLU DEGIL.
+       Tarih bos ise 1. bacagin tarihi kullanilir; saat bos ise ucus
+       saati belirsiz (TBA) kabul edilir, personel atamasi yapilmaz ve
+       kullanici sonradan doldurur. Hatali bicimde yazilmis saat ise
+       kabul edilmez — sessizce yanlis veri girmesin.                  */
+    let tarih2=getDateVal('ue2-tarih') || u1.tarih || '';
+    const saat2Ham=document.getElementById('ue2-saat').value.trim();
+    const saat2=saat2Ham?normTime(saat2Ham):'';
     const sure2Raw=document.getElementById('ue2-sure').value;
     if(!no2){toast('2. bacak: uçuş no zorunlu!','danger');return;}
     if(!icao2){toast('2. bacak: Havalimanı seçin!','danger');return;}
-    if(!tarih2||!saat2||!validTime(saat2)){toast('2. bacak: Tarih ve saat zorunlu!','danger');return;}
+    if(saat2 && !validTime(saat2)){toast('2. bacak: Saat biçimi SS:DD olmalı','danger');return;}
+    if(!tarih2){toast('2. bacak: tarih bulunamadı — 1. bacakta da tarih yok','danger');return;}
     const sure2=sure2Raw?parseInt(sure2Raw):((tip2==='inis'||tip2==='tech_in')?90:120);
     const pax2=document.getElementById('ue2-pax').value;
     const ekip2=document.getElementById('ue2-ekip').value;
@@ -4759,10 +5172,10 @@ function ucakGuncelleHepsi(){
     if(isTechPair2){
       // TECH çifti: aynı personel
       atanan2=u1.atananPersonelId;
-    } else {
+    } else if(saat2){
       const s2=atamaBul(icao2,tarih2,b2,bt2,[u1.id,newId2],koordineGerekliMi(icao2,tarih2));
       atanan2=s2?s2.pId:null;
-    }
+    }   /* saat yoksa atama yapilmaz — saat girilince Yeniden Ata ile atanir */
     /* Tescil ve diger uc — bos birakilirsa 1. bacaktan devralinir */
     const reg2=(document.getElementById('ue2-reg')?.value||'').trim().toUpperCase()
                  .replace(/[^A-Z0-9]/g,'') || (u1.reg||'');
@@ -5499,6 +5912,7 @@ function iceAktarUygula(manuelKoru){
   save();renderAll();toast(`Veriler yüklendi!${manuelKoru?' (Manuel değişiklikler korundu)':''}`,'success');
 }
 function tumVerileriSil(){
+  if(!_yoneticiMi){ toast('Toplu veri silme yetkisi yalnızca yöneticidedir.','danger'); return; }
   if(!confirm('TÜM veriler silinecek!'))return;
   if(!confirm('Son kez: eminmisin?'))return;
   P=[];V=[];U=[];H=[];VT=[];KARTLAR=[];
@@ -6428,7 +6842,7 @@ function rcellClick(e,pId,ds){
 function showUcusPopup(cx,cy,pId,ds,du){
   const p=P.find(x=>x.id===pId);
   const popup=document.getElementById('ucus-popup');
-  let html=`<div style="font-size:0.7rem;font-weight:700;color:var(--accent);margin-bottom:6px;border-bottom:1px solid var(--border);padding-bottom:4px;">
+  let html=`<div style="font-size:0.88rem;font-weight:700;color:var(--accent);margin-bottom:9px;border-bottom:1px solid var(--border);padding-bottom:7px;">
     ✈️ ${p?p.ad+' '+p.soyad:''} · ${fmtDate(ds)}
   </div>`;
   du.forEach(u=>{
@@ -6436,13 +6850,18 @@ function showUcusPopup(cx,cy,pId,ds,du){
     const tipTxt=u.tip==='inis'?'ARR':u.tip==='kalkis'?'DEP':u.tip==='tech_in'?'T↓':'T↑';
     const tipColor=u.tip==='inis'?'#00c6ff':u.tip==='kalkis'?'#ff6b9d':'#ffb800';
     const{bas,bit}=opZaman(u);
-    html+=`<div style="display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,0.05);">
-      <span style="font-size:0.9rem;color:${tipColor}">${tipSym}</span>
-      <div>
-        <div style="font-family:'Noto Sans Mono',monospace;font-size:0.78rem;font-weight:700;color:var(--fg)">${u.ucusNo}</div>
-        <div style="font-size:0.65rem;color:var(--muted)"><span style="font-weight:700;color:${icaoRenk(u.havalimanıICAO)}">${u.havalimanıICAO||'?'}</span> · ${u.tarih&&u.tarih!==ds?fmtDate(u.tarih)+' ':''}${u.saat} · <span style="color:${tipColor}">${tipTxt}</span></div>
-        <div style="font-size:0.65rem;color:var(--accent)">Op: ${m2s(bas)}–${m2s(bit)}</div>
-        ${u.uatr?`<div style="font-size:0.74rem;color:var(--warning)">UATR: ${u.uatr}</div>`:''}
+    /* Ucus saati: beyaz ve kalin — gri ince punto okunmuyordu.
+       Tescil varsa ucus numarasinin yerine o yazilir.                 */
+    const basligi = (u.reg||'').trim() || u.ucusNo || '';
+    const altNo   = ((u.reg||'').trim() && u.ucusNo && u.reg!==u.ucusNo) ? u.ucusNo : '';
+    const saatYazi = u.saat ? u.saat : 'TBA';
+    html+=`<div style="display:flex;align-items:center;gap:11px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.06);">
+      <span style="font-size:1.25rem;color:${tipColor}">${tipSym}</span>
+      <div style="line-height:1.55;">
+        <div style="font-family:'Noto Sans Mono',monospace;font-size:1rem;font-weight:700;color:var(--fg)">${basligi}${altNo?` <span style="font-size:0.74rem;font-weight:400;color:var(--muted)">${altNo}</span>`:''}</div>
+        <div style="font-size:0.84rem;color:var(--muted)"><span style="font-weight:700;color:${icaoRenk(u.havalimanıICAO)}">${u.havalimanıICAO||'?'}</span> · ${u.tarih&&u.tarih!==ds?fmtDate(u.tarih)+' ':''}<span style="color:#ffffff;font-weight:800;font-family:'Noto Sans Mono',monospace;font-size:0.95rem;">${saatYazi}</span> · <span style="color:${tipColor};font-weight:700">${tipTxt}</span></div>
+        <div style="font-size:0.82rem;color:var(--accent)">Op: ${bas<0?'—':m2s(bas)+'–'+m2s(bit)}</div>
+        ${u.uatr?`<div style="font-size:0.86rem;color:var(--warning);font-weight:700">UATR: ${u.uatr}</div>`:''}
       </div>
     </div>`;
   });
@@ -6794,6 +7213,7 @@ function vardiyaOnar(){
 // KARTLAR verisi: [{id, personelId, icao, bas, bit, sure, not}]
 if(!window.KARTLAR) window.KARTLAR=[];
 
+
 function kartSureHesapla(){
   const bas=displayToISO(document.getElementById('km-bas').value);
   const bit=displayToISO(document.getElementById('km-bit').value);
@@ -7023,10 +7443,10 @@ function kartSuresiKontrol(){
 // ============================================================
 // FİREBASE GİRİŞ / ÇIKIŞ
 // ============================================================
-/* Firebase kimlik doğrulaması e-posta BİÇİMİ zorunlu tutar; "edogan" gibi
-   düz bir ad kabul etmez. Kullanıcıyı bununla uğraştırmamak için alan adı
-   burada, perde arkasında eklenir. Kullanıcı yalnızca "edogan" yazar,
-   Firebase'e "edogan@uatr-ops.com" gider.
+/* Firebase kimlik doğrulaması e-posta BİÇİMİ zorunlu tutar; düz bir
+   kullanıcı adını kabul etmez. Kullanıcıyı bununla uğraştırmamak için
+   alan adı burada, perde arkasında eklenir: kullanıcı yalnızca giriş
+   adını yazar, Firebase'e "<ad>@<alan adı>" gider.
    Tam adresi yazan biri olursa olduğu gibi kullanılır. */
 const GIRIS_ALAN_ADI = 'uatr-ops.com';
 
@@ -7035,7 +7455,45 @@ function girisAdiniTamamla(ad){
   if(!t) return '';
   return t.indexOf('@') >= 0 ? t : (t + '@' + GIRIS_ALAN_ADI);
 }
-/* Ekranda ve kayıtlarda alan adı gösterilmez: "edogan@uatr-ops.com" -> "edogan" */
+/* Ekranda ve kayıtlarda alan adı gösterilmez: "<ad>@<alan adı>" -> "<ad>" */
+/* ==================== YONETICI KONTROLU ====================
+   Yonetici listesi KODA YAZILMAZ — depo herkese acik. Liste Firestore'da
+   uatr_ayar/genel kaydindaki "yoneticiler" alaninda durur; icinde UID ya da
+   giris adi (ornegin "xyz") olabilir. Liste yoksa kimse yonetici sayilmaz,
+   yani toplu silme dugmesi kimsede gorunmez.
+   Not: bu yalnizca arayuz kilididir; asil koruma Firestore kurallarindadir. */
+var _yoneticiMi = false;
+
+async function yoneticiKontrol(){
+  _yoneticiMi = false;
+  try{
+    if(window._fbReady && window._fbUser && window._fbGetDoc){
+      const snap = await window._fbGetDoc(window._fbDoc(window._fbDb,'uatr_ayar','genel'));
+      const liste = snap.exists() ? snap.data().yoneticiler : null;
+      if(Array.isArray(liste) && liste.length){
+        const uid   = String(window._fbUser.uid || '').toLowerCase();
+        const posta = String(window._fbUser.email || '').toLowerCase();
+        const ad    = girisAdiKisa(posta).toLowerCase();
+        _yoneticiMi = liste.some(function(x){
+          const v = String(x == null ? '' : x).trim().toLowerCase();
+          return !!v && (v === uid || v === posta || v === ad);
+        });
+      }
+    }
+  }catch(e){ _yoneticiMi = false; }
+  yoneticiAlanlariTazele();
+  return _yoneticiMi;
+}
+
+function yoneticiAlanlariTazele(){
+  document.querySelectorAll('[data-yonetici]').forEach(function(el){
+    el.style.display = _yoneticiMi ? '' : 'none';
+  });
+  document.querySelectorAll('[data-yonetici-yok]').forEach(function(el){
+    el.style.display = _yoneticiMi ? 'none' : '';
+  });
+}
+
 function girisAdiKisa(email){
   const t = String(email||'').trim();
   const i = t.indexOf('@');
@@ -7911,7 +8369,7 @@ function fbYazmaKilidiAc(){
    O durumda U ve V eski tek belgeden okunur (_omEskidenOku) ve ilk
    kayitta yeni yerlerine yazilir. Hicbir sey kaybolmaz.              */
 var OM_PARCALAR = [
-  { son:'',   alanlar:['P','VT','CFG','KARTLAR','H'] },
+  { son:'',   alanlar:['P','VT','CFG','KARTLAR','H','RNOT'] },
   { son:'_u', alanlar:['U'] },
   { son:'_v', alanlar:['V'] },
   /* Ucak ve firma evrak veritabani — herkes ayni listeyi gorsun diye
@@ -7932,6 +8390,7 @@ function omVeriAl(ad){
     case 'CHK': return (typeof CHK!=='undefined') ? CHK : {};
     case 'EVU': return (typeof EVU!=='undefined') ? EVU : {};
     case 'EVF': return (typeof EVF!=='undefined') ? EVF : {};
+    case 'RNOT': return (typeof RNOT!=='undefined') ? RNOT : {};
   }
   return null;
 }
@@ -7941,6 +8400,7 @@ function omVeriYaz(ad, deger){
     case 'H': H=deger; break;  case 'VT': VT=deger; break;
     case 'CFG': CFG=deger; break;  case 'KARTLAR': KARTLAR=deger; break;
     case 'CHK': CHK=deger; break;
+    case 'RNOT': RNOT=deger; break;
     case 'EVU': EVU=deger;
       try{ localStorage.setItem('v5_evu', JSON.stringify(EVU)); }catch(e){}
       break;
@@ -7953,7 +8413,7 @@ function omGecerliMi(ad, x){
   if(x===null || x===undefined) return false;
   if(ad==='CFG') return typeof x==='object' && Object.keys(x).length>0;
   /* Bos gelen ucak/firma listesi kabul edilmez — mevcut veri silinmesin */
-  if(ad==='CHK') return typeof x==='object' && !Array.isArray(x);
+  if(ad==='CHK' || ad==='RNOT') return typeof x==='object' && !Array.isArray(x);
   if(ad==='EVU' || ad==='EVF')
     return typeof x==='object' && !Array.isArray(x) && Object.keys(x).length>0;
   return Array.isArray(x);
@@ -8020,6 +8480,8 @@ function fbSave(){
 window._fbStartSync = function(){
   if(_snapshotUnsub) _snapshotUnsub();
   fbYazmaKilidiBaslat();
+  /* Yonetici listesi buluttan okunur; silme dugmesi ona gore gorunur */
+  if(typeof yoneticiKontrol === 'function') yoneticiKontrol();
   const db=window._fbDb;
   const ref=window._fbDoc(db,'ops','data');
   _snapshotUnsub=window._fbOnSnapshot(ref, snap=>{
@@ -8042,6 +8504,7 @@ window._fbStartSync = function(){
       if(d.VT){const x=JSON.parse(d.VT);if(x&&x.length>=0)VT=x;}
       if(d.CFG){const x=JSON.parse(d.CFG);if(x&&Object.keys(x).length>0)CFG=x;}
       if(d.KARTLAR){const x=JSON.parse(d.KARTLAR);if(x&&x.length>=0)KARTLAR=x;}
+      if(d.RNOT){const x=JSON.parse(d.RNOT);if(x&&typeof x==='object')RNOT=x;}
       /* GECIS: U ve V artik kendi belgelerinde. O belgeler henuz
          okunmadiysa (ilk acilis) eski kopyalari buradan alinir.     */
       if(!_omParcaGeldi['_u'] && d.U){const x=JSON.parse(d.U);if(x&&x.length>=0)U=x;}
@@ -10627,9 +11090,16 @@ function evDuzenle(anahtar){
 
   var h = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">';
   alanlar.forEach(function(a){
+    /* Tarih alanlari METIN kutusudur: boylece baska bir sayfadan
+       kopyalanan "06-Mar-2028", "May,05,2028", "8" gibi yazilar
+       yapistirilabilir ve kutudan cikinca GG.AA.YYYY'ye cevrilir.     */
+    var tarihMi = (a[2] === 'date');
+    var ham = k[a[0]] === 0 ? '0' : (k[a[0]] || '');
+    var gosterilen = tarihMi ? isoToDisplay(ham) : ham;
     h += '<div><label style="font-size:0.74rem;color:var(--muted);display:block;margin-bottom:3px;">' +
-         a[1] + '</label><input type="' + a[2] + '" id="evf-' + a[0] + '" value="' +
-         evEsc(k[a[0]] === 0 ? '0' : (k[a[0]] || '')) + '" ' +
+         a[1] + '</label><input type="' + (tarihMi ? 'text' : a[2]) + '" id="evf-' + a[0] + '" value="' +
+         evEsc(gosterilen) + '" ' +
+         (tarihMi ? 'placeholder="GG.AA.YYYY — yapıştırabilirsin" onblur="normalizeDateInput(this)" ' : '') +
          'style="width:100%;padding:7px 9px;border-radius:6px;border:1px solid var(--border);' +
          'background:var(--surface2);color:var(--text);font-size:0.82rem;"></div>';
   });
@@ -10650,6 +11120,7 @@ function evKayitKaydet(anahtar, firmaMi, alanlar){
   alanlar.forEach(function(a){
     var el = document.getElementById('evf-' + a[0]);
     var v = el ? el.value.trim() : '';
+    if(a[2] === 'date'){ o[a[0]] = v ? (displayToISO(v) || '') : ''; return; }
     o[a[0]] = (a[2] === 'number') ? (v === '' ? '' : Number(v)) : v;
   });
 
@@ -12415,7 +12886,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '7.9.6';
+const APP_SURUM = '7.9.7';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
@@ -12775,12 +13246,11 @@ function logCiz(){
     }
     var kalemler = (x.kalemler||[]);
     if(tur && !kalemler.some(function(c){ return c.tur === tur; })) return false;
+    /* Arama: KULLANICI adi eslesirse kaydin tamami kalir; aksi halde
+       yalnizca aramayi iceren DEGISIKLIK satirlari gosterilir.        */
     if(ara){
-      var metin = (x.email+' '+kalemler.map(function(c){
-        return c.islem+' '+c.ad+' '+((c.alanlar||[]).map(function(a){
-          return a.alan+' '+a.eski+' '+a.yeni; }).join(' '));
-      }).join(' ')).toUpperCase();
-      if(metin.indexOf(ara) < 0) return false;
+      var kisiEsledi = String(x.email||'').toUpperCase().indexOf(ara) >= 0;
+      if(!kisiEsledi && !kalemler.some(function(c){ return logKalemEsledi(c, ara); })) return false;
     }
     return true;
   });
@@ -12791,7 +13261,12 @@ function logCiz(){
   }
 
   kutu.innerHTML = liste.map(function(x){
-    var kalemler = (x.kalemler||[]).filter(function(c){ return !tur || c.tur === tur; });
+    var kisiEsledi = ara ? (String(x.email||'').toUpperCase().indexOf(ara) >= 0) : false;
+    var kalemler = (x.kalemler||[]).filter(function(c){
+      if(tur && c.tur !== tur) return false;
+      if(ara && !kisiEsledi && !logKalemEsledi(c, ara)) return false;
+      return true;
+    });
     var satirlar = kalemler.map(function(c){
       var turAd = (LOG_TURLER[c.tur]&&LOG_TURLER[c.tur].ad) || (c.tur==='CFG'?'Ayarlar':c.tur);
       var renk  = LOG_ISLEM_RENK[c.islem] || 'var(--muted)';
@@ -12810,16 +13285,45 @@ function logCiz(){
       return h + '</div>';
     }).join('');
 
-    return '<div style="background:var(--surface2);border:1px solid var(--border);border-radius:9px;' +
-      'padding:12px 14px;margin-bottom:9px;">' +
-      '<div style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:7px;">' +
+    /* Uzun kayitlar katlanir: arama yapiliyorsa ya da az satir varsa acik gelir */
+    var acik = (!!ara) || kalemler.length <= 3;
+    return '<details class="log-kayit"' + (acik ? ' open' : '') +
+      ' style="background:var(--surface2);border:1px solid var(--border);border-radius:9px;' +
+      'padding:10px 14px;margin-bottom:9px;">' +
+      '<summary style="cursor:pointer;list-style:none;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;">' +
         '<span style="font-weight:700;font-size:0.86rem;color:var(--accent);">'+
           logEsc(typeof girisAdiKisa==='function'?girisAdiKisa(x.email):x.email)+'</span>' +
         '<span style="font-size:0.78rem;color:var(--muted);">'+logZaman(x.ts)+'</span>' +
+        '<span style="font-size:0.75rem;color:var(--muted);">'+logOzetBasligi(kalemler)+'</span>' +
         '<span style="margin-left:auto;font-size:0.73rem;color:var(--muted);">'+
-          kalemler.length+' değişiklik'+(x.kirpildi?' (ilk 40)':'')+'</span>' +
-      '</div>' + satirlar + '</div>';
+          kalemler.length+' değişiklik'+(x.kirpildi?' (ilk 40)':'')+' · aç/kapat</span>' +
+      '</summary><div style="margin-top:8px;">' + satirlar + '</div></details>';
   }).join('');
+}
+
+/* Bir degisiklik satiri aramayi iceriyor mu? */
+function logKalemEsledi(c, ara){
+  if(!ara) return true;
+  var metin = (c.islem+' '+c.ad+' '+(c.tur||'')+' '+
+    ((c.alanlar||[]).map(function(a){ return a.alan+' '+a.eski+' '+a.yeni; }).join(' '))).toUpperCase();
+  return metin.indexOf(ara) >= 0;
+}
+
+/* Katli kayitta ne oldugunu bir bakista gosteren kisa ozet */
+function logOzetBasligi(kalemler){
+  if(!kalemler.length) return '';
+  var adlar = [];
+  kalemler.forEach(function(c){
+    var a = String(c.ad||'').trim();
+    if(a && adlar.indexOf(a) < 0 && adlar.length < 3) adlar.push(a);
+  });
+  var metin = adlar.join(', ');
+  if(kalemler.length > adlar.length) metin += ' …';
+  return logEsc(metin);
+}
+
+function logHepsiniAc(ac){
+  document.querySelectorAll('#log-liste details.log-kayit').forEach(function(d){ d.open = !!ac; });
 }
 
 </script>
