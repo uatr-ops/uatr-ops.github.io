@@ -11178,9 +11178,13 @@ function evSurukleKur(){
    zorunda degilsiniz.                                                  */
 var _evPencereIslev = {};
 
+/* ENTER ile calisacak dugmenin islevi — her pencerede yeniden belirlenir */
+var _evPencereAna = null;
+
 function evPencereAc(baslik, altBaslik, govde, dugmeler){
   var eski = document.getElementById('ev-pencere');
   if(eski) eski.remove();
+  _evPencereAna = null;
 
   var d = document.createElement('div');
   d.id = 'ev-pencere';
@@ -11189,6 +11193,12 @@ function evPencereAc(baslik, altBaslik, govde, dugmeler){
 
   var dugmeHtml = (dugmeler||[]).map(function(b, i){
     _evPencereIslev[i] = b.islev;
+    /* Ilk "kaydet" nitelikli dugme ENTER'a baglanir */
+    if(_evPencereAna === null &&
+       (/btn-success|btn-primary/.test(b.sinif||'') ||
+        /kaydet|güncelle|guncelle|ekle|onayla/i.test(b.ad||''))){
+      _evPencereAna = b.islev;
+    }
     return '<button class="btn ' + (b.sinif||'btn-outline') + '" ' +
            'onclick="_evPencereIslev[' + i + ']()">' + b.ad + '</button>';
   }).join('');
@@ -11205,7 +11215,11 @@ function evPencereAc(baslik, altBaslik, govde, dugmeler){
         'onclick="evPencereKapat()">✕</button>' +
       '</div>' +
       '<div style="padding:18px 20px;">' + govde + '</div>' +
-      (dugmeHtml ? '<div style="padding:0 20px 18px;display:flex;gap:8px;flex-wrap:wrap;">' + dugmeHtml + '</div>' : '') +
+      (dugmeHtml ? '<div style="padding:0 20px 18px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
+                   dugmeHtml +
+                   (_evPencereAna ? '<span style="margin-left:auto;font-size:0.72rem;color:var(--muted);">' +
+                                    'ENTER kaydeder · ESC kapatır</span>' : '') +
+                   '</div>' : '') +
     '</div>';
 
   /* Disariya tiklama: olay hedefi ic kutunun DISINDAYSA kapat */
@@ -11218,12 +11232,25 @@ function evPencereAc(baslik, altBaslik, govde, dugmeler){
 }
 
 function evPencereTus(e){
-  if(e.key === 'Escape') evPencereKapat();
+  if(!document.getElementById('ev-pencere')) return;
+  if(document.getElementById('pm-onay')) return;      /* ustte onay kutusu varsa karisma */
+  if(e.key === 'Escape'){ e.preventDefault(); evPencereKapat(); return; }
+  if(e.key !== 'Enter') return;
+  var t = e.target || {};
+  /* Cok satirli not kutusunda ENTER alt satira gecer — Ctrl+Enter kaydeder */
+  if(t.tagName === 'TEXTAREA' && !(e.ctrlKey || e.metaKey)) return;
+  /* Dugme ya da acilir listede ENTER'i tarayiciya birak */
+  if(t.tagName === 'BUTTON' || t.tagName === 'SELECT') return;
+  if(typeof _evPencereAna !== 'function') return;
+  e.preventDefault();
+  if(t.blur) t.blur();        /* tarih kutusu GG.AA.YYYY'ye cevrilsin (onblur) */
+  _evPencereAna();
 }
 function evPencereKapat(){
   var d = document.getElementById('ev-pencere');
   if(d) d.remove();
   _evPencereIslev = {};
+  _evPencereAna = null;
   document.removeEventListener('keydown', evPencereTus);
 }
 
@@ -12886,7 +12913,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '7.9.7';
+const APP_SURUM = '7.9.8';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
