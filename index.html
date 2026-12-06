@@ -11073,7 +11073,8 @@ function tkTarihRenk(iso){
   if(f === null)        return { bg:'transparent', fg:'var(--text)' };
   if(f <  0)            return { bg:'#8e98a5', fg:'#2a2f36' };   /* geçmiş — soluk gri */
   if(f === 0)           return { bg:'#22c55e', fg:'#052e16' };   /* bugün  — yeşil     */
-  if(f <= 3)            return { bg:'#facc15', fg:'#422006' };   /* 1-3    — sarı      */
+  if(f === 1)           return { bg:'#facc15', fg:'#422006' };   /* yarın  — sarı      */
+  if(f <= 3)            return { bg:'#f97316', fg:'#2b0d02' };   /* 2-3    — turuncu   */
   if(f <= 7)            return { bg:'#fdba74', fg:'#431407' };   /* 4-7    — yavru ağzı*/
   if(f <= 14)           return { bg:'#93c5fd', fg:'#0c2a52' };   /* 8-14   — açık mavi */
   return                       { bg:'#d8b4fe', fg:'#3b0764' };   /* 15+    — açık lila */
@@ -12414,7 +12415,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '7.9.5';
+const APP_SURUM = '7.9.6';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
