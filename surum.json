@@ -1,1 +1,1 @@
-{"surum": "8.1.5", "tarih": "07.12.2026", "notlar": "Cikis ekrani yenilendi: uygulamanin kendi tasarimiyla, giris yapan kisinin adi ve unvaniyla. ENTER cikar, ESC vazgecer, disariya tiklamak da kapatir. Cikmadan once bekleyen kayit varsa buluta yaziliyor."}
+{"surum": "8.1.6", "tarih": "07.12.2026", "notlar": "Buluta kaydetme hizlandi: bes belge sirayla degil ayni anda yaziliyor. Cikista bekleyen kayit varsa yazma 6 saniyeyi gecerse cikis yine yapiliyor."}

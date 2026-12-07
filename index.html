@@ -8506,8 +8506,12 @@ async function fbLogoutOnay(){
       clearTimeout(_syncTimeout); _syncTimeout = null;
       if(window._fbReady && window._fbUser && window._fbIlkVeriGeldi){
         if(metin) metin.textContent = 'Son değişiklikler buluta yazılıyor…';
-        await fbBelgeleriYaz();
-        _lastSaveTs = Date.now();
+        /* Ag yavassa sonsuza kadar bekletme: 6 saniyede bitmezse cikis yine
+           yapilir, yazma arka planda surer ve yerel kopya zaten duruyor. */
+        await Promise.race([
+          fbBelgeleriYaz().then(function(){ _lastSaveTs = Date.now(); }),
+          new Promise(function(r){ setTimeout(r, 6000); })
+        ]);
       }
     }
   }catch(e){
@@ -8617,27 +8621,31 @@ const OM_PARCA_SINIR = 900 * 1024;   /* Firestore sinirina (1 MiB) guvenlik payi
 async function fbBelgeleriYaz(){
   const db=window._fbDb;
   const zaman=Date.now();
-  const hatalar=[], buyukler=[];
+  const hatalar=[], buyukler=[], isler=[];
+  /* Parcalar AYNI ANDA yazilir. Once sirayla yaziliyordu ve bes belgenin
+     gidis-donusu ust uste bindigi icin kaydetme bes alti saniye suruyordu;
+     ayri belgeler oldugu icin sira onemli degil.                        */
   for(const parca of OM_PARCALAR){
     /* Bos veriyle ortak listeyi ezme (bkz. OM_PARCALAR) */
     if(parca.bosYazma &&
        !parca.alanlar.some(function(ad){ return omGecerliMi(ad, omVeriAl(ad)); })) continue;
     const ad = 'data' + parca.son;
-    try{
-      const yuk={ ts:zaman };
-      let boyut = 0;
-      parca.alanlar.forEach(function(alan){
-        const metin = JSON.stringify(omVeriAl(alan));
-        yuk[alan] = metin;
-        boyut += (metin ? metin.length : 0);
-      });
-      if(boyut > OM_PARCA_SINIR) buyukler.push(ad + ' (' + Math.round(boyut/1024) + ' KB)');
-      await window._fbSetDoc(window._fbDoc(db,'ops',ad), yuk);
-    }catch(e){
-      console.error('[FB] ' + ad + ' yazilamadi:', e);
-      hatalar.push(ad + (e && e.code ? ' (' + e.code + ')' : ''));
-    }
+    const yuk={ ts:zaman };
+    let boyut = 0;
+    parca.alanlar.forEach(function(alan){
+      const metin = JSON.stringify(omVeriAl(alan));
+      yuk[alan] = metin;
+      boyut += (metin ? metin.length : 0);
+    });
+    if(boyut > OM_PARCA_SINIR) buyukler.push(ad + ' (' + Math.round(boyut/1024) + ' KB)');
+    isler.push(Promise.resolve()
+      .then(function(){ return window._fbSetDoc(window._fbDoc(db,'ops',ad), yuk); })
+      .catch(function(e){
+        console.error('[FB] ' + ad + ' yazilamadi:', e);
+        hatalar.push(ad + (e && e.code ? ' (' + e.code + ')' : ''));
+      }));
   }
+  await Promise.all(isler);
   if(buyukler.length) console.warn('[FB] Sinira yaklasan parca:', buyukler.join(', '));
   if(hatalar.length){
     const h = new Error('Şu kayıtlar buluta yazılamadı: ' + hatalar.join(', ') +
@@ -13825,7 +13833,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '8.1.5';
+const APP_SURUM = '8.1.6';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
