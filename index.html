@@ -222,6 +222,50 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(0,198,255,0.12)
   #page-raporlar{display:block!important;}
   .page:not(#page-raporlar){display:none!important;}
 }
+/* ==================== DHMI LTBA BILGI FORMU ==================== */
+#dhmi-katman{position:fixed;inset:0;z-index:10050;background:#2b3240;overflow:auto;padding:14px;}
+#dhmi-katman .dhmi-arac{display:flex;gap:8px;align-items:center;flex-wrap:wrap;
+  max-width:820px;margin:0 auto 12px;}
+#dhmi-katman .dhmi-bilgi{font-size:0.74rem;color:#c7d2de;}
+#dhmi-sayfa{width:794px;max-width:100%;margin:0 auto;background:#fff;color:#000;
+  padding:28px 40px 20px;box-shadow:0 10px 40px rgba(0,0,0,.5);
+  font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.25;}
+#dhmi-sayfa .d-bas{text-align:center;}
+#dhmi-sayfa .d-b1{font-weight:700;font-size:12px;letter-spacing:2px;}
+#dhmi-sayfa .d-b2{font-weight:700;font-size:12px;letter-spacing:1px;}
+#dhmi-sayfa .d-b3{font-weight:700;font-size:12px;}
+#dhmi-sayfa .d-tarih{text-align:right;font-size:11px;margin:10px 0 6px;}
+#dhmi-sayfa .d-tarih2{font-size:11px;font-weight:700;}
+#dhmi-sayfa .d-tablo{width:100%;border-collapse:collapse;table-layout:fixed;}
+#dhmi-sayfa .d-tablo td{border:1px solid #000;padding:2px 5px;vertical-align:middle;
+  height:21px;word-wrap:break-word;}
+#dhmi-sayfa .d-no{width:30px;text-align:center;font-weight:700;white-space:nowrap;}
+#dhmi-sayfa .d-et{width:296px;position:relative;}
+#dhmi-sayfa .d-alt{font-size:10px;}
+#dhmi-sayfa .d-ekd{display:block;text-align:right;font-size:9px;color:#333;margin-top:1px;}
+#dhmi-sayfa .d-dg{font-weight:700;outline:none;min-height:17px;}
+#dhmi-sayfa .d-dg:focus{background:#eaf4ff;}
+#dhmi-sayfa [contenteditable]:empty:not(:focus):before{content:'';}
+#dhmi-sayfa .d-taahhut{font-weight:700;font-size:11px;margin:20px 0 34px;padding-left:22px;}
+#dhmi-sayfa .d-imzalar{display:flex;gap:30px;align-items:flex-start;}
+#dhmi-sayfa .d-imza{flex:1;min-width:0;}
+#dhmi-sayfa .d-imza:nth-child(2){text-align:right;}
+#dhmi-sayfa .d-ib{font-weight:700;font-size:11px;margin-bottom:2px;}
+#dhmi-sayfa .d-ik{font-size:10px;margin:1px 0 3px;}
+#dhmi-sayfa .d-is{font-size:11px;margin:4px 0;}
+#dhmi-sayfa .d-is [contenteditable]{outline:none;font-weight:700;display:inline-block;min-width:90px;}
+#dhmi-sayfa .d-is [contenteditable]:focus{background:#eaf4ff;}
+#dhmi-sayfa .d-imzayeri{display:inline-block;min-width:150px;height:46px;vertical-align:middle;}
+#dhmi-sayfa .d-imzayeri img{max-height:46px;max-width:190px;vertical-align:middle;}
+@media(max-width:860px){ #dhmi-sayfa{padding:18px 16px;font-size:10px;} }
+@media print{
+  @page{size:A4 portrait;margin:8mm;}
+  body>*:not(#dhmi-katman){display:none !important;}
+  #dhmi-katman{position:static !important;background:#fff !important;padding:0 !important;overflow:visible !important;}
+  #dhmi-katman .dhmi-arac{display:none !important;}
+  #dhmi-sayfa{width:auto !important;max-width:none !important;margin:0 !important;
+    box-shadow:none !important;padding:0 !important;}
+}
 </style>
 
 <!-- Firebase SDK -->
@@ -1362,6 +1406,19 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(0,198,255,0.12)
           </div>
         </div>
       </div>
+    </div>
+    <div style="grid-column:1/-1;margin-top:6px;padding-top:10px;border-top:1px solid var(--border);
+                display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+      <div>
+        <label style="display:block;">✍️ İmza</label>
+        <div style="font-size:0.72rem;color:var(--muted);margin-top:2px;">
+          DHMİ formuna basılır. Çizerek ya da resim yükleyerek tanımlanır.
+        </div>
+      </div>
+      <div id="pe-imza-onizleme" style="min-width:150px;min-height:44px;background:#fff;
+           border:1px solid var(--border);border-radius:6px;display:flex;align-items:center;
+           justify-content:center;padding:3px;"></div>
+      <button type="button" class="btn btn-outline btn-sm" onclick="peImzaAc()">İmzayı tanımla</button>
     </div>
     <input type="hidden" id="pe-id">
     <div class="form-group" style="margin-top:8px">
@@ -2635,6 +2692,7 @@ function openPersonelEdit(id){
   const p=P.find(x=>x.id===id);if(!p)return;
   document.getElementById('pe-id').value=id;
   document.getElementById('pe-ad').value=p.ad;
+  peImzaGoster(p.imza || '');
   document.getElementById('pe-soyad').value=p.soyad;
   document.getElementById('pe-kisaltma').value=p.kisaltma||'';
   document.getElementById('pe-tel').value=p.tel||'';
@@ -5588,7 +5646,7 @@ function renderUcakTable(){
       <td style="font-size:0.88rem;font-weight:700">${(()=>{const px=u.pax!=null?'👤'+u.pax:'TBA';const ek=u.ekip!=null?'✈'+u.ekip:'TBA';return px+' / '+ek;})()} </td>
       <td>${u._ltfmTamponIhlali?`<span style="color:var(--danger)">⚠️ Atanmamış <small style="color:var(--warning)">(LTFM tamponu)</small></span>`:(atananAdlar(u).length?atananAdlar(u).join(' + '):'<span style="color:var(--danger)">⚠️ Atanmadı</span>')} ${conflictBadge}${u._koordine?'<span style="font-size:0.70rem;background:rgba(0,198,255,0.15);color:var(--accent);border:1px solid rgba(0,198,255,0.3);border-radius:4px;padding:1px 6px;margin-left:4px;">🔗 KRD</span>':''}</td>
       <td style="color:var(--fg);font-size:0.80rem">${u.not||'-'}</td>
-      <td style="white-space:nowrap"><button class="btn btn-edit btn-sm" onclick="openUcakEdit('${u.id}')">✏️ Düzenle</button> <button class="btn btn-outline btn-sm" title="Personeli yeniden ata" onclick="ucakYenile('${u.id}')">🔄</button> <button class="btn btn-danger btn-sm" onclick="ucakDirektSil('${u.id}')">🗑️ Sil</button></td>
+      <td style="white-space:nowrap"><button class="btn btn-edit btn-sm" onclick="openUcakEdit('${u.id}')">✏️ Düzenle</button> <button class="btn btn-outline btn-sm" title="Personeli yeniden ata" onclick="ucakYenile('${u.id}')">🔄</button>${u.uatr?` <button class="btn btn-outline btn-sm" title="DHMİ LTBA Bilgi Formu" onclick="dhmiAc('${u.uatr}')">📄</button>`:''} <button class="btn btn-danger btn-sm" onclick="ucakDirektSil('${u.id}')">🗑️ Sil</button></td>
     </tr>`;
   }).join('');
 
@@ -11984,7 +12042,12 @@ function tkRender(sadeceGovde){
         return '<td onclick="' + regTik + '(\'' + tkEsc(u) + '\')" ' +
                'title="' + (k.status === 'I' ? 'Tıkla: kaydı düzenle' : 'Uçak bilgisi') + '" ' +
                'style="cursor:pointer;white-space:nowrap;font-weight:600;text-decoration:underline dotted;">' +
-               tkEsc(tescilYaz(k.reg) || '—') + isaret + '</td>';
+               tkEsc(tescilYaz(k.reg) || '—') + isaret +
+               (k.status === 'I' ? '' :
+                 ' <span onclick="event.stopPropagation();dhmiAc(\'' + tkEsc(u) + '\')" ' +
+                 'title="DHMİ LTBA Bilgi Formu" ' +
+                 'style="cursor:pointer;opacity:.45;font-size:0.78rem;text-decoration:none;">📄</span>') +
+               '</td>';
       }
       if(s.kod === 'remarks'){
         return '<td onclick="tkRemarksAc(\'' + tkEsc(u) + '\')" title="Tıkla: düzenle" ' +
@@ -12434,6 +12497,449 @@ function tkModalDisTik(e){
 /* ==================== REG BILGI PENCERESI ====================
    Uçağın kisa kunyesi: uretici + tip BIRLIKTE okunmus tam ad, ICAO 4'lu
    kod, koltuk, MTOW ve bagli firma bilgisi evrak tarihleriyle.         */
+/* ==================== DHMI LTBA BILGI FORMU ====================
+   Her ucak kalktiktan sonra DHMI Pazarlama ve Ticaret Mudurlugu'ne
+   verilen form. Bilgiler CHECKLIST kaydindan (UATR) ve ucak/firma
+   evrak kayitlarindan otomatik doldurulur; her hucre elle duzenlenebilir.
+   Saatler LOKAL yazilir ve yanina LT konur.                           */
+
+/* Tescil on ekinden milliyet — ucak/firma kaydinda ulke yoksa kullanilir */
+var DHMI_ULKE = [
+  ['9H','MALTA'], ['OE','AVUSTURYA'], ['T7','SAN MARINO'], ['TC','TURKIYE'],
+  ['HB','ISVICRE'], ['LX','LUKSEMBURG'], ['PH','HOLLANDA'], ['OO','BELCIKA'],
+  ['OY','DANIMARKA'], ['SE','ISVEC'], ['LN','NORVEC'], ['OH','FINLANDIYA'],
+  ['EC','ISPANYA'], ['CS','PORTEKIZ'], ['OK','CEKYA'], ['OM','SLOVAKYA'],
+  ['SP','POLONYA'], ['HA','MACARISTAN'], ['YR','ROMANYA'], ['LZ','BULGARISTAN'],
+  ['SX','YUNANISTAN'], ['UR','UKRAYNA'], ['RA','RUSYA'], ['4K','AZERBAYCAN'],
+  ['4L','GURCISTAN'], ['UP','KAZAKISTAN'], ['A6','BAE'], ['A7','KATAR'],
+  ['A9C','BAHREYN'], ['HZ','SUUDI ARABISTAN'], ['9K','KUVEYT'], ['A4O','UMMAN'],
+  ['JY','URDUN'], ['SU','MISIR'], ['4X','ISRAIL'], ['TS','TUNUS'], ['7T','CEZAYIR'],
+  ['5A','LIBYA'], ['CN','FAS'], ['ZS','GUNEY AFRIKA'], ['VP-B','BERMUDA'],
+  ['VQ-B','BERMUDA'], ['VPB','BERMUDA'], ['VQB','BERMUDA'], ['VPC','CAYMAN ADALARI'],
+  ['VQC','CAYMAN ADALARI'], ['P4','ARUBA'], ['M','MAN ADASI'], ['2','GUERNSEY'],
+  ['ZJ','JERSEY'], ['VT','HINDISTAN'], ['B','CIN'], ['JA','JAPONYA'],
+  ['HL','GUNEY KORE'], ['VH','AVUSTRALYA'], ['C','KANADA'], ['N','ABD'],
+  ['PP','BREZILYA'], ['PR','BREZILYA'], ['PS','BREZILYA'], ['PT','BREZILYA'],
+  ['LV','ARJANTIN'], ['XA','MEKSIKA'], ['D','ALMANYA'], ['F','FRANSA'],
+  ['G','INGILTERE'], ['I','ITALYA'], ['EI','IRLANDA']
+];
+
+function dhmiMilliyet(reg, ucak, firma){
+  var u = ucak && String(ucak.ulke || '').trim();
+  if(u) return u.toUpperCase();
+  var f = firma && String(firma.uyruk || '').trim();
+  if(f) return f.toUpperCase();
+  var r = String(reg || '').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  var en = '', ad = '';
+  DHMI_ULKE.forEach(function(x){
+    var o = x[0].replace(/[^A-Z0-9]/g,'');
+    if(r.indexOf(o) === 0 && o.length > en.length){ en = o; ad = x[1]; }
+  });
+  return ad;
+}
+
+/* 45122 kg -> "46 TON" (bir ust tona yuvarlanir) */
+function dhmiTon(mtow){
+  var n = parseFloat(String(mtow||'').replace(/[^0-9.]/g,''));
+  if(!isFinite(n) || n <= 0) return '';
+  if(n < 1000) return Math.ceil(n) + ' TON';     /* zaten ton girilmis */
+  return Math.ceil(n/1000) + ' TON';
+}
+
+/* "2026-12-06 18:50" -> "06.12.2026 18:50 LT" */
+function dhmiZaman(tam, iso){
+  var g = String(tam || '').trim();
+  var saat = (g.match(/(\d{1,2}:\d{2})/) || [])[1] || '';
+  var d = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if(!d){ d = g.match(/^(\d{4})-(\d{2})-(\d{2})/); }
+  var tarih = d ? (d[3] + '.' + d[2] + '.' + d[1]) : '';
+  if(!tarih && !saat) return '';
+  return (tarih + ' ' + saat).trim() + (saat ? ' LT' : '');
+}
+function dhmiTarih(iso){
+  var d = String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return d ? (d[3] + '.' + d[2] + '.' + d[1]) : '';
+}
+
+/* Giris yapan kullaniciyi personel listesinde bulur ("edogan" -> EREN DOGAN) */
+function dhmiNrm(x){
+  return String(x==null?'':x).toLowerCase()
+    .replace(/ı/g,'i').replace(/ş/g,'s').replace(/ğ/g,'g')
+    .replace(/ü/g,'u').replace(/ö/g,'o').replace(/ç/g,'c')
+    .replace(/[^a-z0-9]/g,'');
+}
+function dhmiGirisPersoneli(){
+  var posta = (window._fbUser && window._fbUser.email) || '';
+  var ad = dhmiNrm(typeof girisAdiKisa === 'function' ? girisAdiKisa(posta) : posta);
+  if(!ad || typeof P === 'undefined') return null;
+  for(var i=0;i<P.length;i++){
+    var p = P[i], a = dhmiNrm(p.ad), s = dhmiNrm(p.soyad);
+    if(!a && !s) continue;
+    if(ad === (a.charAt(0) + s) || ad === (a + s) || ad === a || ad === dhmiNrm(p.kisaltma)) return p;
+  }
+  return null;
+}
+
+/* CHECKLIST kaydindan formun alanlarini toplar */
+function dhmiVeri(uatr){
+  var k  = tkKayitAl(uatr);
+  var reg = (typeof tescilYaz === 'function') ? tescilYaz(k.reg) : String(k.reg||'');
+  var u  = (typeof evUcakBul  === 'function') ? evUcakBul(reg) : null;
+  var f  = (u && typeof evFirmaBul === 'function') ? evFirmaBul(u.firmaKod, u.firmaAd) : null;
+
+  /* Ucuslari UATR ile bul: gelis (inis/tech_in) ve gidis (kalkis/tech_out) */
+  var gelis = null, gidis = null;
+  if(typeof U !== 'undefined' && U){
+    U.forEach(function(x){
+      if(String(x.uatr||'') !== String(uatr)) return;
+      if(x.tip === 'inis' || x.tip === 'tech_in'){ if(!gelis) gelis = x; }
+      else { if(!gidis) gidis = x; }
+    });
+  }
+  var pax = function(x){ return (x && x.pax != null && x.pax !== '') ? Number(x.pax) : null; };
+  var crw = function(x){ return (x && x.ekip != null && x.ekip !== '') ? Number(x.ekip) : null; };
+
+  /* Ucus amaci: yolcusuz bacak FERRY sayilir */
+  var gPax = pax(gelis), dPax = pax(gidis);
+  var gFerry = (gPax === 0), dFerry = (dPax === 0);
+  var yolcuTipi = (pmAl(uatr).opTipi === 'airtaxi') ? 'BUSINESS' : 'PRIVATE';
+  var amac;
+  if(gelis && gidis && gFerry && dFerry)        amac = 'FERRY FLIGHT';
+  else if(gelis && gidis && !gFerry && !dFerry) amac = yolcuTipi + ' FLIGHT';
+  else if(gelis && gidis)                       amac = 'GELIS ' + (gFerry?'FERRY':yolcuTipi) +
+                                                        ' GIDIS ' + (dFerry?'FERRY':yolcuTipi);
+  else if(gFerry || dFerry)                     amac = 'FERRY FLIGHT';
+  else                                          amac = yolcuTipi + ' FLIGHT';
+
+  function sayi(x){
+    var p = pax(x), c = crw(x);
+    if(p === null && c === null) return '';
+    return (p === 0 ? 'FERRY' : (p === null ? '?' : p + ' PAX')) +
+           (c !== null ? ' / ' + c + ' CREW' : '');
+  }
+  var yolcu = '';
+  if(gelis || gidis){
+    yolcu = 'GELIS: ' + (sayi(gelis) || '-') + '   GIDIS: ' + (sayi(gidis) || '-');
+  }
+
+  return {
+    uatr   : uatr,
+    tarih  : dhmiTarih(k._depISO || k._arrISO || ''),
+    milliyet : dhmiMilliyet(reg, u, f),
+    sirket : (u && (u.firmaAd || '')) || k.operator || '',
+    cagri  : (gelis && gelis.ucusNo) || (gidis && gidis.ucusNo) || '',
+    tescil : reg,
+    tip    : (u && u.icao) || '',
+    mtow   : [dhmiTon(u && u.mtow), (u && u.koltuk) ? (u.koltuk + ' KOLTUK') : '']
+               .filter(Boolean).join(' / '),
+    geldigi: (gelis && gelis._from) || (k.ap || '').split('→')[0] || '',
+    inis   : dhmiZaman(k.arr, k._arrISO),
+    kalkis : dhmiZaman(k.dep, k._depISO),
+    gidis  : (gidis && gidis._to) || (k.ap || '').split('→')[1] || '',
+    konak  : '',
+    evcil  : 'YOK',
+    yolcu  : yolcu,
+    emniyet: '—',
+    followme: '—',
+    amac   : amac,
+    temsilci: 'EVANS KAANAIR'
+  };
+}
+
+/* ==================== IMZA ====================
+   Personel kaydinda p.imza alaninda PNG data URI olarak durur.
+   Iki yolla tanimlanir: parmakla/fareyle cizmek ya da hazir resim yuklemek. */
+var _imzaHedef = null;      /* imza panosu acik olan personel id */
+var _imzaCiziyor = false;
+
+function imzaPanosuAc(personelId, bittiginde){
+  _imzaHedef = personelId;
+  var p = (typeof P !== 'undefined') ? P.find(function(x){ return x.id === personelId; }) : null;
+  var h =
+    '<div style="font-size:0.8rem;color:var(--muted);margin-bottom:8px;">' +
+      'Aşağıdaki alana imzanı at (fare, parmak ya da kalemle). ' +
+      'Dilersen hazır bir imza resmi de yükleyebilirsin.' +
+    '</div>' +
+    '<canvas id="imza-tuval" width="760" height="240" ' +
+      'style="width:100%;height:auto;background:#ffffff;border:1px solid var(--border);' +
+      'border-radius:8px;touch-action:none;cursor:crosshair;display:block;"></canvas>' +
+    '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;">' +
+      '<button class="btn btn-outline btn-sm" onclick="imzaTemizle()">🧹 Temizle</button>' +
+      '<label class="btn btn-outline btn-sm" style="cursor:pointer;margin:0;">' +
+        '📂 Resim yükle<input type="file" id="imza-dosya" accept="image/*" ' +
+        'style="display:none" onchange="imzaDosyaSec(this)"></label>' +
+      '<span style="font-size:0.74rem;color:var(--muted);">PNG / JPG — beyaz zemin temizlenir</span>' +
+    '</div>';
+
+  evPencereAc('✍️ İmza', (p ? (p.ad + ' ' + p.soyad) : ''), h,
+    [ { ad:'💾 Kaydet', sinif:'btn-success', islev:function(){
+          var t = document.getElementById('imza-tuval');
+          if(!t) return;
+          var veri = imzaKirp(t);
+          if(!veri){ toast('İmza boş görünüyor','danger'); return; }
+          var kisi = P.find(function(x){ return x.id === _imzaHedef; });
+          if(kisi){ kisi.imza = veri; save(); }
+          evPencereKapat();
+          if(typeof bittiginde === 'function') bittiginde(veri);
+          toast('İmza kaydedildi ✍️','success');
+        }},
+      { ad:'🗑️ İmzayı sil', sinif:'btn-danger', islev:function(){
+          var kisi = P.find(function(x){ return x.id === _imzaHedef; });
+          if(kisi){ delete kisi.imza; save(); }
+          evPencereKapat();
+          if(typeof bittiginde === 'function') bittiginde('');
+          toast('İmza silindi','success');
+        }},
+      { ad:'İptal', sinif:'btn-outline', islev:evPencereKapat } ]);
+
+  setTimeout(function(){ imzaTuvaliKur(p && p.imza); }, 40);
+}
+
+function imzaTuvaliKur(mevcut){
+  var t = document.getElementById('imza-tuval');
+  if(!t) return;
+  var c = t.getContext('2d');
+  c.fillStyle = '#ffffff'; c.fillRect(0,0,t.width,t.height);
+  c.lineWidth = 3; c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = '#0b1220';
+  if(mevcut){
+    var im = new Image();
+    im.onload = function(){
+      var o = Math.min(t.width/im.width, t.height/im.height, 1);
+      c.drawImage(im, (t.width-im.width*o)/2, (t.height-im.height*o)/2, im.width*o, im.height*o);
+    };
+    im.src = mevcut;
+  }
+  function nokta(e){
+    var r = t.getBoundingClientRect();
+    var x = (e.touches ? e.touches[0].clientX : e.clientX) - r.left;
+    var y = (e.touches ? e.touches[0].clientY : e.clientY) - r.top;
+    return { x: x * (t.width/r.width), y: y * (t.height/r.height) };
+  }
+  function bas(e){ e.preventDefault(); _imzaCiziyor = true; var n = nokta(e); c.beginPath(); c.moveTo(n.x,n.y); }
+  function ciz(e){ if(!_imzaCiziyor) return; e.preventDefault(); var n = nokta(e); c.lineTo(n.x,n.y); c.stroke(); }
+  function birak(){ _imzaCiziyor = false; }
+  t.onmousedown = bas; t.onmousemove = ciz;
+  t.onmouseup = birak; t.onmouseleave = birak;
+  t.ontouchstart = bas; t.ontouchmove = ciz; t.ontouchend = birak;
+}
+
+function imzaTemizle(){
+  var t = document.getElementById('imza-tuval');
+  if(!t) return;
+  var c = t.getContext('2d');
+  c.fillStyle = '#ffffff'; c.fillRect(0,0,t.width,t.height);
+  c.lineWidth = 3; c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = '#0b1220';
+}
+
+function imzaDosyaSec(el){
+  var d = el && el.files && el.files[0];
+  if(!d) return;
+  var okuyucu = new FileReader();
+  okuyucu.onload = function(ev){
+    var im = new Image();
+    im.onload = function(){
+      var t = document.getElementById('imza-tuval');
+      if(!t) return;
+      imzaTemizle();
+      var c = t.getContext('2d');
+      var o = Math.min(t.width/im.width, t.height/im.height);
+      c.drawImage(im, (t.width-im.width*o)/2, (t.height-im.height*o)/2, im.width*o, im.height*o);
+    };
+    im.src = ev.target.result;
+  };
+  okuyucu.readAsDataURL(d);
+  el.value = '';
+}
+
+/* Tuvali kirpar ve beyaz zemini saydam yapar — forma temiz otursun */
+function imzaKirp(t){
+  var c = t.getContext('2d');
+  var im = c.getImageData(0,0,t.width,t.height);
+  var d = im.data, sol = t.width, sag = 0, ust = t.height, alt = 0, bulundu = false;
+  for(var y=0;y<t.height;y++){
+    for(var x=0;x<t.width;x++){
+      var i = (y*t.width + x)*4;
+      /* beyaza yakin pikselleri saydam yap */
+      if(d[i] > 225 && d[i+1] > 225 && d[i+2] > 225){ d[i+3] = 0; continue; }
+      bulundu = true;
+      if(x < sol) sol = x; if(x > sag) sag = x;
+      if(y < ust) ust = y; if(y > alt) alt = y;
+    }
+  }
+  if(!bulundu) return '';
+  c.putImageData(im,0,0);
+  var pay = 6;
+  sol = Math.max(0, sol-pay); ust = Math.max(0, ust-pay);
+  sag = Math.min(t.width-1, sag+pay); alt = Math.min(t.height-1, alt+pay);
+  var g = sag-sol+1, y2 = alt-ust+1;
+  var k = document.createElement('canvas'); k.width = g; k.height = y2;
+  k.getContext('2d').drawImage(t, sol, ust, g, y2, 0, 0, g, y2);
+  return k.toDataURL('image/png');
+}
+
+/* ==================== FORM PENCERESI ==================== */
+var _dhmiUatr = null;
+
+/* Personel kartindaki imza onizlemesi */
+function peImzaGoster(veri){
+  var k = document.getElementById('pe-imza-onizleme');
+  if(!k) return;
+  k.innerHTML = veri
+    ? '<img src="' + veri + '" style="max-height:40px;max-width:200px;">'
+    : '<span style="font-size:0.72rem;color:#64748b;">imza yok</span>';
+}
+function peImzaAc(){
+  var id = (document.getElementById('pe-id')||{}).value || '';
+  if(!id){ toast('Önce personeli kaydet, sonra imza tanımla','danger'); return; }
+  imzaPanosuAc(id, function(veri){ peImzaGoster(veri); });
+}
+
+function dhmiSatir(no, etiket, altEtiket, alanE, deger, ekD){
+  return '<tr>' +
+    '<td class="d-no">' + no + '</td>' +
+    '<td class="d-et">' + etiket +
+      (altEtiket ? '<div class="d-alt">' + altEtiket + '</div>' : '') +
+      (ekD ? '<span class="d-ekd">' + ekD + '</span>' : '') + '</td>' +
+    '<td class="d-dg" contenteditable="true" data-alan="' + alanE + '">' + tkEsc(deger||'') + '</td>' +
+    '<td class="d-dg" contenteditable="true" data-alan="' + alanE + '2"></td>' +
+  '</tr>';
+}
+
+function dhmiAc(uatr){
+  _dhmiUatr = uatr;
+  var v = dhmiVeri(uatr);
+  var kisi = dhmiGirisPersoneli();
+  var imza = (kisi && kisi.imza) || '';
+
+  var eski = document.getElementById('dhmi-katman');
+  if(eski) eski.remove();
+
+  var d = document.createElement('div');
+  d.id = 'dhmi-katman';
+  d.innerHTML =
+  '<div class="dhmi-arac">' +
+    '<button class="btn btn-success" onclick="dhmiPdf()">📄 PDF indir</button>' +
+    '<button class="btn btn-outline" onclick="dhmiYazdir()">🖨️ Yazdır</button>' +
+    '<button class="btn btn-outline" onclick="dhmiImzaAt()">✍️ İmza at</button>' +
+    '<span class="dhmi-bilgi">Her kutuya tıklayıp yazabilirsin · saatler lokal (LT)</span>' +
+    '<button class="btn btn-outline" style="margin-left:auto;" onclick="dhmiKapat()">✕ Kapat</button>' +
+  '</div>' +
+  '<div id="dhmi-sayfa">' +
+    '<div class="d-bas">' +
+      '<div class="d-b1">D H M İ</div>' +
+      '<div class="d-b2">G E N E L &nbsp; &nbsp; M Ü D Ü R L Ü Ğ Ü</div>' +
+      '<div class="d-b3">İSTANBUL ATATÜRK HAVALİMANI BAŞMÜDÜRLÜĞÜ</div>' +
+      '<div class="d-b3">PAZARLAMA VE TİCARET MÜDÜRLÜĞÜ\'NE</div>' +
+    '</div>' +
+    '<div class="d-tarih"><b>Tarih:</b> <span contenteditable="true" data-alan="tarih">' +
+       tkEsc(v.tarih) + '</span><div class="d-tarih2">Date&nbsp;&nbsp;:</div></div>' +
+    '<table class="d-tablo"><tbody>' +
+      dhmiSatir(1,'Milliyet (Nationality)','', 'milliyet', v.milliyet) +
+      dhmiSatir(2,'Şirket Adı/Adresi (Name of Comp./Adres)','', 'sirket', v.sirket) +
+      dhmiSatir(3,'Çağrı Adı Geliş/Gidiş &nbsp;(Call Sign. Arr/Dep)','', 'cagri', v.cagri) +
+      dhmiSatir(4,'Tescil İşareti (Registration)','', 'tescil', v.tescil) +
+      dhmiSatir(5,'Tip ve Modeli (Type and model)','', 'tip', v.tip) +
+      dhmiSatir(6,'Kalkış Ağırlığı / Koltuk (Maximum take-of weight / Seat )','', 'mtow', v.mtow) +
+      dhmiSatir(7,'Geldiği yer (Departure point)','', 'geldigi', v.geldigi) +
+      dhmiSatir(8,'İniş tarihi/saati (Arrival date/time)','', 'inis', v.inis) +
+      dhmiSatir(9,'Tahmini kalkış tarihi/saati','(Estimated time of departure Date / Etd)', 'kalkis', v.kalkis) +
+      dhmiSatir(10,'Gidiş yeri (Destination)','', 'gidis', v.gidis) +
+      dhmiSatir(11,'Konaklama yeri (Parking place)','', 'konak', v.konak) +
+      dhmiSatir(12,'Gelen/Giden Kabinde ve Bagajda Taşınan Evcil Hayvan','', 'evcil', v.evcil, 'PetC/Avih') +
+      dhmiSatir(13,'Ücrete tabi Gelen/Giden Yolcu ve Crew sayısı (Number of paying passengers and crew)','', 'yolcu', v.yolcu) +
+      dhmiSatir(14,'Emniyet tedbir hizmeti (Safety precautions services)','', 'emniyet', v.emniyet) +
+      dhmiSatir(15,'Follow-me hizmeti (Follow me services)','', 'followme', v.followme) +
+      dhmiSatir(16,'Uçuş Amacı ( Purpose of flight)','', 'amac', v.amac) +
+      '<tr><td class="d-no">17</td><td class="d-et"><b>TEMSİLCİ / GARANTÖR</b></td>' +
+        '<td class="d-dg" contenteditable="true" data-alan="temsilci">' + tkEsc(v.temsilci) + '</td>' +
+        '<td class="d-dg" contenteditable="true" data-alan="temsilci2"></td></tr>' +
+    '</tbody></table>' +
+    '<div class="d-taahhut">Yukarıda bilgileri bulunan uçağa ait tahakkuk edecek olan ücretlerin ' +
+      'tarafımızdan ödeneceğini taahhüt ederiz.</div>' +
+    '<div class="d-imzalar">' +
+      '<div class="d-imza">' +
+        '<div class="d-ib">Hava aracı Sorumlusu/Garantör</div>' +
+        '<div class="d-ik">(A/C Representative)</div>' +
+        '<div class="d-is">Adı Soyadı …………..: <span contenteditable="true" data-alan="solAd">' +
+           tkEsc(kisi ? (kisi.ad + ' ' + kisi.soyad) : '') + '</span></div>' +
+        '<div class="d-ik">(Name Surname)</div>' +
+        '<div class="d-is">Görevi (Occupation) ...: <span contenteditable="true" data-alan="solGorev">' +
+           tkEsc((kisi && kisi.unvan) || '') + '</span></div>' +
+        '<div class="d-is">İmza (Signature) &nbsp;&nbsp;&nbsp;: ' +
+           '<span class="d-imzayeri" id="dhmi-imza-sol">' +
+           (imza ? '<img src="' + imza + '" alt="">' : '') + '</span></div>' +
+      '</div>' +
+      '<div class="d-imza">' +
+        '<div class="d-ib">Yer Hizmetleri/Temsilci (Ground handling company)</div>' +
+        '<div class="d-is">Adı Soyadı &nbsp;&nbsp;…..: <span contenteditable="true" data-alan="sagAd"></span></div>' +
+        '<div class="d-ik">(Name Surname)</div>' +
+        '<div class="d-is">Görevi (Occupation): <span contenteditable="true" data-alan="sagGorev"></span></div>' +
+        '<div class="d-is">İmza (Signature) &nbsp;&nbsp;: <span class="d-imzayeri" id="dhmi-imza-sag"></span></div>' +
+      '</div>' +
+    '</div>' +
+  '</div>';
+  document.body.appendChild(d);
+  document.addEventListener('keydown', dhmiTus);
+}
+
+function dhmiTus(e){
+  if(e.key === 'Escape' && document.getElementById('dhmi-katman')) dhmiKapat();
+}
+function dhmiKapat(){
+  var d = document.getElementById('dhmi-katman');
+  if(d) d.remove();
+  document.removeEventListener('keydown', dhmiTus);
+}
+
+/* Imza at — kayitli imza varsa dogrudan basar, yoksa panoyu acar */
+function dhmiImzaAt(){
+  var kisi = dhmiGirisPersoneli();
+  if(!kisi){ toast('Giriş yapan kişi personel listesinde bulunamadı','danger'); return; }
+  function bas(veri){
+    var yer = document.getElementById('dhmi-imza-sol');
+    if(yer) yer.innerHTML = veri ? '<img src="' + veri + '" alt="">' : '';
+  }
+  if(kisi.imza){ bas(kisi.imza); toast('Kayıtlı imza eklendi ✍️','success'); return; }
+  imzaPanosuAc(kisi.id, bas);
+}
+
+function dhmiYazdir(){ window.print(); }
+
+/* PDF: kutuphaneler yalniz basildiginda yuklenir; yuklenemezse yazdirmaya duser */
+function dhmiBetikYukle(src){
+  return new Promise(function(tamam, hata){
+    var s = document.createElement('script');
+    s.src = src; s.onload = tamam; s.onerror = function(){ hata(new Error(src)); };
+    document.head.appendChild(s);
+  });
+}
+async function dhmiPdf(){
+  var sayfa = document.getElementById('dhmi-sayfa');
+  if(!sayfa) return;
+  toast('PDF hazırlanıyor…','success');
+  try{
+    if(!window.html2canvas)
+      await dhmiBetikYukle('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+    if(!(window.jspdf && window.jspdf.jsPDF))
+      await dhmiBetikYukle('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+
+    var tuval = await window.html2canvas(sayfa, { scale:2, backgroundColor:'#ffffff', useCORS:true });
+    var pdf = new window.jspdf.jsPDF({ unit:'mm', format:'a4', orientation:'portrait' });
+    var sg = 210, sy = 297, pay = 8;
+    var g = sg - pay*2;
+    var y = tuval.height * g / tuval.width;
+    if(y > sy - pay*2){ y = sy - pay*2; g = tuval.width * y / tuval.height; }
+    pdf.addImage(tuval.toDataURL('image/jpeg', 0.94), 'JPEG', (sg-g)/2, pay, g, y);
+    var ad = 'DHMI_LTBA_' + (_dhmiUatr || '') + '_' +
+             (document.querySelector('#dhmi-sayfa [data-alan=tescil]')||{textContent:''}).textContent.trim() + '.pdf';
+    pdf.save(ad.replace(/\s+/g,''));
+  }catch(e){
+    console.error('PDF hatası:', e);
+    toast('PDF kütüphanesi yüklenemedi — yazdırma penceresinden "PDF olarak kaydet" seçebilirsin','danger');
+    setTimeout(function(){ window.print(); }, 600);
+  }
+}
+
 function tkRegBilgi(uatr){
   var k = tkKayitAl(uatr);
   var reg = k.reg || '';
@@ -12506,7 +13012,10 @@ function tkRegBilgi(uatr){
   }
 
   evPencereAc('✈️ Uçak bilgisi', 'UATR ' + uatr + (k.ap ? '  ·  ' + k.ap : ''), h,
-    [{ ad:'✏️ Kaydı düzenle', sinif:'btn-success', islev:function(){
+    [{ ad:'📄 DHMİ Formu', sinif:'btn-primary', islev:function(){
+             evPencereKapat(); if(typeof dhmiAc === 'function') dhmiAc(uatr);
+           }},
+     { ad:'✏️ Kaydı düzenle', sinif:'btn-success', islev:function(){
              evPencereKapat(); tkKayitFormu(uatr);
            }}].concat(reg ? [{ ad:'🛠 Uçak evrakını düzenle (VERİ)', sinif:'btn-outline', islev:function(){
              evPencereKapat();
@@ -13129,7 +13638,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '8.0.2';
+const APP_SURUM = '8.1.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
