@@ -225,6 +225,29 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(0,198,255,0.12)
   #page-raporlar{display:block!important;}
   .page:not(#page-raporlar){display:none!important;}
 }
+/* ==================== CIKIS PENCERESI ==================== */
+#cikis-katman{position:fixed;inset:0;z-index:10300;background:rgba(6,10,20,.72);
+  backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:20px;
+  animation:cikisFon .18s ease both;}
+@keyframes cikisFon{from{opacity:0;}to{opacity:1;}}
+@keyframes cikisKart{from{opacity:0;transform:translateY(14px) scale(.96);}to{opacity:1;transform:none;}}
+.cikis-kart{width:340px;max-width:100%;background:var(--surface);border:1px solid var(--border);
+  border-radius:14px;padding:26px 26px 20px;text-align:center;
+  box-shadow:0 24px 60px rgba(0,0,0,.55);animation:cikisKart .22s cubic-bezier(.2,.7,.3,1) both;}
+.cikis-logo{width:54px;height:54px;display:block;margin:0 auto 12px;opacity:.95;}
+.cikis-baslik{font-size:1.05rem;font-weight:800;letter-spacing:.4px;color:var(--text);}
+.cikis-kisi{margin-top:7px;font-size:0.84rem;line-height:1.5;}
+.cikis-kisi b{color:var(--accent);font-weight:700;letter-spacing:.5px;}
+.cikis-kisi span{display:block;color:var(--muted);font-size:0.76rem;}
+.cikis-metin{margin:14px 0 18px;font-size:0.8rem;color:var(--muted);line-height:1.5;}
+.cikis-dugmeler{display:flex;gap:9px;}
+.cikis-dugmeler .btn{flex:1;justify-content:center;display:inline-flex;align-items:center;gap:7px;}
+.cikis-tus{font-size:0.66rem;opacity:.65;border:1px solid currentColor;border-radius:4px;
+  padding:0 5px;line-height:1.5;font-weight:600;letter-spacing:.3px;}
+.cikis-dugmeler .btn:focus{outline:none;}
+.cikis-dugmeler .btn:focus-visible{outline:2px solid var(--accent);outline-offset:3px;}
+#cikis-evet{box-shadow:0 0 0 3px rgba(255,68,68,.18);}
+@media (prefers-reduced-motion: reduce){#cikis-katman,.cikis-kart{animation:none;}}
 /* ==================== DHMI LTBA BILGI FORMU ==================== */
 #dhmi-katman{position:fixed;inset:0;z-index:10050;background:#2b3240;overflow:auto;padding:14px;}
 #dhmi-katman .dhmi-arac{display:flex;gap:8px;align-items:center;flex-wrap:wrap;
@@ -8415,9 +8438,85 @@ function toggleUcusTalep(){
   arrow.textContent=open?'▼':'▲';
 }
 
+/* ==================== CIKIS PENCERESI ====================
+   ENTER = cikis, ESC = vazgec. Cikmadan once bekleyen kayit varsa
+   buluta yazilir; iki saniyelik gecikmeye denk gelip veri kaybolmasin. */
 function fbLogout(){
-  if(confirm('Çıkış yapmak istediğinizden emin misiniz?'))
-    window._fbSignOut(window._fbAuth);
+  var eski = document.getElementById('cikis-katman');
+  if(eski) eski.remove();
+
+  var kisi = (typeof dhmiGirisPersoneli === 'function') ? dhmiGirisPersoneli() : null;
+  var ad = kisi ? String(kisi.ad||'').trim()
+                : ((typeof girisAdiKisa === 'function')
+                    ? girisAdiKisa((window._fbUser && window._fbUser.email) || '') : '');
+  var unvan = (kisi && kisi.unvan) ? kisi.unvan : '';
+  var simge = '';
+  try{ var l = document.querySelector('link[rel="icon"][sizes="64x64"]'); if(l) simge = l.href; }catch(e){}
+  var bekleyen = !!_syncTimeout;
+
+  var d = document.createElement('div');
+  d.id = 'cikis-katman';
+  d.innerHTML =
+    '<div class="cikis-kart" role="dialog" aria-modal="true">' +
+      (simge ? '<img class="cikis-logo" src="' + simge + '" alt="">' : '') +
+      '<div class="cikis-baslik">Oturumu kapat</div>' +
+      '<div class="cikis-kisi">' +
+        (ad ? '<b>' + tkEsc(ad.toLocaleUpperCase('tr-TR')) + '</b>' : '') +
+        (unvan ? '<span>' + tkEsc(unvan) + '</span>' : '') +
+      '</div>' +
+      '<div class="cikis-metin" id="cikis-metin">' +
+        (bekleyen
+          ? 'Kaydedilmemiş bir değişiklik var. Çıkarken buluta yazılacak.'
+          : 'Tüm değişiklikler buluta kaydedildi. Çıkabilirsin.') +
+      '</div>' +
+      '<div class="cikis-dugmeler">' +
+        '<button class="btn btn-danger" id="cikis-evet" onclick="fbLogoutOnay()">' +
+          '🚪 Çıkış Yap <span class="cikis-tus">Enter</span></button>' +
+        '<button class="btn btn-outline" onclick="fbLogoutKapat()">' +
+          'Vazgeç <span class="cikis-tus">Esc</span></button>' +
+      '</div>' +
+    '</div>';
+  d.addEventListener('mousedown', function(e){
+    if(e.target === d) fbLogoutKapat();
+  });
+  document.body.appendChild(d);
+  document.addEventListener('keydown', fbLogoutTus, true);
+  setTimeout(function(){ var b = document.getElementById('cikis-evet'); if(b) b.focus(); }, 40);
+}
+
+function fbLogoutTus(e){
+  if(!document.getElementById('cikis-katman')) return;
+  if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); fbLogoutKapat(); }
+  else if(e.key === 'Enter'){ e.preventDefault(); e.stopPropagation(); fbLogoutOnay(); }
+}
+
+function fbLogoutKapat(){
+  var d = document.getElementById('cikis-katman');
+  if(d) d.remove();
+  document.removeEventListener('keydown', fbLogoutTus, true);
+}
+
+async function fbLogoutOnay(){
+  var dugme = document.getElementById('cikis-evet');
+  var metin = document.getElementById('cikis-metin');
+  if(dugme){ dugme.disabled = true; dugme.textContent = 'Çıkılıyor…'; }
+  /* Bekleyen kayit varsa once buluta yaz */
+  try{
+    if(_syncTimeout){
+      clearTimeout(_syncTimeout); _syncTimeout = null;
+      if(window._fbReady && window._fbUser && window._fbIlkVeriGeldi){
+        if(metin) metin.textContent = 'Son değişiklikler buluta yazılıyor…';
+        await fbBelgeleriYaz();
+        _lastSaveTs = Date.now();
+      }
+    }
+  }catch(e){
+    console.error('Çıkışta kaydetme hatası:', e);
+    if(metin) metin.textContent = 'Son değişiklikler buluta yazılamadı. Yine de çıkılıyor.';
+    await new Promise(function(r){ setTimeout(r, 1200); });
+  }
+  fbLogoutKapat();
+  window._fbSignOut(window._fbAuth);
 }
 
 // ============================================================
@@ -13726,7 +13825,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '8.1.4';
+const APP_SURUM = '8.1.5';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;

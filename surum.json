@@ -1,1 +1,1 @@
-{"surum": "8.1.4", "tarih": "07.12.2026", "notlar": "Ust menude giris yapan kisiye hos geldin yazisi. Ad personel kaydindan alinir, eslesme yoksa giris adi yazilir."}
+{"surum": "8.1.5", "tarih": "07.12.2026", "notlar": "Cikis ekrani yenilendi: uygulamanin kendi tasarimiyla, giris yapan kisinin adi ve unvaniyla. ENTER cikar, ESC vazgecer, disariya tiklamak da kapatir. Cikmadan once bekleyen kayit varsa buluta yaziliyor."}
