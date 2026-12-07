@@ -5646,7 +5646,7 @@ function renderUcakTable(){
       <td style="font-size:0.88rem;font-weight:700">${(()=>{const px=u.pax!=null?'👤'+u.pax:'TBA';const ek=u.ekip!=null?'✈'+u.ekip:'TBA';return px+' / '+ek;})()} </td>
       <td>${u._ltfmTamponIhlali?`<span style="color:var(--danger)">⚠️ Atanmamış <small style="color:var(--warning)">(LTFM tamponu)</small></span>`:(atananAdlar(u).length?atananAdlar(u).join(' + '):'<span style="color:var(--danger)">⚠️ Atanmadı</span>')} ${conflictBadge}${u._koordine?'<span style="font-size:0.70rem;background:rgba(0,198,255,0.15);color:var(--accent);border:1px solid rgba(0,198,255,0.3);border-radius:4px;padding:1px 6px;margin-left:4px;">🔗 KRD</span>':''}</td>
       <td style="color:var(--fg);font-size:0.80rem">${u.not||'-'}</td>
-      <td style="white-space:nowrap"><button class="btn btn-edit btn-sm" onclick="openUcakEdit('${u.id}')">✏️ Düzenle</button> <button class="btn btn-outline btn-sm" title="Personeli yeniden ata" onclick="ucakYenile('${u.id}')">🔄</button>${u.uatr?` <button class="btn btn-outline btn-sm" title="DHMİ LTBA Bilgi Formu" onclick="dhmiAc('${u.uatr}')">📄</button>`:''} <button class="btn btn-danger btn-sm" onclick="ucakDirektSil('${u.id}')">🗑️ Sil</button></td>
+      <td style="white-space:nowrap"><button class="btn btn-edit btn-sm" onclick="openUcakEdit('${u.id}')">✏️ Düzenle</button> <button class="btn btn-outline btn-sm" title="Personeli yeniden ata" onclick="ucakYenile('${u.id}')">🔄</button>${(u.uatr&&u.havalimanıICAO==='LTBA')?` <button class="btn btn-outline btn-sm" title="DHMİ LTBA Bilgi Formu" onclick="dhmiAc('${u.uatr}')">📄</button>`:''} <button class="btn btn-danger btn-sm" onclick="ucakDirektSil('${u.id}')">🗑️ Sil</button></td>
     </tr>`;
   }).join('');
 
@@ -7896,7 +7896,10 @@ function gsIslemle(parsed){
     else finalTip='kalkis';
     const sure=finalTip==='inis'||finalTip==='tech_in'?90:120;
     ucuslar.push({
-      uatr:r.uatr, ucusNo:(r.reg||r.flt), reg:(r.reg||''), flt:(r.flt||''), havalimanıICAO:icao,
+      /* ucusNo = CAGRI ADI (FW J sutunu). Tescil AYRI alandir (F sutunu).
+         Air Taxi firmalarda ikisi farklidir, PVT'de cogunlukla aynidir.
+         Eskiden burada tescil onceliklendigi icin cagri adini eziyordu. */
+      uatr:r.uatr, ucusNo:(r.flt||r.reg), reg:(r.reg||''), flt:(r.flt||''), havalimanıICAO:icao,
       tip:finalTip, tarih:r.tarih, saat:r.saat, sure,
       pax:r.pax, ekip:r.ekip,
       operator:r.op||'',
@@ -8003,7 +8006,10 @@ function gsParseCSV(csv){
     // Operasyon süresi varsayılan
     const sure=finalTip==='inis'||finalTip==='tech_in'?90:120;
     ucuslar.push({
-      uatr:r.uatr, ucusNo:(r.reg||r.flt), reg:(r.reg||''), flt:(r.flt||''), havalimanıICAO:icao,
+      /* ucusNo = CAGRI ADI (FW J sutunu). Tescil AYRI alandir (F sutunu).
+         Air Taxi firmalarda ikisi farklidir, PVT'de cogunlukla aynidir.
+         Eskiden burada tescil onceliklendigi icin cagri adini eziyordu. */
+      uatr:r.uatr, ucusNo:(r.flt||r.reg), reg:(r.reg||''), flt:(r.flt||''), havalimanıICAO:icao,
       tip:finalTip, tarih:r.tarih, saat:r.saat, sure,
       pax:r.pax, ekip:null, not:r.op||'',
       _techTip:tip, _from:r.from, _to:r.to, _ichat:!!r.ichat, _paxHam:r.paxHam||''
@@ -10285,7 +10291,7 @@ function pmTarihGuncelleSor(uatr){
   if(eski) eski.remove();
   var d = document.createElement('div');
   d.id = 'pm-onay';
-  d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10000;' +
+  d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10200;' +
     'display:flex;align-items:center;justify-content:center;padding:20px;';
   d.innerHTML =
     '<div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;' +
@@ -11443,7 +11449,8 @@ function evPencereAc(baslik, altBaslik, govde, dugmeler){
 
   var d = document.createElement('div');
   d.id = 'ev-pencere';
-  d.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.6);' +
+  /* 10100: DHMI formu (10050) dahil her seyin ustunde kalir */
+  d.style.cssText = 'position:fixed;inset:0;z-index:10100;background:rgba(0,0,0,.6);' +
                     'display:flex;align-items:center;justify-content:center;padding:20px;';
 
   var dugmeHtml = (dugmeler||[]).map(function(b, i){
@@ -12043,7 +12050,7 @@ function tkRender(sadeceGovde){
                'title="' + (k.status === 'I' ? 'Tıkla: kaydı düzenle' : 'Uçak bilgisi') + '" ' +
                'style="cursor:pointer;white-space:nowrap;font-weight:600;text-decoration:underline dotted;">' +
                tkEsc(tescilYaz(k.reg) || '—') + isaret +
-               (k.status === 'I' ? '' :
+               ((k.status === 'I' || (typeof dhmiGerekli === 'function' && !dhmiGerekli(u))) ? '' :
                  ' <span onclick="event.stopPropagation();dhmiAc(\'' + tkEsc(u) + '\')" ' +
                  'title="DHMİ LTBA Bilgi Formu" ' +
                  'style="cursor:pointer;opacity:.45;font-size:0.78rem;text-decoration:none;">📄</span>') +
@@ -12580,6 +12587,23 @@ function dhmiGirisPersoneli(){
   return null;
 }
 
+/* Bu form YALNIZCA LTBA icin doldurulur. Diger meydanlarda
+   dugmeler hic gorunmez.                                          */
+function dhmiMeydan(uatr){
+  var m = '';
+  if(typeof U !== 'undefined' && U){
+    for(var i=0;i<U.length;i++){
+      if(String(U[i].uatr||'') === String(uatr)){ m = String(U[i].havalimanıICAO||'').toUpperCase(); if(m) break; }
+    }
+  }
+  if(!m){
+    var k = tkKayitAl(uatr);
+    m = String(k.ap || '').toUpperCase().split('→')[0].trim();
+  }
+  return m;
+}
+function dhmiGerekli(uatr){ return dhmiMeydan(uatr) === 'LTBA'; }
+
 /* CHECKLIST kaydindan formun alanlarini toplar */
 function dhmiVeri(uatr){
   var k  = tkKayitAl(uatr);
@@ -12649,6 +12673,8 @@ function dhmiVeri(uatr){
 /* ==================== IMZA ====================
    Personel kaydinda p.imza alaninda PNG data URI olarak durur.
    Iki yolla tanimlanir: parmakla/fareyle cizmek ya da hazir resim yuklemek. */
+/* DHMI bazen siyah imzaya itiraz ediyor — kalem koyu lacivert */
+var IMZA_RENK = '#102a6b';
 var _imzaHedef = null;      /* imza panosu acik olan personel id */
 var _imzaCiziyor = false;
 
@@ -12700,7 +12726,7 @@ function imzaTuvaliKur(mevcut){
   if(!t) return;
   var c = t.getContext('2d');
   c.fillStyle = '#ffffff'; c.fillRect(0,0,t.width,t.height);
-  c.lineWidth = 3; c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = '#0b1220';
+  c.lineWidth = 3; c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = IMZA_RENK;
   if(mevcut){
     var im = new Image();
     im.onload = function(){
@@ -12728,7 +12754,7 @@ function imzaTemizle(){
   if(!t) return;
   var c = t.getContext('2d');
   c.fillStyle = '#ffffff'; c.fillRect(0,0,t.width,t.height);
-  c.lineWidth = 3; c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = '#0b1220';
+  c.lineWidth = 3; c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = IMZA_RENK;
 }
 
 function imzaDosyaSec(el){
@@ -12806,6 +12832,10 @@ function dhmiSatir(no, etiket, altEtiket, alanE, deger, ekD){
 }
 
 function dhmiAc(uatr){
+  if(!dhmiGerekli(uatr)){
+    var m = dhmiMeydan(uatr) || '?';
+    toast('Bu form yalnızca LTBA için doldurulur — bu kayıt ' + m, 'warning');
+  }
   _dhmiUatr = uatr;
   var v = dhmiVeri(uatr);
   var kisi = dhmiGirisPersoneli();
@@ -13012,12 +13042,13 @@ function tkRegBilgi(uatr){
   }
 
   evPencereAc('✈️ Uçak bilgisi', 'UATR ' + uatr + (k.ap ? '  ·  ' + k.ap : ''), h,
-    [{ ad:'📄 DHMİ Formu', sinif:'btn-primary', islev:function(){
-             evPencereKapat(); if(typeof dhmiAc === 'function') dhmiAc(uatr);
-           }},
-     { ad:'✏️ Kaydı düzenle', sinif:'btn-success', islev:function(){
+    [].concat((typeof dhmiGerekli === 'function' && dhmiGerekli(uatr))
+      ? [{ ad:'📄 DHMİ Formu', sinif:'btn-primary', islev:function(){
+             evPencereKapat(); dhmiAc(uatr);
+           }}] : [])
+     .concat([{ ad:'✏️ Kaydı düzenle', sinif:'btn-success', islev:function(){
              evPencereKapat(); tkKayitFormu(uatr);
-           }}].concat(reg ? [{ ad:'🛠 Uçak evrakını düzenle (VERİ)', sinif:'btn-outline', islev:function(){
+           }}]).concat(reg ? [{ ad:'🛠 Uçak evrakını düzenle (VERİ)', sinif:'btn-outline', islev:function(){
              evPencereKapat();
              if(typeof showPage === 'function'){
                var btn = document.querySelector('.tab-btn[onclick*="transfer"]');
@@ -13638,7 +13669,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '8.1.0';
+const APP_SURUM = '8.1.2';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;

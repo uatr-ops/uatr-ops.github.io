@@ -1,1 +1,1 @@
-{"surum": "8.1.0", "tarih": "07.12.2026", "notlar": "DHMI LTBA Bilgi Formu eklendi. CHECKLIST ve Ucuslar sekmesinden acilir, bilgiler ucus ve ucak/firma kayitlarindan otomatik dolar, her hucre elle duzenlenebilir. Saatler lokal ve yaninda LT yazar. Personel kendi imzasini cizerek ya da resim yukleyerek tanimlar; form acilinca sol bloga otomatik basilir. Tek sayfa PDF olarak indirilir ya da yazdirilir."}
+{"surum": "8.1.2", "tarih": "07.12.2026", "notlar": "DHMI LTBA Bilgi Formu yalnizca LTBA ucuslarinda gorunur; diger meydanlarda ve overflight kayitlarinda dugme cikmaz."}
