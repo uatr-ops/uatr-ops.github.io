@@ -25,6 +25,9 @@ header{background:var(--surface);border-bottom:1px solid var(--border);padding:7
 .logo-icon{width:26px;height:26px;background:linear-gradient(135deg,var(--accent),#0066ff);border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:13px;}
 /* Ust menudeki OPS MANAGER logosu */
 .logo-img{height:30px;width:30px;display:block;flex-shrink:0;}
+.hosgeldin{font-size:0.78rem;color:var(--muted);white-space:nowrap;}
+.hosgeldin b{color:var(--accent);font-weight:700;letter-spacing:.3px;}
+@media(max-width:1100px){.hosgeldin{display:none;}}
 .logo-ad{font-weight:800;letter-spacing:1.3px;background:linear-gradient(180deg,#e9f4ff,#9fb6c9);-webkit-background-clip:text;background-clip:text;color:transparent;}
 /* Giris ekrani: once logo, ardindan kullanici kutusu belirir */
 @keyframes girisLogo{from{opacity:0;transform:translateY(16px) scale(.92);}to{opacity:1;transform:none;}}
@@ -375,6 +378,7 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(0,198,255,0.12)
     <button class="tab-btn" onclick="showPage('ayarlar',this)">⚙️ Ayarlar</button>
   </div>
   <div style="display:flex;align-items:center;gap:10px;margin-left:auto;">
+    <span id="hosgeldin" class="hosgeldin"></span>
     <span id="sync-indicator" style="font-size:0.75rem;color:#00d084;">☁ Senkronize</span>
 
     <div style="position:relative;display:flex;flex-direction:column;align-items:center;">
@@ -8607,6 +8611,7 @@ window._fbStartSync = function(){
   fbYazmaKilidiBaslat();
   /* Yonetici listesi buluttan okunur; silme dugmesi ona gore gorunur */
   if(typeof yoneticiKontrol === 'function') yoneticiKontrol();
+  if(typeof hosgeldinYaz === 'function') hosgeldinYaz();
   const db=window._fbDb;
   const ref=window._fbDoc(db,'ops','data');
   _snapshotUnsub=window._fbOnSnapshot(ref, snap=>{
@@ -8624,7 +8629,7 @@ window._fbStartSync = function(){
        başlangıcı yeni duruma göre sıfırlanır. */
     window._logUzaktan = true;
     try{
-      if(d.P){const x=JSON.parse(d.P);if(x&&x.length>=0)P=x;}
+      if(d.P){const x=JSON.parse(d.P);if(x&&x.length>=0){P=x;if(typeof hosgeldinYaz==='function')hosgeldinYaz();}}
       if(d.H){const x=JSON.parse(d.H);if(x&&x.length>=0)H=x;}
       if(d.VT){const x=JSON.parse(d.VT);if(x&&x.length>=0)VT=x;}
       if(d.CFG){const x=JSON.parse(d.CFG);if(x&&Object.keys(x).length>0)CFG=x;}
@@ -12589,6 +12594,22 @@ function dhmiGirisPersoneli(){
   return null;
 }
 
+/* ==================== HOSGELDIN YAZISI ====================
+   Ust menude giris yapan kisinin adi. Personel listesinde eslesme
+   bulunursa adi, bulunamazsa giris adi yazilir.                    */
+function hosgeldinYaz(){
+  var el = document.getElementById('hosgeldin');
+  if(!el) return;
+  var ad = '';
+  var kisi = (typeof dhmiGirisPersoneli === 'function') ? dhmiGirisPersoneli() : null;
+  if(kisi) ad = String(kisi.ad || '').trim();
+  if(!ad){
+    var posta = (window._fbUser && window._fbUser.email) || '';
+    ad = (typeof girisAdiKisa === 'function') ? girisAdiKisa(posta) : posta;
+  }
+  el.innerHTML = ad ? ('Hoş geldin, <b>' + tkEsc(ad.toLocaleUpperCase('tr-TR')) + '</b>') : '';
+}
+
 /* Bu form YALNIZCA LTBA icin doldurulur. Diger meydanlarda
    dugmeler hic gorunmez.                                          */
 function dhmiMeydan(uatr){
@@ -13705,7 +13726,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '8.1.3';
+const APP_SURUM = '8.1.4';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
