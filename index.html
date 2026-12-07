@@ -9381,6 +9381,33 @@ function pmTarihUcusaYeter(uatr, iso){
   return (fark !== null) && (fark > TK_EVRAK_PAY_GUN);
 }
 
+/* Bir asama TAMAM sayilir: kutucuk "Onaylandi" ise YA DA ilgili
+   evrak tarihleri ucusa yetiyorsa. Kutucuklar elle isaretlenmedigi
+   icin tarihler esas olcudur — 755 gun gecerli ruhsati olan firmaya
+   "evraklar bekleniyor" demek yanlistir.                            */
+function pmAsamaTamamMi(uatr, kod){
+  var pm = pmAl(uatr);
+  if(pmAsamaOk(pm, kod)) return true;
+  var k = tkKayitAl(uatr);
+  var ucak  = (typeof evUcakBul === 'function') ? evUcakBul(k.reg || '') : null;
+  var firma = (ucak && typeof evFirmaBul === 'function')
+              ? evFirmaBul(ucak.firmaKod, ucak.firmaAd) : null;
+  var airtaxi = (pm.opTipi === 'airtaxi');
+  if(kod === 'firma'){
+    if(!firma) return false;
+    if(!pmTarihUcusaYeter(uatr, firma.lisans)) return false;
+    if(airtaxi){
+      if(!pmTarihUcusaYeter(uatr, firma.otorite)) return false;
+      if(!pmTarihUcusaYeter(uatr, firma.anlasma)) return false;
+    } else if(firma.otorite && !pmTarihUcusaYeter(uatr, firma.otorite)) return false;
+    return true;
+  }
+  if(kod === 'hmms')   return !!(firma && pmTarihUcusaYeter(uatr, firma.sigorta));
+  if(kod === 'kuyruk') return !!(ucak  && pmTarihUcusaYeter(uatr, ucak.aw));
+  if(kod === 'thirdp') return !!(ucak  && pmTarihUcusaYeter(uatr, ucak.sigorta3));
+  return false;
+}
+
 function pmPermiKarar(uatr){
   var k  = tkKayitAl(uatr);
   var pm = pmAl(uatr);
@@ -9400,7 +9427,7 @@ function pmPermiKarar(uatr){
 
   /* ---- 1) FIRMA KAYDI ---- */
   var dFirma = pmAsamaDurum(pm, 'firma');
-  if(dFirma !== 'onaylandi'){
+  if(!pmAsamaTamamMi(uatr, 'firma')){
     if(dFirma === 'basvuruldu') return 'FIRMA BASVURULDU';
     if(dFirma === 'geldi')      return 'EVRAKLAR GELDI, FIRMA BASVUR';
     return 'FIRMA BASVURULACAK EVRAKLAR BEKLENIYOR';
@@ -9410,42 +9437,58 @@ function pmPermiKarar(uatr){
   var hmmsGerek = airtaxi || !!(firma && firma.sigorta);
   if(hmmsGerek){
     var dH = pmAsamaDurum(pm, 'hmms');
+    var hmmsVar     = !!(firma && firma.sigorta);                       /* daha once alinmis */
     var hmmsTarihOk = !!(firma && pmTarihUcusaYeter(uatr, firma.sigorta));
-    if(dH !== 'onaylandi'){
+    /* Kutucuk "Onaylandi" ise tamam sayilir; ama KAYITLI bir tarih varsa ve
+       ucusa yetmiyorsa kutucuga bakilmaz, yenileme gerekir.            */
+    var hmmsTamam = (pmAsamaOk(pm,'hmms') || hmmsTarihOk) && !(hmmsVar && !hmmsTarihOk);
+    if(!hmmsTamam){
       if(dH === 'basvuruldu') return 'HMMS BASVURULDU';
+      /* Tarihi var ama ucusa yetmiyor -> YENILEME; hic yoksa ILK BASVURU */
+      if(hmmsVar) return evGeldiMi(ev['INS']) ? 'HMMS BASVURULACAK' : 'HMMS GELINCE GUNCELLENEK';
       if(dH === 'geldi' || evGeldiMi(ev['INS'])) return 'SIGORTA GELDI, HMMS BASVUR';
       return 'FIRMA OK, HMMS BASVURULACAK';
-    }
-    /* Onayli ama tarihi ucusa yetismiyor -> yenileme sureci */
-    if(!hmmsTarihOk){
-      return evGeldiMi(ev['INS']) ? 'HMMS BASVURULACAK' : 'HMMS GELINCE GUNCELLENEK';
     }
   }
 
   /* ---- 3) KUYRUK KAYDI + 3. SAHIS SIGORTA (birlikte yurur) ---- */
   var dK = pmAsamaDurum(pm, 'kuyruk');
   var dS = pmAsamaDurum(pm, 'thirdp');
-  var kOk = (dK === 'onaylandi'), sOk = (dS === 'onaylandi');
+  var kVar = !!(ucak && ucak.aw);              /* kuyruk kaydi daha once yapilmis */
+  var sVar = !!(ucak && ucak.sigorta3);        /* 3. sahis sigorta daha once alinmis */
+  var kOk = pmAsamaTamamMi(uatr, 'kuyruk'), sOk = pmAsamaTamamMi(uatr, 'thirdp');
+  /* Kayitli tarih ucusa yetmiyorsa kutucuk isaretli olsa da yenileme gerekir */
+  if(kVar && !pmTarihUcusaYeter(uatr, ucak.aw))       kOk = false;
+  if(sVar && !pmTarihUcusaYeter(uatr, ucak.sigorta3)) sOk = false;
   if(!kOk || !sOk){
+    if((!kOk && dK === 'basvuruldu') || (!sOk && dS === 'basvuruldu')){
+      var adB = [];
+      if(!kOk) adB.push('KUYRUK');
+      if(!sOk) adB.push('SIGORTA');
+      return adB.join(' ve ') + ' BASVURULDU';
+    }
+    /* Kaydi olan ama tarihi ucusa yetmeyen -> YENILEME metni */
+    if((!kOk && kVar) || (!sOk && sVar)){
+      var pr = [];
+      if(!kOk) pr.push(kVar
+        ? ((evGeldiMi(ev['AW']) || evGeldiMi(ev['ARC'])) ? 'AW BASVURULACAK' : 'AW GELINCE GUNCELLENEK')
+        : 'KUYRUK BASVURULACAK');
+      if(!sOk) pr.push(sVar
+        ? (evGeldiMi(ev['INS']) ? 'SIGORTA BASVURULACAK' : 'SIGORTA GELINCE GUNCELLENEK')
+        : 'SIGORTA BASVURULACAK');
+      return pr.join(' / ');
+    }
+    /* Hic kaydi yok -> ILK BASVURU zinciri */
     var eksikler = [];
     if(!kOk) eksikler.push('KUYRUK');
     if(!sOk) eksikler.push('SIGORTA');
     var ad = eksikler.join(' ve ');
-    if((!kOk && dK === 'basvuruldu') || (!sOk && dS === 'basvuruldu')) return ad + ' BASVURULDU';
-    /* Evraklar toplandi mi? */
     var sigortaGeldi = evGeldiMi(ev['INS']) || (!sOk && dS === 'geldi');
     var kuyrukHazir  = pmKuyrukEvrakHazir(uatr);
     if(kuyrukHazir && sigortaGeldi) return 'EVRAKLAR GELDI ' + ad + ' BASVUR';
     if(sigortaGeldi && !kOk)        return 'SIGORTA GELDI BASVUR';
     return 'FIRMA OK, ' + ad + ' BASVURULACAK';
   }
-  /* Kuyruk onayli ama AW ya da sigorta tarihi ucusa yetismiyor */
-  var p0 = [];
-  if(ucak && !pmTarihUcusaYeter(uatr, ucak.aw))
-    p0.push((evGeldiMi(ev['AW']) || evGeldiMi(ev['ARC'])) ? 'AW BASVURULACAK' : 'AW GELINCE GUNCELLENEK');
-  if(ucak && !pmTarihUcusaYeter(uatr, ucak.sigorta3))
-    p0.push(evGeldiMi(ev['INS']) ? 'SIGORTA BASVURULACAK' : 'SIGORTA GELINCE GUNCELLENEK');
-  if(p0.length) return p0.join(' / ');
 
   /* ---- 4) PERMI KONTROLLERI ---- */
   var p = [];
@@ -9528,9 +9571,11 @@ function tkAcDocsKarar(uatr){
     }
   });
 
-  /* Kuyruk kaydi henuz onaylanmadiysa toplanmamis evraklar da uyari sebebi */
+  /* Kuyruk kaydi gercekten yoksa (tarihler de gecersizse) hangi evraklarin
+     toplanmasi gerektigi IPUCUNDA listelenir — hucrede uyari olarak CIKMAZ.
+     Tarihleri gecerli bir ucakta istenecek evrak yoktur.               */
   var bekleyen = [];
-  if(pm && !pmAsamaOk(pm,'kuyruk')){
+  if(pm && !pmAsamaTamamMi(uatr, 'kuyruk')){
     var kodlar = (UCAK_EVRAK[pm.opTipi] || UCAK_EVRAK.private)[pm.tescilGrup] || [];
     kodlar.forEach(function(kod){
       if(!evrakGerekli(kod, pm, uatr)) return;
@@ -9569,13 +9614,7 @@ function tkAcDocsKarar(uatr){
     return { yazi: d.ad + ' ' + tkEvGunAyEkli(d.iso) + ' BITIYOR (uçuştan ' + d.fark + ' gün sonra)',
              ipucu: ipucu, renk: KEHRIBAR };
   }
-  /* 4) Toplanmayi bekleyen evrak */
-  if(bekleyen.length){
-    return { yazi: 'EVRAK BEKLENIYOR: ' + bekleyen.slice(0,3).join(', ') +
-                   (bekleyen.length > 3 ? ' (+' + (bekleyen.length-3) + ')' : ''),
-             ipucu: ipucu, renk: KEHRIBAR };
-  }
-  /* 5) Her sey yolunda */
+  /* 4) Her sey yolunda */
   return { yazi:'OK', ipucu:ipucu, renk:YESIL };
 }
 
@@ -10060,14 +10099,14 @@ function evrakKaldirmaSebebi(kod, pm, uatr){
     var kt0 = pmKoltukSayisi(uatr);
     if(kt0 === null)                                  return 'KOLTUKYOK';
     if(kt0 < 20)                                      return 'KOLTUK20';
-    if(pmAsamaOk(pm,'kuyruk'))                        return 'KUYRUKONAY';
+    if(pmAsamaTamamMi(uatr,'kuyruk'))                 return 'KUYRUKONAY';
   }
   if(kod === 'PASAPORT'){
     var diK = (typeof disIsleriPermi === 'function') ? disIsleriPermi(uatr) : null;
     if(!diK || !diK.gerek) return 'DISISLERIYOK';
   }
   var t0 = EVRAK_TANIM[kod];
-  if(t0 && t0.sadeceFirma && pmAsamaOk(pm,'firma')) return 'FIRMAONAY';
+  if(t0 && t0.sadeceFirma && pmAsamaTamamMi(uatr,'firma')) return 'FIRMAONAY';
   if(kod !== 'LEASE') return null;
   var grup = pm.tescilGrup || 'OTHER';
   if(grup === 'N' && evGeldiMi(pm.evraklar['LOA']))   return 'LOA';
@@ -10120,7 +10159,7 @@ function evrakGerekli(kod, pm, uatr){
   if(kod === 'SEATMAP'){
     var kt = pmKoltukSayisi(uatr);
     if(kt === null || kt < 20) return false;
-    if(pmAsamaOk(pm,'kuyruk')) return false;
+    if(pmAsamaTamamMi(uatr,'kuyruk')) return false;
   }
 
   /* LOA temin edildiyse LEASE istenmez (sadece N tescil) */
@@ -10132,7 +10171,7 @@ function evrakGerekli(kod, pm, uatr){
   /* Yalnizca FIRMA BASVURUSUNDA istenen evraklar (AUTH, FPDL, SGHA):
      firma kaydi onaylandiysa kuyruk basvurusunda artik istenmez.      */
   var t = EVRAK_TANIM[kod];
-  if(t && t.sadeceFirma && pmAsamaOk(pm,'firma')) return false;
+  if(t && t.sadeceFirma && pmAsamaTamamMi(uatr,'firma')) return false;
 
   return true;
 }
@@ -14207,7 +14246,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '8.2.0';
+const APP_SURUM = '8.2.1';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
