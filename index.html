@@ -238,6 +238,15 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(0,198,255,0.12)
 .tk-unlem-kirmizi{background:#dc2626;color:#fff1f2;box-shadow:0 0 0 2px rgba(220,38,38,.25);}
 .tk-unlem-sari   {background:#eab308;color:#2b1a00;box-shadow:0 0 0 2px rgba(234,179,8,.22);}
 @media (prefers-reduced-motion: reduce){ .tk-unlem{animation:none;} }
+/* Kaydedilen ucusun satiri — 3 saniye yanip soner (0.75s x 4) */
+@keyframes tkSatirYanip{
+  0%,100%{ box-shadow:inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
+  50%    { box-shadow:inset 0 0 0 999px rgba(96,165,250,.26),
+                      inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
+}
+tr.tk-vurgu > td{ animation:tkSatirYanip .75s ease-in-out 4 both; }
+@media (prefers-reduced-motion: reduce){ tr.tk-vurgu > td{animation:none;
+  box-shadow:inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent);} }
 /* ==================== CIKIS PENCERESI ==================== */
 #cikis-katman{position:fixed;inset:0;z-index:10300;background:rgba(6,10,20,.72);
   backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:20px;
@@ -557,7 +566,7 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(0,198,255,0.12)
   <div class="card" style="padding:0;overflow:hidden;">
     <div class="card-title" onclick="toggleCollapse('kart-takip-wrap','kart-takip-arrow')" style="cursor:pointer;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;margin:0;">
       <div style="display:flex;align-items:center;gap:12px;">
-        <span>🪪 Apron Kart Takibi — Yıllık 90 Gün Hakkı</span>
+        <span>🪪 Apron Kart Takibi — Yıllık 90 Gün Hakkı <span id="kart-takip-yil-rozet" style="font-size:0.72rem;opacity:.75;font-weight:600;"></span></span>
         <label style="display:flex;align-items:center;gap:6px;font-size:0.78rem;font-weight:400;color:var(--muted);cursor:pointer;" onclick="event.stopPropagation()">
           <input type="checkbox" id="show-pasif-kart" style="accent-color:var(--accent);cursor:pointer;" onchange="renderKartTakip()">
           Pasifi göster
@@ -7409,6 +7418,9 @@ function kartKaydet(){
   }
   saveKartlar();
   closeModal('kart-modal');
+  /* Kaydedilen kart hangi yilsa sekme oraya gecsin — 2027 kaydi girip
+     2026 sekmesinde bakip "kaydolmadi" sanmak olmasin.              */
+  if(bas) _kartYil = parseInt(bas.slice(0,4),10) || _kartYil;
   renderKartTakip();
   // Yeni aktif kart kaydedilince LTFM uçuşlarını yeniden tara
   const ltfmTarihler=[...new Set(U.filter(u=>u.havalimanıICAO==='LTFM'&&!u.atananPersonelId).map(u=>u.tarih))];
@@ -7444,6 +7456,48 @@ function loadKartlar(){
   try{const d=localStorage.getItem('v5_kartlar');if(d)KARTLAR=JSON.parse(d);}catch(e){}
 }
 
+/* ==================== APRON KART — YIL BAZLI HAK ====================
+   90 gunluk hak TAKVIM YILI basina verilir ve 1 Ocak'ta sifirlanir.
+   Yil sinirini asan kart (25.12.2026 - 08.01.2027 gibi) iki yila
+   BOLUNUR: her yil yalnizca kendi icine dusen gunleri sayar.      */
+var _kartYil = null;                       /* secili sekme; null = icinde bulunulan yil */
+var KART_YILLIK_HAK = 90;
+
+/* k kartinin 'yil' icine dusen gun sayisi (bas ve bit gunleri dahil) */
+function kartYilGun(k, yil){
+  if(!k || !k.bas || !k.bit) return 0;
+  var y0 = yil + '-01-01', y1 = yil + '-12-31';
+  var bas = (k.bas > y0) ? k.bas : y0;
+  var bit = (k.bit < y1) ? k.bit : y1;
+  if(bas > bit) return 0;                              /* bu yila hic degmiyor */
+  /* Kart tamamen bu yilin icindeyse elle girilen sure gecerlidir */
+  if(k.bas >= y0 && k.bit <= y1 && k.sure) return k.sure;
+  var g = Math.round((new Date(bit+'T00:00:00') - new Date(bas+'T00:00:00'))/86400000) + 1;
+  return g > 0 ? g : 0;
+}
+/* Kart bu yila degiyor mu */
+function kartYilaDegiyor(k, yil){ return kartYilGun(k, yil) > 0; }
+
+/* Sekmede gosterilecek yillar: kayitlardaki yillar + bu yil + gelecek yil */
+function kartYillari(){
+  var set = {};
+  var bu = new Date().getFullYear();
+  set[bu] = 1; set[bu+1] = 1;
+  (KARTLAR||[]).forEach(function(k){
+    if(k.bas) set[parseInt(k.bas.slice(0,4),10)] = 1;
+    if(k.bit) set[parseInt(k.bit.slice(0,4),10)] = 1;
+  });
+  return Object.keys(set).map(Number).filter(function(y){ return y>2000 && y<2100; })
+         .sort(function(a,b){ return a-b; });
+}
+function kartSeciliYil(){
+  var yillar = kartYillari();
+  var bu = new Date().getFullYear();
+  if(_kartYil && yillar.indexOf(_kartYil) >= 0) return _kartYil;
+  return (yillar.indexOf(bu) >= 0) ? bu : yillar[yillar.length-1];
+}
+function kartYilSec(y){ _kartYil = parseInt(y,10) || null; renderKartTakip(); }
+
 function renderKartTakip(){
   const wrap=document.getElementById('kart-takip-wrap');if(!wrap)return;
   const HEDEF='LTFM';
@@ -7463,27 +7517,44 @@ function renderKartTakip(){
     if(KARTLAR.some(k=>k.personelId===p.id)) return true;
     return false;
   });
+  const yillar=kartYillari();
+  const curYear=kartSeciliYil();
+  const buYil=new Date().getFullYear();
+
+  /* --- Yil sekmeleri: her yilin 90 gunluk hakki ayridir --- */
+  let sekme='<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:14px;">';
+  yillar.forEach(function(y){
+    const aktif=(y===curYear);
+    sekme+='<button onclick="kartYilSec('+y+')" style="padding:5px 15px;border-radius:7px;cursor:pointer;'+
+      'font-size:0.82rem;font-weight:700;letter-spacing:.3px;transition:all .15s;'+
+      'border:1px solid '+(aktif?'var(--accent)':'var(--border)')+';'+
+      'background:'+(aktif?'var(--accent)':'transparent')+';'+
+      'color:'+(aktif?'#04121f':'var(--muted)')+';">'+y+
+      (y===buYil?' <span style="opacity:.7;font-weight:600;">· bu yıl</span>':'')+'</button>';
+  });
+  sekme+='<span style="margin-left:auto;font-size:0.72rem;color:var(--muted);">'+
+    'Her yılın 90 günlük hakkı ayrıdır · 1 Ocak\'ta sıfırlanır</span></div>';
+
   if(!kartPersonel.length){
-    wrap.innerHTML=`<div class="empty-state"><div class="empty-icon">🪪</div>Belirli havalimanı rolü atanmış personel yok</div>`;
+    wrap.innerHTML=sekme+`<div class="empty-state"><div class="empty-icon">🪪</div>Belirli havalimanı rolü atanmış personel yok</div>`;
     return;
   }
   const bugun=todayStr();
   const bugunDate=new Date(bugun);
-  // Cari yıl
-  const curYear=new Date().getFullYear();
 
-  let html='';
+  let html=sekme;
   kartPersonel.forEach(p=>{
-    const pKartlar=KARTLAR.filter(k=>k.personelId===p.id).sort((a,b)=>a.bas.localeCompare(b.bas));
-    // Bu yılki toplam kullanılan gün
-    const yillikKartlar=pKartlar.filter(k=>k.bas&&k.bas.startsWith(curYear));
-    const kullanilanGun=yillikKartlar.reduce((s,k)=>s+(k.sure||0),0);
-    const kalanHak=90-kullanilanGun;
-    const yuzde=Math.min(100,Math.round((kullanilanGun/90)*100));
+    const tumKartlar=KARTLAR.filter(k=>k.personelId===p.id).sort((a,b)=>String(a.bas).localeCompare(String(b.bas)));
+    /* Yalnizca secili yila degen kartlar; yil sinirini asan kart iki yilda
+       da gorunur ama her yil kendi payini sayar.                        */
+    const pKartlar=tumKartlar.filter(k=>kartYilaDegiyor(k,curYear));
+    const kullanilanGun=pKartlar.reduce((s,k)=>s+kartYilGun(k,curYear),0);
+    const kalanHak=KART_YILLIK_HAK-kullanilanGun;
+    const yuzde=Math.min(100,Math.round((kullanilanGun/KART_YILLIK_HAK)*100));
     const barColor=yuzde>=80?'var(--danger)':yuzde>=60?'var(--warning)':'var(--success)';
 
-    // Aktif kart var mı?
-    const aktifKart=pKartlar.find(k=>k.bas<=bugun&&k.bit>=bugun);
+    // Aktif kart — sekmeden bagimsiz, her zaman bugune bakar
+    const aktifKart=tumKartlar.find(k=>k.bas<=bugun&&k.bit>=bugun);
     const aktifKalanGun=aktifKart?Math.ceil((new Date(aktifKart.bit)-bugunDate)/(1000*60*60*24)):null;
 
     const _pasifKart=p.pasif&&p.istifaTarih&&bugunAyKart>p.istifaTarih.slice(0,7);
@@ -7503,7 +7574,7 @@ function renderKartTakip(){
       <div style="margin-bottom:10px;">
         <div style="display:flex;justify-content:space-between;font-size:0.72rem;color:var(--muted);margin-bottom:3px;">
           <span>${curYear} Yıllık Hak Kullanımı</span>
-          <span style="font-weight:700;color:${barColor}">${kullanilanGun} / 90 gün kullanıldı — <span style="color:var(--accent)">${kalanHak} gün kaldı</span></span>
+          <span style="font-weight:700;color:${barColor}">${kullanilanGun} / ${KART_YILLIK_HAK} gün kullanıldı — <span style="color:var(--accent)">${kalanHak} gün kaldı</span></span>
         </div>
         <div style="height:8px;background:var(--border);border-radius:4px;overflow:hidden;">
           <div style="height:100%;width:${yuzde}%;background:${barColor};border-radius:4px;transition:width .3s;"></div>
@@ -7518,6 +7589,8 @@ function renderKartTakip(){
         </tr></thead>
         <tbody>
         ${pKartlar.map(k=>{
+          const buYilPay=kartYilGun(k,curYear);
+          const bolunmus=(k.bas.slice(0,4)!==k.bit.slice(0,4));   /* yil sinirini asiyor */
           const isAktif=k.bas<=bugun&&k.bit>=bugun;
           const isBitti=k.bit<bugun;
           const kalanK=Math.ceil((new Date(k.bit)-bugunDate)/(1000*60*60*24));
@@ -7530,7 +7603,8 @@ function renderKartTakip(){
           return `<tr style="${rowBg}">
             <td style="font-family:'Noto Sans Mono',monospace">${isoToDisplay(k.bas)}</td>
             <td style="font-family:'Noto Sans Mono',monospace">${isoToDisplay(k.bit)}</td>
-            <td style="text-align:center;font-weight:700;color:var(--accent)">${k.sure} gün</td>
+            <td style="text-align:center;font-weight:700;color:var(--accent)">${k.sure} gün${
+              bolunmus?`<div style="font-size:0.64rem;font-weight:600;color:var(--warning);white-space:nowrap;">${curYear}'ye ${buYilPay} gün</div>`:''}</td>
             <td style="font-family:'Noto Sans Mono',monospace;color:var(--warning)">${k.icao||'-'}</td>
             <td>${durumBadge}</td>
             <td style="color:var(--muted);font-size:0.70rem">${k.not||'-'}</td>
@@ -7542,11 +7616,13 @@ function renderKartTakip(){
         }).join('')}
         </tbody>
       </table></div>`
-      :`<div style="color:var(--muted);font-size:0.78rem;text-align:center;padding:8px;">Henüz kart kaydı yok</div>`}
+      :`<div style="color:var(--muted);font-size:0.78rem;text-align:center;padding:8px;">${curYear} yılında kart kaydı yok — tüm 90 gün duruyor</div>`}
     </div>`;
   });
 
   wrap.innerHTML=html;
+  const rozet=document.getElementById('kart-takip-yil-rozet');
+  if(rozet) rozet.textContent='· '+curYear;
 }
 
 // Kart uyarı kontrolü — bitiş tarihi 5 gün içinde olanlar
@@ -9892,6 +9968,7 @@ function tkModalNotuAl(){
 
 /* KAYDET — degisiklikler kalir */
 function tkModalKaydet(){
+  var vurgula = (_tkAcik && _tkAcik.uatr) ? _tkAcik.uatr : null;
   tkModalNotuAl();
   _tkYedek = null;
   if(typeof save === 'function') save();
@@ -9899,6 +9976,7 @@ function tkModalKaydet(){
   _tkAcik = null;
   _pmTarihDuzenle = false;
   tkRender();
+  if(vurgula) tkSatirVurgula(vurgula);
 }
 
 /* KAPAT — kaydetmeden cikar, pencere acildigi andaki hale doner */
@@ -10775,12 +10853,16 @@ function pmAsamaDegis(uatr, kod, deger){
   pm.asamalar[kod] = deger;
   if(_tkAcik && _tkAcik.acdocs){ acModalCiz(uatr); acModalOzet(uatr); }
   else { pmModalCiz(uatr); pmOzetGuncelle(uatr); }
+  /* Arkadaki satir da yeniden hesaplanmali: aksi halde pencerede degisen
+     karar tabloda eski haliyle kalir (bayat hucre).                     */
+  if(typeof tkRender === 'function') tkRender();
 }
 function pmEvrakDegis(uatr, kod, durum){
   var pm = pmAl(uatr);
   pm.evraklar[kod] = durum;
   if(_tkAcik && _tkAcik.acdocs){ acModalCiz(uatr); acModalOzet(uatr); }
   else { pmModalCiz(uatr); pmOzetGuncelle(uatr); }
+  if(typeof tkRender === 'function') tkRender();
 }
 var _pmTarihDuzenle = false;   /* "Tarihleri Güncelle" acik mi */
 
@@ -12654,11 +12736,49 @@ function tkRender(sadeceGovde){
       }
       return '<td style="white-space:nowrap;font-size:0.86rem;">' + tkEsc(metin) + '</td>';
     }).join('');
-    return '<tr>' + hucreler + '</tr>';
+    return '<tr data-uatr="' + tkEsc(u) + '">' + hucreler + '</tr>';
   }).join('');
 
+  tkVurguyuUygula();                 /* yeniden cizimden sonra vurgu kaybolmasin */
   tkUyarilariGoster(liste);
   tkSayacGuncelle();
+}
+
+/* ---------- Kaydedilen satirin 3 saniyelik vurgusu ----------
+   tkRender() tabloyu bastan cizdigi icin vurgu satira degil UATR'ye
+   baglanir: cizimden sonra o UATR'nin satiri bulunup sinif eklenir. */
+var _tkVurguUatr = null, _tkVurguZaman = 0, _tkVurguSayac = null;
+var TK_VURGU_MS = 3000;
+
+function tkSatirVurgula(uatr){
+  var u = String(uatr || '').trim();
+  if(!u) return;
+  _tkVurguUatr = u;
+  _tkVurguZaman = Date.now();
+  if(_tkVurguSayac) clearTimeout(_tkVurguSayac);
+  _tkVurguSayac = setTimeout(function(){
+    _tkVurguUatr = null; _tkVurguSayac = null; tkVurguyuUygula();
+  }, TK_VURGU_MS);
+  tkVurguyuUygula();
+}
+
+function tkVurguyuUygula(){
+  var tbody = document.getElementById('tk-tbody');
+  if(!tbody) return;
+  var eskiler = tbody.querySelectorAll('tr.tk-vurgu');
+  for(var i=0;i<eskiler.length;i++) eskiler[i].classList.remove('tk-vurgu');
+  if(!_tkVurguUatr) return;
+  /* Sure dolduysa bir daha uygulanmaz (arada tkRender calismis olabilir) */
+  var kalan = TK_VURGU_MS - (Date.now() - _tkVurguZaman);
+  if(kalan <= 0){ _tkVurguUatr = null; return; }
+  var tr = tbody.querySelector('tr[data-uatr="' + String(_tkVurguUatr).replace(/"/g,'') + '"]');
+  if(!tr) return;                                  /* suzgec disinda kalmis olabilir */
+  /* Animasyon yeniden baslasin diye sinif bir tik sonra eklenir */
+  void tr.offsetWidth;
+  tr.classList.add('tk-vurgu');
+  if(typeof tr.scrollIntoView === 'function'){
+    try{ tr.scrollIntoView({block:'nearest', behavior:'smooth'}); }catch(e){}
+  }
 }
 
 /* Satir basindaki STATUS secim kutusu */
@@ -12706,6 +12826,7 @@ function tkStatusDegis(uatr, yeni, el){
   k.status = yeni;
   if(typeof save === 'function') save();
   tkRender();
+  if(TK_GIZLI.indexOf(yeni) < 0) tkSatirVurgula(uatr);   /* gizlenen satir vurgulanmaz */
 }
 
 /* ==================== PASIF / IPTAL ARSIVI ==================== */
@@ -12800,6 +12921,7 @@ function tkArsivGeriAl(uatr, yeni){
   if(typeof save === 'function') save();
   tkArsivCiz();
   tkRender();
+  tkSatirVurgula(uatr);
 }
 
 /* ==================== REMARKS ==================== */
@@ -12813,7 +12935,7 @@ function tkRemarksAc(uatr){
         var t = document.getElementById('tk-rmk');
         k.remarks = t ? t.value.trim() : '';
         if(typeof save === 'function') save();
-        evPencereKapat(); tkRender();
+        evPencereKapat(); tkRender(); tkSatirVurgula(uatr);
       }},
      { ad:'İptal', sinif:'btn-outline', islev:evPencereKapat }]);
   setTimeout(function(){ var t = document.getElementById('tk-rmk'); if(t) t.focus(); }, 30);
@@ -12842,7 +12964,7 @@ function tkAlanNotAc(uatr, kod){
         alan.not = t ? t.value.trim() : '';
         if(typeof tkOzetUret === 'function') alan.ozet = tkOzetUret(alan);
         if(typeof save === 'function') save();
-        evPencereKapat(); tkRender();
+        evPencereKapat(); tkRender(); tkSatirVurgula(uatr);
       }},
      { ad:'İptal', sinif:'btn-outline', islev:evPencereKapat }]);
   setTimeout(function(){ var t = document.getElementById('tk-alan-not'); if(t) t.focus(); }, 30);
@@ -13020,6 +13142,7 @@ function tkKayitFormuKaydet(mevcutNo){
   if(typeof save === 'function') save();
   evPencereKapat();
   tkRender();
+  tkSatirVurgula(no);
 }
 
 /* Eski TAKIP penceresi de disariya tiklayinca kapanir */
@@ -14246,7 +14369,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '8.2.1';
+const APP_SURUM = '8.3.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
@@ -14399,7 +14522,8 @@ var LOG_ALAN_AD = {
   pax:'yolcu', ekip:'ekip', uatr:'UATR', operator:'operatör', not:'not',
   atananPersonelId:'atanan personel', atananPersonelId2:'2. personel', techPairId:'tech eşi',
   icao:'ICAO', iata:'IATA', sehir:'şehir',
-  bas:'başlangıç', bit:'bitiş', personelId:'personel'
+  bas:'başlangıç', bit:'bitiş', personelId:'personel',
+  imza:'imza'
 };
 
 var _logOnceki = null;       /* son kaydedilen durumun kopyası */
@@ -14416,13 +14540,32 @@ function logTarihGoster(t){
   var m = String(t).match(/^(\d{4})-(\d{2})-(\d{2})$/);
   return m ? (m[3]+'.'+m[2]+'.'+m[1]) : String(t);
 }
+/* Bir degerin kayda yazilabilir kisa karsiligi.
+   Imza gibi gomulu resimler (data:image/...;base64,...) binlerce karakter
+   tutar: hem kaydi okunmaz hale getirir hem de bulut belgesini sisirir.
+   Bunlar kayda "imza resmi (N KB)" diye gecer, icerigi yazilmaz.        */
+var LOG_DEGER_SINIR = 120;          /* bundan uzun metin kisaltilir */
+
+function logKisaDeger(v){
+  var m = String(v);
+  if(/^data:[^;,]*;base64,/i.test(m) || /^data:image\//i.test(m)){
+    var kb = Math.max(1, Math.round(m.length * 0.75 / 1024));
+    return '(resim · ' + kb + ' KB)';
+  }
+  if(m.length > LOG_DEGER_SINIR){
+    return m.slice(0, LOG_DEGER_SINIR) + '… (' + m.length + ' karakter)';
+  }
+  return m;
+}
+
 function logDeger(alan, v){
   if(v === null || v === undefined || v === '') return '(boş)';
   if(alan === 'atananPersonelId' || alan === 'personelId') return logPersonelAd(v);
   if(alan === 'tarih' || alan === 'bas' || alan === 'bit' || alan === 'istifaTarih') return logTarihGoster(v);
+  if(alan === 'imza') return 'var';                    /* icerigi yazilmaz */
   if(v === true) return 'evet';
   if(v === false) return 'hayır';
-  return String(v);
+  return logKisaDeger(v);
 }
 
 /* Anlık durumun kopyası — karşılaştırma için */
@@ -14638,8 +14781,9 @@ function logCiz(){
       if(c.alanlar && c.alanlar.length){
         h += '<div style="margin-top:3px;font-size:0.76rem;color:var(--muted);">' +
              c.alanlar.map(function(a){
-               return logEsc(a.alan)+': <span style="color:#ff8f88;">'+logEsc(a.eski)+
-                      '</span> → <span style="color:#7ee2b8;">'+logEsc(a.yeni)+'</span>';
+               /* Eski kayitlarda gomulu resim/uzun metin durabilir: kisaltarak goster */
+               return logEsc(a.alan)+': <span style="color:#ff8f88;">'+logEsc(logKisaDeger(a.eski))+
+                      '</span> → <span style="color:#7ee2b8;">'+logEsc(logKisaDeger(a.yeni))+'</span>';
              }).join('<br>') + '</div>';
       }
       return h + '</div>';
@@ -14665,7 +14809,8 @@ function logCiz(){
 function logKalemEsledi(c, ara){
   if(!ara) return true;
   var metin = (c.islem+' '+c.ad+' '+(c.tur||'')+' '+
-    ((c.alanlar||[]).map(function(a){ return a.alan+' '+a.eski+' '+a.yeni; }).join(' '))).toUpperCase();
+    ((c.alanlar||[]).map(function(a){
+        return a.alan+' '+logKisaDeger(a.eski)+' '+logKisaDeger(a.yeni); }).join(' '))).toUpperCase();
   return metin.indexOf(ara) >= 0;
 }
 
