@@ -5646,6 +5646,25 @@ function ucakGuncelleHepsi(){
     }
   }
 
+  /* ATAMA ONAYI — kullanici sectigi kisinin gercekten yazildigini gorsun.
+     TECH ciftinde iki bacak ayni kisiye gider; secim beklenenden farkli
+     kaldiysa bu mesaj hemen belli eder.                               */
+  try{
+    var _p1 = document.getElementById('ue-personel');
+    var _secilenId = _p1 ? _p1.value : '';
+    if(_secilenId && u1){
+      var _bekl = P.find(function(x){ return x.id === _secilenId; });
+      var _olan = P.find(function(x){ return x.id === u1.atananPersonelId; });
+      var _ad = function(x){ return x ? (x.ad + ' ' + x.soyad) : 'Atanmamış'; };
+      if(u1.atananPersonelId !== _secilenId){
+        toast('⚠️ ' + ucGosterAd(u1) + ' → seçtiğin ' + _ad(_bekl) +
+              ' yerine ' + _ad(_olan) + ' atandı', 'warning', 8000);
+      } else {
+        toast('✅ ' + ucGosterAd(u1) + ' → ' + _ad(_bekl) + ' atandı', 'success', 4000);
+      }
+    }
+  }catch(e){}
+
   // Roster uyarıları
   const rosterUyarilar=[];
   [u1,u2Final].filter(Boolean).forEach(u=>{
@@ -8458,6 +8477,19 @@ function gsUatrAnahtar(v){ return String(v===undefined||v===null?'':v).trim(); }
 /* Bu ucus sistemde var mi, varsa bir seyi degisiyor mu? */
 function gsDurumBul(u){
   const a=gsUatrAnahtar(u.uatr);
+  /* UST UCUS (P kaydi) U'ya degil CHECKLIST'e yazilir. Bu yuzden U'da
+     aranirsa hicbir zaman bulunamaz ve HER AKTARIMDA "YENI" gorunur.
+     Dogru yer CHK kaydidir.                                          */
+  if(u._overflight){
+    const ck = (typeof CHK !== 'undefined') ? CHK[String(u.uatr)] : null;
+    if(!ck || ck.status !== 'O') return {durum:'yeni', mevcut:null};
+    const yer = (u.from||'') + (u.to ? '→' + u.to : '');
+    const kalk = (typeof omOfltZaman === 'function') ? omOfltZaman(u.depTarih, u.std) : {tam:''};
+    const inis = (typeof omOfltZaman === 'function') ? omOfltZaman(u.arrTarih, u.sta) : {tam:''};
+    const degisti2 = (ck.reg||'') !== (u.reg||'') || (ck.ap||'') !== yer ||
+                     (ck.arr||'') !== (kalk.tam||'') || (ck.dep||'') !== (inis.tam||'');
+    return {durum: degisti2 ? 'degisti' : 'ayni', mevcut:ck};
+  }
   const mevcut=U.find(x=>gsUatrAnahtar(x.uatr)===a && x.tip===u.tip);
   if(!mevcut) return {durum:'yeni', mevcut:null};
   const degisti = mevcut.ucusNo!==u.ucusNo || mevcut.havalimanıICAO!==u.havalimanıICAO ||
@@ -8489,11 +8521,11 @@ function gsOnizlemeGoster(liste){
     <div style="display:flex;align-items:center;gap:6px;padding:4px 8px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;margin-bottom:3px;font-size:0.78rem;${durumlar[i]==='ayni'?'opacity:0.55;':''}">
       <input type="checkbox" id="gs-cb-${i}" checked style="accent-color:var(--accent);width:14px;height:14px;flex-shrink:0;">
       <span style="width:62px;flex-shrink:0;text-align:center;font-size:0.68rem;font-weight:700;border-radius:3px;padding:1px 0;background:${ROZET[durumlar[i]].bg};color:${ROZET[durumlar[i]].fg};">${ROZET[durumlar[i]].yazi}</span>
-      <span style="font-weight:700;color:${icaoRenk(u.havalimanıICAO)};width:38px;flex-shrink:0;">${u.havalimanıICAO||'?'}</span>
-      <span style="font-family:'Noto Sans Mono',monospace;font-weight:700;color:var(--accent);width:52px;flex-shrink:0;">${u.ucusNo}</span>
-      <span style="color:var(--warning);width:52px;flex-shrink:0;">${TIPLAB[u.tip]||u.tip}</span>
-      <span style="color:var(--text);width:72px;flex-shrink:0;">${fmtDate(u.tarih)}</span>
-      <span style="color:var(--text);font-weight:700;width:40px;flex-shrink:0;">${u.saat||'-'}</span>
+      <span style="font-weight:700;color:${icaoRenk(u._overflight?(u.from||''):u.havalimanıICAO)};width:38px;flex-shrink:0;">${u._overflight?(u.from||'—'):(u.havalimanıICAO||'?')}</span>
+      <span style="font-family:'Noto Sans Mono',monospace;font-weight:700;color:var(--accent);width:52px;flex-shrink:0;">${u._overflight?(u.reg||u.flt||'—'):(u.ucusNo||'—')}</span>
+      <span style="color:var(--warning);width:52px;flex-shrink:0;">${u._overflight?'ÜST':(TIPLAB[u.tip]||u.tip||'—')}</span>
+      <span style="color:var(--text);width:72px;flex-shrink:0;">${u._overflight?(u.depTarih||'—'):fmtDate(u.tarih)}</span>
+      <span style="color:var(--text);font-weight:700;width:40px;flex-shrink:0;">${u._overflight?(u.std||'-'):(u.saat||'-')}</span>
       <span style="color:var(--accent);font-size:0.75rem;width:65px;flex-shrink:0;">UATR:${u.uatr}</span>
       <span style="color:var(--text);font-size:0.75rem;flex:1;">${u.pax!=null?'👤'+u.pax:''}${u.ekip!=null?' ✈'+u.ekip:''}</span>
     </div>
@@ -8511,8 +8543,23 @@ function gsOnaylaVeEkle(){
   });
   if(!seciliNormal.length && !iptalUcuslar.length){toast('Hiç uçuş seçilmedi','warning');return;}
   document.getElementById('gs-onizleme').style.display='none';
+  /* Ne olacagini ONCEDEN say — gsUygula sonrasi kullanici "eklendi mi?"
+     diye merak etmesin, acik bir ozet gorsun.                        */
+  var _ozetYeni = 0, _ozetGuncel = 0, _ozetUst = 0;
+  seciliNormal.forEach(function(x){
+    if(x._overflight){ _ozetUst++; return; }
+    var d = gsDurumBul(x).durum;
+    if(d === 'yeni') _ozetYeni++; else if(d === 'degisti') _ozetGuncel++;
+  });
   // İptal olanları her zaman gönder (silinmeleri için), seçilenleri de ekle
   gsUygula([...seciliNormal, ...iptalUcuslar]);
+  var _par = [];
+  if(_ozetYeni)   _par.push(_ozetYeni + ' yeni uçuş eklendi');
+  if(_ozetGuncel) _par.push(_ozetGuncel + ' uçuş güncellendi');
+  if(_ozetUst)    _par.push(_ozetUst + ' üst uçuş CHECKLIST\'e yazıldı');
+  if(iptalUcuslar.length) _par.push(iptalUcuslar.length + ' iptal kaydı silindi');
+  toast(_par.length ? ('✅ ' + _par.join(' · ')) : 'Değişiklik yok — hiçbir uçuşa dokunulmadı',
+        _par.length ? 'success' : 'warning', 7000);
 }
 
 
@@ -9789,12 +9836,16 @@ function pmPermiKarar(uatr){
   var firma = (ucak && typeof evFirmaBul === 'function')
               ? evFirmaBul(ucak.firmaKod, ucak.firmaAd) : null;
 
-  /* ---- 1) FIRMA KAYDI ---- */
+  /* ---- 1) FIRMA KAYDI ----
+     Firma kaydi YALNIZCA ruhsat / yetki / anlasma tarihlerine bakar.
+     HMMS bittigi icin firma kaydi yeniden istenmez — o ayri asamadir.  */
   var dFirma = pmAsamaDurum(pm, 'firma');
   if(!pmAsamaTamamMi(uatr, 'firma')){
+    var eks = pmFirmaEksikleri(uatr);
+    var ekNot = eks.length ? ' — ' + eks.join(', ') : '';
     if(dFirma === 'basvuruldu') return 'FIRMA BASVURULDU';
-    if(dFirma === 'geldi')      return 'EVRAKLAR GELDI, FIRMA BASVUR';
-    return 'FIRMA BASVURULACAK EVRAKLAR BEKLENIYOR';
+    if(dFirma === 'geldi')      return 'EVRAKLAR GELDI, FIRMA BASVUR' + ekNot;
+    return 'FIRMA BASVURULACAK EVRAKLAR BEKLENIYOR' + ekNot;
   }
 
   /* ---- 2) HMMS — FIRMA sigortasi (ucagin 3. sahis sigortasi degil) ----
@@ -9971,7 +10022,8 @@ function pmPermiHucresi(uatr, alan){
                   turuncu:{ bg:'#ea7317', fg:'#1f1300' },
                   kirmizi:{ bg:'#dc2626', fg:'#fff1f0' } };
   return { yazi: elle ? (elle + ' / ' + oto) : oto,
-           renk: PM_RENK[sev] || pmKararRenk(oto) };
+           renk: PM_RENK[sev] || pmKararRenk(oto),
+           ipucu: (typeof pmPermiIpucu === 'function') ? pmPermiIpucu(uatr) : '' };
 }
 
 /* ==================== A/C DOCS KARARI ====================
@@ -10664,6 +10716,65 @@ function pmKoltukSayisi(uatr){
   return isNaN(n) ? null : n;
 }
 
+/* Firma kaydi neden gecmedi?  Hucrede ve ipucunda yazilir — "neden
+   kirmizi?" sorusu bir daha sorulmasin.                              */
+function pmFirmaEksikleri(uatr){
+  var pm = pmAl(uatr);
+  var k  = tkKayitAl(uatr);
+  var u  = (typeof evUcakBul === 'function') ? evUcakBul(k.reg || '') : null;
+  if(!u) return ['TESCIL KAYITLARDA YOK'];
+  var f  = (typeof evFirmaBul === 'function') ? evFirmaBul(u.firmaKod, u.firmaAd) : null;
+  if(!f) return ['FIRMA KAYDI YOK'];
+  var airtaxi = (pm.opTipi === 'airtaxi');
+  var eksik = [];
+  function bak(deger, ad, gerekli){
+    if(!deger){ if(gerekli) eksik.push(ad + ' TARIHI YOK'); return; }
+    if(!pmTarihUcusaYeter(uatr, deger)) eksik.push(ad + ' ' + tkEvGunAyEkli(deger) + ' BITIYOR');
+  }
+  bak(f.lisans,  'RUHSAT',  true);
+  bak(f.otorite, 'YETKI',   true);
+  bak(f.anlasma, 'ANLASMA', airtaxi);     /* SGHA yalniz Air Taxi'de zorunlu */
+  return eksik;
+}
+
+/* PERMISSION hucresinin ipucu metni — hangi asama neden gecti/gecmedi */
+function pmPermiIpucu(uatr){
+  var pm = pmAl(uatr), k = tkKayitAl(uatr);
+  var u  = (typeof evUcakBul === 'function') ? evUcakBul(k.reg || '') : null;
+  var f  = (u && typeof evFirmaBul === 'function') ? evFirmaBul(u.firmaKod, u.firmaAd) : null;
+  var gun = k._depISO || k._arrISO || '';
+  var sat = [];
+  sat.push('Uçuş günü: ' + (gun ? tkEvGunAy(gun) : 'kayıtta tarih yok'));
+  sat.push('Tescil: ' + (k.reg || '—') + (u ? '' : '  (uçak kayıtlarında YOK)'));
+  sat.push('Firma: ' + (f ? (f.ad || f.kod) : '—') +
+           (f ? '' : '  (firma kaydı bulunamadı)'));
+  sat.push('Operatör: ' + (pm.opTipi === 'airtaxi' ? 'Air Taxi' : 'Private') +
+           ' · Tescil ICAO üyesi: ' + (pm.icaoUye === false ? 'HAYIR' : 'evet'));
+  sat.push('');
+  if(f){
+    [['RUHSAT', f.lisans], ['YETKI', f.otorite], ['ANLASMA', f.anlasma],
+     ['HMMS', f.sigorta]].forEach(function(x){
+      sat.push('  ' + x[0] + ': ' + (x[1] ? tkEvGunAy(x[1]) +
+        (gun ? '  (' + (tkEvGunFark(gun, x[1])) + ' gün)' : '') : '—'));
+    });
+  }
+  if(u){
+    [['AW', u.aw], ['3. SAHIS', u.sigorta3]].forEach(function(x){
+      sat.push('  ' + x[0] + ': ' + (x[1] ? tkEvGunAy(x[1]) +
+        (gun ? '  (' + (tkEvGunFark(gun, x[1])) + ' gün)' : '') : '—'));
+    });
+  }
+  sat.push('');
+  ['firma','hmms','kuyruk','thirdp'].forEach(function(kod){
+    var ad = {firma:'Firma kaydı', hmms:'HMMS', kuyruk:'Kuyruk kaydı', thirdp:'3. şahıs'}[kod];
+    sat.push('  ' + ad + ': ' + (pmAsamaTamamMi(uatr, kod) ? 'TAMAM' : 'EKSİK') +
+             '  [kutucuk: ' + pmAsamaDurum(pm, kod) + ']');
+  });
+  var eks = pmFirmaEksikleri(uatr);
+  if(eks.length){ sat.push(''); sat.push('Firma kaydı neden eksik: ' + eks.join(', ')); }
+  return sat.join('\n');
+}
+
 /* HMMS (firma sigortasi) bu kayit icin gerekli mi?
    Tescile DEGIL, firmanin tipine bakilir:
      Air Taxi firma -> her zaman gerekli
@@ -10894,7 +11005,10 @@ var PERMI_ASAMA = [
 var PERMI_TARIH = [
   { kod:'ruhsat',  ad:'Firma Ruhsat Bitiş', kaynak:'firma.lisans',  kisa:'RUHSAT',  zorunlu:true  },
   { kod:'yetki',   ad:'Yetki Bitiş',        kaynak:'firma.otorite', kisa:'YETKI',   zorunlu:true  },
-  { kod:'anlasma', ad:'Anlaşma Bitiş',      kaynak:'firma.anlasma', kisa:'ANLASMA', zorunlu:false },
+  /* SGHA (anlasma) Air Taxi firma kaydinda zorunludur, PVT'de aranmaz.
+     Onceden burada 'false' yaziyordu; A/C DOCS sessiz kalirken firma
+     asamasi ayni eksikten dolayi kirmizi veriyordu — iki taraf celisiyordu. */
+  { kod:'anlasma', ad:'Anlaşma Bitiş',      kaynak:'firma.anlasma', kisa:'ANLASMA', zorunlu:'airtaxi' },
   { kod:'hmms',    ad:'HMMS Bitiş',         kaynak:'firma.sigorta', kisa:'HMMS',    zorunlu:'airtaxi' },
   { kod:'aw',      ad:'AW Bitiş',           kaynak:'ucak.aw',       kisa:'AW',      zorunlu:true  },
   { kod:'sigorta', ad:'3. Şahıs Sigorta Bitiş', kaynak:'ucak.sigorta3', kisa:'3. SAHIS SIGORTA', zorunlu:true },
@@ -13673,6 +13787,7 @@ function tkRender(sadeceGovde){
         } else if(s.kod === 'permi' && !bilgiKaydi){
           var kr = pmPermiHucresi(u, alan);
           ozet = kr.yazi; renk = kr.renk;
+          hucreIpucu = kr.ipucu || '';      /* uzerine gelince gerekce gorunur */
         }
         /* Bilgi (I) kaydinda uçak evrakı takibi yapilmaz: bu iki sutun
            serbest not kutusudur, yazilan dogrudan hucrede gorunur.      */
@@ -15346,7 +15461,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '8.7.0';
+const APP_SURUM = '8.8.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
