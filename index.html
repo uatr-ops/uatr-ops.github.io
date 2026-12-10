@@ -899,6 +899,17 @@ tr.tk-vurgu > td{ animation:tkSatirYanip .75s ease-in-out 4 both; }
         <div style="font-size:0.72rem;color:var(--muted);margin-bottom:4px;">
           Hücreye yazılacak özet</div>
         <div id="tk-modal-ozet" style="font-size:0.88rem;font-weight:600;"></div>
+        <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:9px;
+                    padding-top:8px;border-top:1px solid var(--border);">
+          <span style="font-size:0.72rem;color:var(--muted);">Hücre rengi:</span>
+          <span id="tk-renk-kutulari" style="display:flex;gap:5px;"></span>
+          <label style="display:flex;align-items:center;gap:5px;margin-left:auto;
+                        font-size:0.73rem;color:var(--muted);cursor:pointer;">
+            <input type="checkbox" id="tk-oto-gizle" onchange="tkOtoGizleDegis()"
+                   style="accent-color:var(--accent);cursor:pointer;">
+            otomatik notu gizle
+          </label>
+        </div>
       </div>
     </div>
   </div>
@@ -9282,6 +9293,48 @@ var TK_PPR_ITEMS   = ['MEYDAN OLURU ALINACAK','MEYDAN OLURU ATILDI','MEYDAN OLUR
 /* Artik kullanilmayan eski kalemler — kayitlardan temizlenir */
 var TK_ESKI_KALEM  = { slot:['TALEP','ONAY'], handling:['TALEP','KONFIRME'] };
 
+/* ==================== UC DURUMLU KALEMLER ====================
+   SLOT ve HANDLING alanlari iki kalemden olusur (asil + REVIZE) ve her
+   kalem uc durumdan birini alir:
+     ATILACAK -> turuncu   ATILDI -> sari   OK -> yesil               */
+var TK_UCLU = [
+  { kod:'atilacak', ad:'ATILACAK', renk:'#ea7317', yazi:'#1f1300' },
+  { kod:'atildi',   ad:'ATILDI',   renk:'#eab308', yazi:'#2b1a00' },
+  { kod:'ok',       ad:'OK',       renk:'#16a34a', yazi:'#f0fdf4' }
+];
+function tkUcluBul(kod){
+  for(var i=0;i<TK_UCLU.length;i++) if(TK_UCLU[i].kod === kod) return TK_UCLU[i];
+  return null;
+}
+/* Bir kalemin hucrede gorunecek metni */
+function tkUcluMetin(alanKod, itemAd, durum){
+  if(!durum || durum === 'yok') return '';
+  var asil = (alanKod === 'handling') ? 'HANDLING' : 'SLOT';
+  var d = tkUcluBul(durum);
+  if(!d) return '';
+  if(d.kod === 'ok') return asil + ' OK';            /* ikisinde de sade OK */
+  if(itemAd === 'REVIZE'){
+    return (alanKod === 'handling')
+           ? 'HANDLING REVIZE ' + d.ad               /* HANDLING REVIZE ATILACAK */
+           : 'REVIZE ' + d.ad;                       /* REVIZE ATILACAK          */
+  }
+  return asil + ' ' + d.ad;                          /* SLOT ATILACAK            */
+}
+/* Alanin uclu ozeti ve rengi — en kotu durum rengi kazanir */
+function tkUcluOzet(alanKod, alan){
+  var metin = [], enKotu = '';
+  var sira = { atilacak:3, atildi:2, ok:1 };
+  (alan.items||[]).forEach(function(i){
+    var m = tkUcluMetin(alanKod, i.ad, i.durum);
+    if(!m) return;
+    if(metin.indexOf(m) < 0) metin.push(m);
+    if(!enKotu || (sira[i.durum]||0) > (sira[enKotu]||0)) enKotu = i.durum;
+  });
+  var d = tkUcluBul(enKotu);
+  return { yazi: metin.join(' / '),
+           renk: d ? { bg:d.renk, fg:d.yazi } : { bg:'transparent', fg:'var(--muted)' } };
+}
+
 function tkSlotItemleri(ap){
   var k = String(ap||'').trim().toUpperCase();
   return (TK_SLOT_MEYDAN.indexOf(k) >= 0) ? TK_SLOT_ITEMS.slice() : TK_PPR_ITEMS.slice();
@@ -9314,8 +9367,8 @@ function tkTekSecimRenk(ad){
 var TK_ALANLAR = [
   { kod:'acdocs',    ad:'A/C DOCS',   items:['AW','REG','INSURANCE','NOISE','LEASE','AOC'] },
   { kod:'permi',     ad:'PERMISSION', items:['BASVURU','ONAY'] },
-  { kod:'slot',      ad:'SLOT/PPR',   items:[], tekSecim:true },
-  { kod:'handling',  ad:'HAND. REQ.', items:['ATILACAK','ATILDI','OK'], tekSecim:true },
+  { kod:'slot',      ad:'SLOT/PPR',   items:['SLOT','REVIZE'],     ucluSecim:true },
+  { kod:'handling',  ad:'HAND. REQ.', items:['HANDLING','REVIZE'], ucluSecim:true },
   { kod:'transport', ad:'TRANSPORT',  items:['ARAC','SOFOR'] },
   { kod:'hotel',     ad:'HOTEL',      items:['REZERVASYON','KONFIRME'] },
   { kod:'fuel',      ad:'FUEL',       items:['RELEASE'] },
@@ -9380,8 +9433,15 @@ function tkBosAlan(kod){
      gelenler azsa          -> "AW VE REG GELDI"
    Manuel not varsa basa eklenir.                                    */
 function tkOzetUret(alan, kod){
-  /* Tek secimli alanlar: ozet, secili kalemin adidir */
   var a0 = kod ? tkAlanBul(kod) : null;
+  /* Uc durumlu alanlar (SLOT, HANDLING): kalem adi + durum */
+  if(a0 && a0.ucluSecim){
+    var u = tkUcluOzet(kod, alan);
+    var elleU = (alan.not||'').trim();
+    if(elleU && u.yazi) return elleU + ' / ' + u.yazi;
+    return elleU || u.yazi;
+  }
+  /* Tek secimli alanlar: ozet, secili kalemin adidir */
   if(a0 && a0.tekSecim){
     var sec  = tkSeciliAd(alan);
     var elle = (alan.not||'').trim();
@@ -10061,6 +10121,13 @@ function pmPermiHucresi(uatr, alan){
   var pm = (typeof pmAl === 'function') ? pmAl(uatr) : null;
   var elle = String((pm && pm.not) || '').trim();
   if(!elle) elle = (alan && alan.not ? String(alan.not).trim() : '');
+  /* Kullanici otomatik notu gizlemeyi secmisse yalniz kendi yazdigi kalir */
+  if(alan && alan.otoGizle){
+    var elleR0 = tkElleRenk(alan);
+    return { yazi: String((alan.not||'')).trim(),
+             renk: elleR0 || { bg:'transparent', fg:'var(--text)' },
+             ipucu: 'Otomatik not gizlendi — yalnızca elle yazılan görünüyor' };
+  }
   var oto = pmPermiKarar(uatr);
   var sev = pmPermiKarar.seviye;          /* cagridan HEMEN sonra okunur */
   if(/^OK\b/i.test(elle)){
@@ -10068,14 +10135,16 @@ function pmPermiHucresi(uatr, alan){
     var yalin = /^OK$/i.test(sade);
     /* Elle yazilan OK notu yesile ceker; ama permi engeli varsa kirmizi kalir */
     return { yazi: oto ? (sade + (yalin ? ' ' : ' / ') + oto) : sade,
-             renk: (sev === 'kirmizi') ? { bg:'#dc2626', fg:'#fff1f0' }
-                                       : { bg:'#16a34a', fg:'#f0fdf4' } };
+             renk: tkElleRenk(alan) ||
+                   ((sev === 'kirmizi') ? { bg:'#dc2626', fg:'#fff1f0' }
+                                        : { bg:'#16a34a', fg:'#f0fdf4' }) };
   }
   var PM_RENK = { yesil:{ bg:'#16a34a', fg:'#f0fdf4' },
                   turuncu:{ bg:'#ea7317', fg:'#1f1300' },
                   kirmizi:{ bg:'#dc2626', fg:'#fff1f0' } };
+  var elleRenk = tkElleRenk(alan);        /* elle secim otomatige baskindir */
   return { yazi: elle ? (elle + ' / ' + oto) : oto,
-           renk: PM_RENK[sev] || pmKararRenk(oto),
+           renk: elleRenk || PM_RENK[sev] || pmKararRenk(oto),
            ipucu: (typeof pmPermiIpucu === 'function') ? pmPermiIpucu(uatr) : '' };
 }
 
@@ -10208,8 +10277,30 @@ function pmKararHucresi(uatr, alan){
 /* --------- TABLO --------- */
 /* tkRender -> yeni TAKIP modulunde */
 
+/* ==================== HUCRE RENGI — ELLE SECIM ====================
+   Kullanici hucrenin rengini kendi secebilir. Secim varsa otomatik
+   karardan ONCE gelir; secim kaldirilinca otomatige geri doner.      */
+var TK_ELLE_RENK = [
+  { kod:'kirmizi', ad:'Kırmızı', bg:'#dc2626', fg:'#fff1f0' },
+  { kod:'turuncu', ad:'Turuncu', bg:'#ea7317', fg:'#1f1300' },
+  { kod:'sari',    ad:'Sarı',    bg:'#eab308', fg:'#2b1a00' },
+  { kod:'yesil',   ad:'Yeşil',   bg:'#16a34a', fg:'#f0fdf4' }
+];
+function tkElleRenkBul(kod){
+  for(var i=0;i<TK_ELLE_RENK.length;i++) if(TK_ELLE_RENK[i].kod === kod) return TK_ELLE_RENK[i];
+  return null;
+}
+/* Alanda elle secilmis renk varsa onu dondurur */
+function tkElleRenk(alan){
+  var r = alan && alan.renk ? tkElleRenkBul(alan.renk) : null;
+  return r ? { bg:r.bg, fg:r.fg } : null;
+}
+
 function tkHucreRenk(alan, kod){
+  var elleR = tkElleRenk(alan);
+  if(elleR) return elleR;
   var a0 = kod ? tkAlanBul(kod) : null;
+  if(a0 && a0.ucluSecim) return tkUcluOzet(kod, alan).renk;
   if(a0 && a0.tekSecim) return tkTekSecimRenk(tkSeciliAd(alan));
   var g=0,e=0,i=0,y=0;
   (alan.items||[]).forEach(function(x){
@@ -10308,6 +10399,7 @@ function tkModalAc(uatr, alanKod){
   document.getElementById('tk-modal-not').value = k.alanlar[alanKod].not || '';
 
   tkModalItemleriCiz();
+  tkRenkKutulariCiz();
   tkModalOzetGuncelle();
   document.getElementById('tk-modal').style.display = 'flex';
   document.getElementById('tk-modal-not').oninput = tkModalOzetGuncelle;
@@ -10318,12 +10410,26 @@ function tkModalItemleriCiz(){
   var alan = k.alanlar[_tkAcik.alanKod];
   var tanim  = tkAlanBul(_tkAcik.alanKod);
   var tekSec = !!(tanim && tanim.tekSecim);
+  var ucluSec = !!(tanim && tanim.ucluSecim);
 
   var h = '<table style="width:100%;border-collapse:collapse;">';
   alan.items.forEach(function(it, idx){
     h += '<tr style="border-bottom:1px solid var(--border);">'+
          '<td style="padding:7px 0;font-size:0.85rem;font-weight:600;width:55%;">'+
            tkEsc(it.ad)+'</td><td style="padding:7px 0;">';
+    if(ucluSec){
+      TK_UCLU.forEach(function(d){
+        var aktif = (it.durum === d.kod);
+        h += '<button onclick="tkUcluSec('+idx+',\''+d.kod+'\')" '+
+             'style="margin-right:5px;padding:5px 14px;border-radius:5px;cursor:pointer;'+
+             'font-size:0.76rem;border:1px solid '+(aktif?d.renk:'var(--border)')+';'+
+             'background:'+(aktif?d.renk:'transparent')+';'+
+             'color:'+(aktif?d.yazi:'var(--muted)')+';font-weight:'+(aktif?'700':'400')+';">'+
+             d.ad+'</button>';
+      });
+      h += '</td></tr>';
+      return;
+    }
     if(tekSec){
       var secili = (it.durum === 'secili');
       var r = tkTekSecimRenk(it.ad);
@@ -10355,6 +10461,56 @@ function tkModalItemleriCiz(){
        '<button class="btn btn-outline" style="padding:6px 12px;" onclick="tkItemEkle()">➕ Ekle</button>'+
        '</div>';
   document.getElementById('tk-modal-items').innerHTML = h;
+}
+
+/* ---- Hucre rengi kutucuklari ---- */
+function tkRenkKutulariCiz(){
+  var kutu = document.getElementById('tk-renk-kutulari');
+  if(!kutu || !_tkAcik) return;
+  var k = tkKayitAl(_tkAcik.uatr);
+  var alan = k.alanlar[_tkAcik.alanKod] || {};
+  var h = '';
+  TK_ELLE_RENK.forEach(function(r){
+    var aktif = (alan.renk === r.kod);
+    h += '<button onclick="tkRenkSec(\''+r.kod+'\')" title="'+r.ad+
+         (aktif?' (seçili — tekrar basınca kalkar)':'')+'" '+
+         'style="width:26px;height:22px;border-radius:5px;cursor:pointer;background:'+r.bg+';'+
+         'border:2px solid '+(aktif?'var(--text)':'transparent')+';'+
+         'box-shadow:'+(aktif?'0 0 0 2px var(--accent)':'none')+';"></button>';
+  });
+  h += '<button onclick="tkRenkSec(\'\')" title="Otomatik renge dön" '+
+       'style="padding:2px 9px;border-radius:5px;cursor:pointer;font-size:0.7rem;'+
+       'border:1px solid '+(alan.renk?'var(--border)':'var(--accent)')+';'+
+       'background:transparent;color:'+(alan.renk?'var(--muted)':'var(--accent)')+';'+
+       'font-weight:'+(alan.renk?'400':'700')+';">otomatik</button>';
+  kutu.innerHTML = h;
+  var cb = document.getElementById('tk-oto-gizle');
+  if(cb) cb.checked = !!alan.otoGizle;
+}
+function tkRenkSec(kod){
+  if(!_tkAcik) return;
+  var k = tkKayitAl(_tkAcik.uatr);
+  var alan = k.alanlar[_tkAcik.alanKod];
+  alan.renk = (alan.renk === kod) ? '' : kod;     /* ayni renge tekrar basinca kalkar */
+  tkRenkKutulariCiz();
+  tkModalOzetGuncelle();
+}
+function tkOtoGizleDegis(){
+  if(!_tkAcik) return;
+  var k = tkKayitAl(_tkAcik.uatr);
+  var alan = k.alanlar[_tkAcik.alanKod];
+  var cb = document.getElementById('tk-oto-gizle');
+  alan.otoGizle = !!(cb && cb.checked);
+  tkModalOzetGuncelle();
+}
+
+/* Uc durumlu kalemde durum sec — ayni dugmeye tekrar basmak secimi kaldirir */
+function tkUcluSec(idx, durum){
+  var k = tkKayitAl(_tkAcik.uatr);
+  var alan = k.alanlar[_tkAcik.alanKod];
+  alan.items[idx].durum = (alan.items[idx].durum === durum) ? 'yok' : durum;
+  tkModalItemleriCiz();
+  tkModalOzetGuncelle();
 }
 
 /* Tek secimli alanda bir kalemi sec — digerleri otomatik birakilir */
@@ -10390,8 +10546,16 @@ function tkModalOzetGuncelle(){
   var k = tkKayitAl(_tkAcik.uatr);
   var alan = k.alanlar[_tkAcik.alanKod];
   alan.not = document.getElementById('tk-modal-not').value;
-  var ozet = tkOzetUret(alan, _tkAcik.alanKod);
-  document.getElementById('tk-modal-ozet').textContent = ozet || '(boş)';
+  var ozet = alan.otoGizle ? String(alan.not||'').trim()
+                           : tkOzetUret(alan, _tkAcik.alanKod);
+  /* Onizleme hucrenin birebir aynisi olsun — rengiyle birlikte */
+  var renk = tkElleRenk(alan) || tkHucreRenk(alan, _tkAcik.alanKod);
+  var el = document.getElementById('tk-modal-ozet');
+  el.innerHTML = '<span style="display:inline-block;padding:4px 9px;border-radius:5px;' +
+                 'background:' + renk.bg + ';color:' + renk.fg + ';">' +
+                 tkEsc(ozet || '(boş)') + '</span>';
+  alan.ozet = ozet;
+  if(typeof tkRenkKutulariCiz === 'function') tkRenkKutulariCiz();
 }
 
 /* Pencere acilirken kaydin kopyasi alinir. KAYDET basilmazsa (Kapat / Esc /
@@ -11732,6 +11896,7 @@ function pmOzetGuncelle(uatr){
     return t.ad.replace(' Bitiş','') + ' ' + t.tarih +
            (t.seviye==='bitti' ? ' BITTI' : ' (' + t.gun + ' gün)');
   }).join(' · ');
+  if(typeof tkRenkKutulariCiz === 'function') tkRenkKutulariCiz();
   document.getElementById('tk-modal-ozet').innerHTML =
     '<span style="display:inline-block;padding:4px 9px;border-radius:5px;background:' +
     h.renk.bg + ';color:' + h.renk.fg + ';">' + tkEsc(h.yazi) + '</span>' +
@@ -13519,6 +13684,38 @@ function tkKayitAl(uatr, ucus){
     if(!k.alanlar[a.kod]) k.alanlar[a.kod] = tkBosAlan(a.kod);
     var alan = k.alanlar[a.kod];
 
+    if(a.ucluSecim){
+      /* ESKI KAYITLARDAN GECIS: onceki tek-secimli kalemler
+         (SLOT ALINACAK / MEYDAN OLURU ATILDI / ATILACAK ...) yeni
+         uc durumlu yapiya tasinir, sonra listeden atilir.           */
+      var tasinan = '';
+      alan.items.forEach(function(i){
+        if(a.items.indexOf(i.ad) >= 0) return;         /* zaten yeni kalem */
+        if(i.durum !== 'secili') return;
+        var t = String(i.ad).toUpperCase();
+        if(/ALINACAK|ATILACAK/.test(t))      tasinan = 'atilacak';
+        else if(/ATILDI/.test(t))            tasinan = 'atildi';
+        else if(/\bOK\b/.test(t))           tasinan = 'ok';
+      });
+      /* Yalnizca tanimdaki kalemler kalir; elle eklenenler de korunur ama
+         eski otomatik kalemler temizlenir.                           */
+      var eskiler = TK_SLOT_ITEMS.concat(TK_PPR_ITEMS)
+                      .concat(['ATILACAK','ATILDI','OK'])
+                      .concat(TK_ESKI_KALEM[a.kod] || []);
+      alan.items = alan.items.filter(function(i){ return eskiler.indexOf(i.ad) < 0; });
+      var mevcutU = alan.items.map(function(i){ return i.ad; });
+      var yeniU = [];
+      a.items.forEach(function(ad){
+        var ix = mevcutU.indexOf(ad);
+        if(ix >= 0) yeniU.push(alan.items[ix]);
+        else yeniU.push({ ad:ad, durum:'yok' });
+      });
+      if(tasinan && yeniU[0] && yeniU[0].durum === 'yok') yeniU[0].durum = tasinan;
+      alan.items.forEach(function(i){ if(a.items.indexOf(i.ad) < 0) yeniU.push(i); });
+      alan.items = yeniU;
+      return;
+    }
+
     if(a.tekSecim){
       /* Artik gecerli olmayan kalemleri at: eski TALEP/ONAY gibi olanlar ve
          havalimani degistiyse diger bicimin kalemleri. Elle eklenen kalemler
@@ -13854,7 +14051,9 @@ function tkRender(sadeceGovde){
           ozet = notA ? (elleOkA ? notA + (/^OK$/i.test(notA) ? ' ' : ' / ') + ad.yazi
                                  : notA + ' / ' + ad.yazi)
                       : ad.yazi;
-          renk = (elleOkA && ad.renk.bg !== '#dc2626') ? { bg:'#16a34a', fg:'#f0fdf4' } : ad.renk;
+          renk = tkElleRenk(alan) ||
+                 ((elleOkA && ad.renk.bg !== '#dc2626') ? { bg:'#16a34a', fg:'#f0fdf4' } : ad.renk);
+          if(alan && alan.otoGizle) ozet = String(alan.not||'').trim();
           hucreIpucu = ad.ipucu || '';
         } else if(s.kod === 'permi' && !bilgiKaydi){
           var kr = pmPermiHucresi(u, alan);
@@ -14126,7 +14325,7 @@ function tkAlanNotAc(uatr, kod){
     [{ ad:'💾 Kaydet', sinif:'btn-success', islev:function(){
         var t = document.getElementById('tk-alan-not');
         alan.not = t ? t.value.trim() : '';
-        if(typeof tkOzetUret === 'function') alan.ozet = tkOzetUret(alan);
+        if(typeof tkOzetUret === 'function') alan.ozet = tkOzetUret(alan, kod);
         if(typeof save === 'function') save();
         evPencereKapat(); tkRender(); tkSatirVurgula(uatr);
       }},
@@ -15023,7 +15222,7 @@ function tkAcDocsOzet(){
   var k = tkKayitAl(_tkAcik.uatr);
   var n = document.getElementById('tk-acd-not');
   if(n) k.alanlar.acdocs.not = n.value;
-  k.alanlar.acdocs.ozet = tkOzetUret(k.alanlar.acdocs);
+  k.alanlar.acdocs.ozet = tkOzetUret(k.alanlar.acdocs, 'acdocs');
   var o = document.getElementById('tk-acd-ozet');
   if(o) o.textContent = k.alanlar.acdocs.ozet || '—';
 }
@@ -15533,7 +15732,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '8.9.0';
+const APP_SURUM = '9.0.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
