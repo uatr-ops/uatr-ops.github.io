@@ -11042,13 +11042,26 @@ function evBasliklar(satirlar){
   return b;
 }
 
+/* Baslik eslestirmesinde Turkce harfler ASCII karsiligina indirgenir:
+   "ANLAŞMA BİTİŞ TARİHİ" ile "ANLASMA" ayni sayilir. Yalnizca BASLIK
+   karsilastirmasinda kullanilir — veri degerlerine dokunulmaz.        */
+function evAsciiKatla(x){
+  return String(x || '')
+    .replace(/[ŞŞ]/g,'S').replace(/[ĞĞ]/g,'G').replace(/[Üü]/g,'U')
+    .replace(/[Öö]/g,'O').replace(/[Çç]/g,'C').replace(/[İIı]/g,'I')
+    .replace(/[ÂÄ]/g,'A').replace(/[Îî]/g,'I').replace(/[Ûû]/g,'U')
+    .toUpperCase();
+}
+
 function evBaslikBul(basliklar, kaliplar, haric){
+  var hs = haric ? haric.map(evAsciiKatla) : null;
   for(var k=0;k<kaliplar.length;k++){
+    var kal = evAsciiKatla(kaliplar[k]);
     for(var c=0;c<basliklar.length;c++){
-      var h = basliklar[c];
+      var h = evAsciiKatla(basliklar[c]);
       if(!h) continue;
-      if(haric && haric.some(function(x){ return h.indexOf(x) >= 0; })) continue;
-      if(h.indexOf(kaliplar[k]) >= 0) return c;
+      if(hs && hs.some(function(x){ return h.indexOf(x) >= 0; })) continue;
+      if(h.indexOf(kal) >= 0) return c;
     }
   }
   return -1;
@@ -11088,6 +11101,10 @@ function evTarih(v){
 function evGun(d){ return d ? d.toISOString().slice(0,10) : ''; }
 
 /* --- UCAK TABLOSU --- */
+/* Onay ikonu istatistigi — onizlemede gosterilir */
+var _evOnaySayac = { atlanan:0, surec:0, ikonlu:0 };
+function evOnaySayacSifirla(){ _evOnaySayac = { atlanan:0, surec:0, ikonlu:0 }; }
+
 function evUcakCoz(sayfa, log){
   var B = evBasliklar(sayfa.satirlar);
   var ix = {
@@ -11129,6 +11146,13 @@ function evUcakCoz(sayfa, log){
   var kayitlar = [];
   for(var r=0;r<sayfa.satirlar.length;r++){
     var s = sayfa.satirlar[r] || [];
+    /* ILK SUTUNDAKI ONAY IKONU
+       kirmizi carpi -> SHGM kabul etmemis, hic alinmaz
+       gri disli     -> surec devam ediyor, alinir ama isaretlenir     */
+    var onayD = (sayfa.onay && sayfa.onay[r]) || '';
+    if(onayD) _evOnaySayac.ikonlu++;
+    if(onayD === 'RED'){ _evOnaySayac.atlanan++; continue; }
+    if(onayD === 'SUREC') _evOnaySayac.surec++;
     var reg = evNrm(s[ix.reg]).replace(/[^A-Z0-9]/g,'');
     if(!reg || reg === 'PROCESS' || reg === 'REGISTRATIONMARK') continue;
     if(reg.length < 3) continue;
@@ -11137,6 +11161,7 @@ function evUcakCoz(sayfa, log){
     var model   = ix.model   >= 0 ? evMetin(s[ix.model])   : '';
     kayitlar.push({
       reg: reg,
+      surec:   (onayD === 'SUREC'),
       ulke:    ix.ulke  >= 0 ? evMetin(s[ix.ulke]) : '',
       uretici: uretici,
       tipAd:   tipAd,
@@ -11255,20 +11280,26 @@ function evTipTablosu(metin){
 function evFirmaCoz(sayfa, log){
   var B = evBasliklar(sayfa.satirlar);
   var ix = {
-    lisans:  evBaslikBul(B, ['LICENSE EXPIRATION','LICENCE EXPIRATION','LICENSE']),
-    otorite: evBaslikBul(B, ['AUTHORITY CERTIFICATE','AUTHORITY']),
-    anlasma: evBaslikBul(B, ['AGREEMENT']),
+    lisans:  evBaslikBul(B, ['LICENSE EXPIRATION','LICENCE EXPIRATION','LICENSE',
+                             'ISLETME RUHSAT','RUHSAT']),
+    otorite: evBaslikBul(B, ['AUTHORITY CERTIFICATE','AUTHORITY','YETKI BELGE','YETKI']),
+    anlasma: evBaslikBul(B, ['AGREEMENT','ANLASMA']),
     sigorta: evBaslikBul(B, ['SIGORTA','MALI MES','INSURANCE'])
   };
   if(ix.lisans < 0 && ix.otorite < 0 && ix.anlasma < 0) return [];
 
-  var veri = [];
+  var veri = [], veriOnay = [];
   for(var r=0;r<sayfa.satirlar.length;r++){
     var s = sayfa.satirlar[r] || [];
+    /* Kirmizi carpili satir hic alinmaz (bkz. evUcakCoz) */
+    var onayD = (sayfa.onay && sayfa.onay[r]) || '';
+    if(onayD) _evOnaySayac.ikonlu++;
+    if(onayD === 'RED'){ _evOnaySayac.atlanan++; continue; }
+    if(onayD === 'SUREC') _evOnaySayac.surec++;
     var dolu = s.filter(function(x){ return evMetin(x) && evNrm(x) !== 'PROCESS'; });
     if(dolu.length < 3) continue;
     if(evNrm(s[1] !== undefined ? s[1] : '') === 'FIRM CODE') continue;
-    veri.push(s);
+    veri.push(s); veriOnay.push(onayD);
   }
   /* Once BASLIK satirindan bul — en guvenilir yol.
      Eskiden yalnizca icerikten tahmin ediliyordu ve "VALLJET" gibi
@@ -11293,6 +11324,73 @@ function evFirmaCoz(sayfa, log){
     else if(uyrukC < 0 && adC >= 0 && c > adC && kodSay < toplam) uyrukC = c;
   }
 
+  /* ---- BASLIK-VERI UYUM DENETIMI ----
+     SHGM dokumlerinde baslik satiri veriye gore BIR SUTUN kayik olabiliyor
+     ve "Agreement" basligi hic yazilmamis oluyor. O zaman basliktan bulunan
+     sutunlar yanlis alani okur: firma ADI yerine KODU gelir, boylece yuzlerce
+     firma ayni ada sahipmis gibi gorunur ve mukerrer elemede yok olur.
+     Asagidaki denetim yalnizca BOZUKSA devreye girer, saglam dosyalara
+     dokunmaz.                                                            */
+  function _uzunOran(c){
+    if(c < 0) return 0;
+    var t=0, u=0;
+    for(var i=0;i<veri.length;i++){
+      var v = evMetin(veri[i][c]); if(!v) continue;
+      t++; if(v.length >= 8) u++;
+    }
+    return t ? u/t : 0;
+  }
+  /* Bir sutun TARIH sutunu mu?
+     Yalnizca oran bakmak yetmez: iki hucresi dolu bir sutun %100 tarih
+     cikar ve gercek tarih sutunu sanilir. Bu yuzden EN AZ sayida dolu
+     hucre de aranir.                                                   */
+  function _tarihSutunMu(c){
+    if(c < 0) return false;
+    var t=0, d=0;
+    for(var i=0;i<veri.length;i++){
+      var v = veri[i][c]; if(v===null||v===undefined||v==='') continue;
+      t++; if(evTarih(v)) d++;
+    }
+    var enAz = Math.max(5, Math.round(veri.length * 0.02));
+    return (t >= enAz) && (d >= t * 0.8);
+  }
+  /* 1) Firma adi sutunu gercekten ad mi? Degilse saga kaydir. */
+  if(adC >= 0 && _uzunOran(adC) < 0.4){
+    for(var sc=adC+1; sc<adC+4; sc++){
+      if(_uzunOran(sc) >= 0.6){
+        if(log) log.push('  ⚙ başlık bir sütun kaymış — firma adı ' +
+                         String.fromCharCode(65+sc) + ' sütunundan okunuyor');
+        kodC = (kodC >= 0) ? kodC + (sc - adC) : kodC;
+        uyrukC = (uyrukC >= 0) ? uyrukC + (sc - adC) : sc + 1;
+        adC = sc;
+        break;
+      }
+    }
+  }
+  /* 2) Tarih sutunlari: basliktan bulunanlar veride tarih vermiyorsa,
+        verideki ILK BITISIK tarih blogu sirayla
+        lisans - otorite - anlasma - sigorta olarak okunur.            */
+  var ixOk = 0;
+  ['lisans','otorite','anlasma','sigorta'].forEach(function(n){
+    if(_tarihSutunMu(ix[n])) ixOk++;
+  });
+  if(ixOk < 2){
+    var enGenis = 0;
+    for(var i2=0;i2<veri.length;i2++) enGenis = Math.max(enGenis, veri[i2].length);
+    var blok = [], suan = [];
+    for(var c2=(adC>=0?adC+1:0); c2<enGenis; c2++){
+      if(_tarihSutunMu(c2)) suan.push(c2);
+      else { if(suan.length > blok.length) blok = suan; suan = []; }
+    }
+    if(suan.length > blok.length) blok = suan;
+    if(blok.length >= 3){
+      var adlar = ['lisans','otorite','anlasma','sigorta'];
+      for(var b2=0;b2<adlar.length;b2++) ix[adlar[b2]] = (b2 < blok.length) ? blok[b2] : -1;
+      if(log) log.push('  ⚙ tarih sütunları içerikten çözüldü: ' +
+                       blok.map(function(x){ return String.fromCharCode(65+x); }).join(', '));
+    }
+  }
+
   var kayitlar = [];
   for(var k=0;k<veri.length;k++){
     var row = veri[k];
@@ -11301,6 +11399,7 @@ function evFirmaCoz(sayfa, log){
     if(!kod && !ad) continue;
     kayitlar.push({
       kod: kod, ad: ad,
+      surec:   (veriOnay[k] === 'SUREC'),
       uyruk:   uyrukC   >= 0 ? evMetin(row[uyrukC]) : '',
       lisans:  ix.lisans  >= 0 ? evGun(evTarih(row[ix.lisans]))  : '',
       otorite: ix.otorite >= 0 ? evGun(evTarih(row[ix.otorite])) : '',
@@ -11341,7 +11440,8 @@ function evZipAc(buf){
   return { dv:dv, u8:u8, girdiler:girdiler };
 }
 
-async function evZipOku(zip, ad){
+/* ZIP girdisini HAM BAYT olarak cozer — resimler icin gerekli */
+async function evZipBayt(zip, ad){
   var g = null;
   for(var i=0;i<zip.girdiler.length;i++) if(zip.girdiler[i].ad === ad){ g = zip.girdiler[i]; break; }
   if(!g) return null;
@@ -11352,12 +11452,92 @@ async function evZipOku(zip, ad){
   var ekBoy = zip.dv.getUint16(o + 28, true);
   var bas = o + 30 + adBoy + ekBoy;
   var ham = zip.u8.subarray(bas, bas + g.sikBoy);
-  if(g.yontem === 0) return new TextDecoder().decode(ham);
+  if(g.yontem === 0) return ham;
   if(g.yontem !== 8) throw new Error('Desteklenmeyen sıkıştırma (yöntem ' + g.yontem + ').');
   var ds = new DecompressionStream('deflate-raw');
   var akis = new Blob([ham]).stream().pipeThrough(ds);
-  var cozulmus = await new Response(akis).arrayBuffer();
-  return new TextDecoder().decode(cozulmus);
+  return new Uint8Array(await new Response(akis).arrayBuffer());
+}
+
+async function evZipOku(zip, ad){
+  var b = await evZipBayt(zip, ad);
+  return b === null ? null : new TextDecoder().decode(b);
+}
+
+/* ==================== ONAY IKONU (hucre ici resim) ====================
+   SHGM dokumlerinde ilk sutunda bir RESIM durur: yesil tik = onayli,
+   kirmizi carpi = reddedilmis, gri disli = surec devam ediyor.
+   Excel bunu "hucre icinde resim" (rich value) olarak saklar; normal
+   okuyucu yalnizca #VALUE! gorur. Zincir su sekilde cozulur:
+
+     hucre vm="N"  ->  metadata.xml N. kayit  ->  rich value sirasi
+                   ->  richValueRel sirasi    ->  xl/media/imageX.png
+
+   ONEMLI: resim sirasi DOSYADAN DOSYAYA DEGISIR (AIRCRAFTS'ta 1=tik,
+   FIRM_INFO'da 1=carpi). Bu yuzden numaraya DEGIL, resmin RENGINE
+   bakilir: kirmizi -> RED, yesil -> ONAY, gri -> SUREC.              */
+async function evIkonRengi(baytlar){
+  try{
+    var blob = new Blob([baytlar], {type:'image/png'});
+    var bmp  = await createImageBitmap(blob);
+    var en = Math.min(bmp.width, 48), boy = Math.min(bmp.height, 48);
+    var cv = (typeof OffscreenCanvas !== 'undefined')
+             ? new OffscreenCanvas(en, boy)
+             : Object.assign(document.createElement('canvas'), {width:en, height:boy});
+    var cx = cv.getContext('2d', { willReadFrequently:true });
+    cx.drawImage(bmp, 0, 0, en, boy);
+    var d = cx.getImageData(0, 0, en, boy).data;
+    var r=0, g=0, b=0, n=0;
+    for(var i=0;i<d.length;i+=4){
+      if(d[i+3] < 40) continue;                  /* saydam pikseller sayilmaz */
+      r+=d[i]; g+=d[i+1]; b+=d[i+2]; n++;
+    }
+    if(typeof bmp.close === 'function') bmp.close();
+    if(!n) return '';
+    r/=n; g/=n; b/=n;
+    if(r - g > 25) return 'RED';                 /* kirmizi carpi */
+    if(g - r > 25) return 'ONAY';                /* yesil tik     */
+    return 'SUREC';                              /* gri disli     */
+  }catch(e){ return ''; }
+}
+
+/* vm numarasi -> onay durumu haritasi */
+async function evOnayHaritasi(zip){
+  var harita = {};
+  try{
+    var rvrelXml = await evZipOku(zip, 'xl/richData/richValueRel.xml');
+    var relsXml  = await evZipOku(zip, 'xl/richData/_rels/richValueRel.xml.rels');
+    var rvXml    = await evZipOku(zip, 'xl/richData/rdrichvalue.xml');
+    var mdXml    = await evZipOku(zip, 'xl/metadata.xml');
+    if(!rvrelXml || !relsXml || !rvXml || !mdXml) return harita;
+
+    var sira = [], m, re1 = /r:id="(rId\d+)"/g;
+    while((m = re1.exec(rvrelXml)) !== null) sira.push(m[1]);
+
+    var hedef = {}, re2 = /Id="(rId\d+)"[^>]*Target="([^"]+)"/g;
+    while((m = re2.exec(relsXml)) !== null){
+      hedef[m[1]] = 'xl/' + m[2].replace(/^\.\.\//,'').replace(/^\/?xl\//,'');
+    }
+
+    var rv = [], re3 = /<rv\b[^>]*>\s*<v>(\d+)<\/v>/g;
+    while((m = re3.exec(rvXml)) !== null) rv.push(+m[1]);
+
+    var vmSira = [], re4 = /<rc\b[^>]*\bv="(\d+)"/g;
+    while((m = re4.exec(mdXml)) !== null) vmSira.push(+m[1]);
+
+    var onbellek = {};
+    for(var i=0;i<vmSira.length;i++){
+      var rvi = vmSira[i];
+      var yol = hedef[sira[rv[rvi]]];
+      if(!yol) continue;
+      if(onbellek[yol] === undefined){
+        var bayt = await evZipBayt(zip, yol);
+        onbellek[yol] = bayt ? await evIkonRengi(bayt) : '';
+      }
+      if(onbellek[yol]) harita[String(i+1)] = onbellek[yol];   /* vm 1-tabanli */
+    }
+  }catch(e){ console.warn('Onay ikonu çözülemedi:', e); }
+  return harita;
 }
 
 /* --- XML yardimcilari: DOMParser yerine duzenli ifade.
@@ -11385,6 +11565,8 @@ function evSeriTarih(n){                   /* Excel seri numarasi -> Date */
 
 async function evXlsxOku(arrayBuffer){
   var zip = evZipAc(arrayBuffer);
+  /* Ilk sutundaki onay ikonlari (yesil tik / kirmizi carpi / gri disli) */
+  var onayHarita = await evOnayHaritasi(zip);
 
   /* paylasilan metinler */
   var paylasim = [];
@@ -11424,15 +11606,18 @@ async function evXlsxOku(arrayBuffer){
     if(!sayfalar[i].yol) continue;
     var xml = await evZipOku(zip, sayfalar[i].yol);
     if(!xml) continue;
-    var satirlar = [], rowRe = /<row\b([^>]*)>([\s\S]*?)<\/row>/g, rw;
+    var satirlar = [], onaylar = [], rowRe = /<row\b([^>]*)>([\s\S]*?)<\/row>/g, rw;
     while((rw = rowRe.exec(xml)) !== null){
       var rNo = +((rw[1].match(/\br="(\d+)"/) || [,0])[1]) || (satirlar.length + 1);
-      var hucreler = [], cRe = /<c\b([^>]*?)(\/>|>([\s\S]*?)<\/c>)/g, c;
+      var hucreler = [], satirOnay = '', cRe = /<c\b([^>]*?)(\/>|>([\s\S]*?)<\/c>)/g, c;
       while((c = cRe.exec(rw[2])) !== null){
         var oz = c[1], govde = c[3] || '';
         var ref = (oz.match(/\br="([A-Z]+\d+)"/) || [,''])[1];
         var tip = (oz.match(/\bt="([^"]+)"/) || [,''])[1];
         var sut = ref ? evSutunNo(ref) : (hucreler.length + 1);
+        /* Hucre ici resim: vm="N" -> onay ikonu. Satirda ilk gorulen gecerli. */
+        var vmN = (oz.match(/\bvm="(\d+)"/) || [,''])[1];
+        if(vmN && !satirOnay && onayHarita[vmN]) satirOnay = onayHarita[vmN];
         var deger = null;
         if(tip === 'inlineStr'){
           var it = '', iRe = /<t\b[^>]*>([\s\S]*?)<\/t>/g, ii;
@@ -11448,10 +11633,11 @@ async function evXlsxOku(arrayBuffer){
         while(hucreler.length < sut - 1) hucreler.push(null);
         hucreler[sut - 1] = deger;
       }
-      while(satirlar.length < rNo - 1) satirlar.push([]);
+      while(satirlar.length < rNo - 1){ satirlar.push([]); onaylar.push(''); }
       satirlar[rNo - 1] = hucreler;
+      onaylar[rNo - 1]  = satirOnay;
     }
-    sonuc.push({ ad: sayfalar[i].ad, satirlar: satirlar });
+    sonuc.push({ ad: sayfalar[i].ad, satirlar: satirlar, onay: onaylar });
   }
   return sonuc;
 }
@@ -11568,6 +11754,7 @@ function evDosyaSec(input){
 
 async function evDosyalariIsle(dosyalar){
   var ucaklar = [], firmalar = [], log = [], hata = [];
+  evOnaySayacSifirla();
   evDurumYaz('Okunuyor…', 'var(--accent)');
   for(var i=0;i<dosyalar.length;i++){
     var f = dosyalar[i];
@@ -11599,8 +11786,71 @@ async function evDosyalariIsle(dosyalar){
       hata.push(f.name + ': ' + e.message);
     }
   }
-  _evBekleyen = { ucaklar:ucaklar, firmalar:firmalar, log:log, hata:hata };
+  /* --- MUKERRER ELEME ---
+     Ayni tescil / ayni firma adi birden fazla satirda gelebilir (eski
+     basvurular dosyada kalir). En guncel kayit secilir.              */
+  var uEle = evMukerrerEle(ucaklar,  function(k){ return k.reg; },
+                           ['aw','sigorta3'], 'tescil', log);
+  var fEle = evMukerrerEle(firmalar, function(k){ return evNrm(k.ad); },
+                           ['lisans','otorite','anlasma','sigorta'], 'firma', log);
+  ucaklar = uEle.liste; firmalar = fEle.liste;
+
+  _evBekleyen = { ucaklar:ucaklar, firmalar:firmalar, log:log, hata:hata,
+                  onay:_evOnaySayac, elenen:{ ucak:uEle.elenen, firma:fEle.elenen },
+                  ayrinti:{ ucak:uEle.ayrinti, firma:fEle.ayrinti } };
   evOnizlemeGoster();
+}
+
+/* ==================== MUKERRER ELEME ====================
+   Ayni anahtara sahip satirlar arasindan BIR tanesi secilir. Sira:
+     1) Evrak bitis tarihi EN ILERIDE olan  (asil olcut)
+     2) Esitse, daha COK tarih alani dolu olan
+     3) Yine esitse, dosyada SONRA gelen satir
+   Dosyadaki kayit tarihi sutunu olcut DEGILDIR: mukerrer satirlarin
+   yarisindan fazlasinda bos ve dolu olanlar cogu kez eski kayitlar.  */
+function evMukerrerEle(liste, anahtarFn, tarihAlanlari, etiket, log){
+  var grup = {}, sira = [];
+  for(var i=0;i<liste.length;i++){
+    var a = anahtarFn(liste[i]);
+    if(!a){ sira.push(liste[i]); continue; }       /* anahtarsiz kayit dokunulmaz */
+    if(!grup[a]){ grup[a] = []; sira.push({ _grup:a }); }
+    liste[i]._sira = i;
+    grup[a].push(liste[i]);
+  }
+  function enGec(k){
+    var en = '';
+    for(var t=0;t<tarihAlanlari.length;t++){
+      var v = k[tarihAlanlari[t]] || '';
+      if(v && v > en) en = v;
+    }
+    return en;
+  }
+  function doluSayi(k){
+    var n = 0;
+    for(var t=0;t<tarihAlanlari.length;t++) if(k[tarihAlanlari[t]]) n++;
+    return n;
+  }
+  var elenen = 0, ayrinti = [];
+  var cikti = [];
+  for(var j=0;j<sira.length;j++){
+    var o = sira[j];
+    if(!o || !o._grup){ cikti.push(o); continue; }
+    var g = grup[o._grup];
+    if(g.length === 1){ cikti.push(g[0]); continue; }
+    g.sort(function(x,y){
+      var ex = enGec(x), ey = enGec(y);
+      if(ex !== ey) return ex < ey ? 1 : -1;                 /* ileri tarih once */
+      var dx = doluSayi(x), dy = doluSayi(y);
+      if(dx !== dy) return dy - dx;                          /* cok dolu once    */
+      return y._sira - x._sira;                              /* sonraki satir    */
+    });
+    cikti.push(g[0]);
+    elenen += g.length - 1;
+    ayrinti.push({ anahtar:o._grup, secilen:enGec(g[0]) || '—', adet:g.length,
+                   digerleri:g.slice(1).map(function(x){ return enGec(x) || '—'; }) });
+  }
+  if(log && elenen) log.push('  ↯ ' + elenen + ' mükerrer ' + etiket + ' satırı elendi');
+  return { liste:cikti, elenen:elenen, ayrinti:ayrinti };
 }
 
 /* --- Cakisma cozumu ---
@@ -11660,6 +11910,40 @@ function evOnizlemeGoster(){
        'ÖNİZLEME</span><span style="font-size:0.78rem;color:var(--muted);">' +
        coz.ucaklar.length + ' uçak · ' + _evBekleyen.firmalar.length + ' firma</span></div>';
 
+  /* --- Onay ikonu ve mukerrer ozeti --- */
+  var on = _evBekleyen.onay || {}, el = _evBekleyen.elenen || {};
+  var rozet = [];
+  if(on.atlanan) rozet.push({ renk:'#dc2626', yazi:'#fff1f2',
+      m:'✗ ' + on.atlanan + ' kayıt alınmadı (SHGM kabul etmemiş)' });
+  if((el.ucak||0) + (el.firma||0)) rozet.push({ renk:'#b45309', yazi:'#fffbeb',
+      m:'↯ ' + ((el.ucak||0)+(el.firma||0)) + ' mükerrer satır elendi (en güncel tarih seçildi)' });
+  if(on.surec) rozet.push({ renk:'#334155', yazi:'#e2e8f0',
+      m:'⚙ ' + on.surec + ' kayıt SHGM sürecinde — alındı, işaretlendi' });
+  if(rozet.length){
+    h += '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px;">';
+    rozet.forEach(function(x){
+      h += '<span style="background:'+x.renk+';color:'+x.yazi+';border-radius:6px;'+
+           'padding:3px 10px;font-size:0.74rem;font-weight:700;">'+evEsc(x.m)+'</span>';
+    });
+    h += '</div>';
+  }
+  /* Hangi mukerrerler elendi — acilir liste */
+  var ayr = (_evBekleyen.ayrinti || {});
+  var tumAyr = (ayr.ucak||[]).concat(ayr.firma||[]);
+  if(tumAyr.length){
+    h += '<details style="margin-bottom:9px;"><summary style="cursor:pointer;font-size:0.76rem;'+
+         'color:var(--muted);">Elenen mükerrer kayıtlar ('+tumAyr.length+' grup) — aç/kapat</summary>'+
+         '<div style="max-height:150px;overflow:auto;font-size:0.73rem;margin-top:6px;'+
+         'border:1px solid var(--border);border-radius:6px;padding:7px 10px;">';
+    tumAyr.forEach(function(x){
+      h += '<div style="margin-bottom:3px;"><b>'+evEsc(x.anahtar)+'</b> — '+x.adet+' satır · '+
+           'seçilen son tarih <span style="color:var(--success);font-weight:700;">'+
+           evEsc(evTarihGoster(x.secilen)||x.secilen)+'</span> · elenenler: '+
+           evEsc(x.digerleri.map(function(d){ return evTarihGoster(d)||d; }).join(', '))+'</div>';
+    });
+    h += '</div></details>';
+  }
+
   if(coz.uyari.length){
     h += '<div style="background:rgba(255,159,10,.14);border:1px solid rgba(255,159,10,.42);' +
          'border-radius:7px;padding:9px 12px;margin-bottom:9px;font-size:0.8rem;">' +
@@ -11678,9 +11962,39 @@ function evOnizlemeGoster(){
            evEsc(etiket) + ' ' + evTarihGoster(iso) + '</td>';
   }
 
+  /* Bu kayit OM'ye ne yapacak: yeni mi, bir alani mi degisiyor, ayni mi?
+     Hicbir sey yazilmadan once gorulsun diye onizlemede gosterilir.   */
+  function evFarkRozeti(mevcut, yeni, alanlar){
+    if(!mevcut) return '<span style="background:#16a34a;color:#f0fdf4;border-radius:5px;'+
+                       'padding:1px 7px;font-size:0.68rem;font-weight:700;">YENİ</span>';
+    var degisen = [];
+    if(mevcut.elle){
+      var farkE = alanlar.filter(function(a){
+        var y2 = yeni[a.kod] || '', m2 = mevcut[a.kod] || '';
+        return y2 && m2 && y2 !== m2;
+      });
+      return '<span title="Elle düzenlenmiş kayıt — tarihleri korunur" style="background:#0e7490;'+
+             'color:#ecfeff;border-radius:5px;padding:1px 7px;font-size:0.68rem;font-weight:700;'+
+             'cursor:help;">ELLE' + (farkE.length ? ' · ' + farkE.length + ' farklı' : '') +
+             '</span>';
+    }
+    alanlar.forEach(function(a){
+      var y = yeni[a.kod] || '', m = mevcut[a.kod] || '';
+      if(y && y !== m) degisen.push(a.ad + ' ' + (m ? evTarihGoster(m) : '—') +
+                                   ' → ' + evTarihGoster(y));
+    });
+    if(!degisen.length) return '<span style="color:var(--muted);font-size:0.68rem;">aynı</span>';
+    return '<span title="' + evEsc(degisen.join('\n')) + '" style="background:#b45309;'+
+           'color:#fffbeb;border-radius:5px;padding:1px 7px;font-size:0.68rem;font-weight:700;'+
+           'cursor:help;">' + degisen.length + ' ALAN DEĞİŞİYOR</span>';
+  }
+  var U_ALAN = [{kod:'aw',ad:'AW'},{kod:'sigorta3',ad:'Sigorta'}];
+  var F_ALAN = [{kod:'lisans',ad:'Ruhsat'},{kod:'otorite',ad:'Yetki'},
+                {kod:'anlasma',ad:'Anlaşma'},{kod:'sigorta',ad:'HMMS'}];
+
   h += '<tr style="font-weight:700;color:var(--muted);">' +
        '<td>TESCİL</td><td>ICAO</td><td>TİP</td><td>KOD</td><td>FİRMA</td>' +
-       '<td>UÇUŞA ELV.</td><td>3. ŞAHIS SİGORTA</td><td></td><td></td></tr>';
+       '<td>UÇUŞA ELV.</td><td>3. ŞAHIS SİGORTA</td><td>DURUM</td><td></td></tr>';
   coz.ucaklar.slice(0, 200).forEach(function(u){
     h += '<tr><td style="white-space:nowrap;font-weight:700;">' + evEsc(u.reg) + '</td>' +
          '<td style="white-space:nowrap;">' + evEsc(u.icao || '—') + '</td>' +
@@ -11689,12 +12003,16 @@ function evOnizlemeGoster(){
          '<td>' + evEsc(u.firmaAd) + '</td>' +
          tarihHucre('AW', u.aw) +
          tarihHucre('SİG', u.sigorta3) +
-         '<td></td><td></td></tr>';
+         '<td style="white-space:nowrap;">' +
+           (u.surec ? '<span title="SHGM sürecinde" style="background:#334155;color:#e2e8f0;'+
+                      'border-radius:5px;padding:1px 6px;font-size:0.68rem;font-weight:700;'+
+                      'margin-right:4px;">⚙</span>' : '') +
+           evFarkRozeti(EVU[u.reg], u, U_ALAN) + '</td><td></td></tr>';
   });
   if(_evBekleyen.firmalar.length){
     h += '<tr style="font-weight:700;color:var(--muted);">' +
          '<td>KOD</td><td colspan="2">FİRMA</td><td>UYRUK</td><td>İŞL. RUHSATI</td>' +
-         '<td>YETKİ BELGESİ</td><td>ANLAŞMA</td><td>HMMS</td><td></td></tr>';
+         '<td>YETKİ BELGESİ</td><td>ANLAŞMA</td><td>HMMS</td><td>DURUM</td></tr>';
   }
   _evBekleyen.firmalar.slice(0, 100).forEach(function(f){
     h += '<tr><td style="white-space:nowrap;font-weight:700;">🏢 ' + evEsc(f.kod) + '</td>' +
@@ -11704,7 +12022,12 @@ function evOnizlemeGoster(){
          tarihHucre('', f.otorite) +
          tarihHucre('', f.anlasma) +
          tarihHucre('', f.sigorta) +
-         '<td></td></tr>';
+         '<td style="white-space:nowrap;">' +
+           (f.surec ? '<span title="SHGM sürecinde" style="background:#334155;color:#e2e8f0;'+
+                      'border-radius:5px;padding:1px 6px;font-size:0.68rem;font-weight:700;'+
+                      'margin-right:4px;">⚙</span>' : '') +
+           evFarkRozeti(EVF[evFirmaAnahtar(f.kod, f.ad)] || evFirmaBul(f.kod, f.ad), f, F_ALAN) +
+         '</td></tr>';
   });
   h += '</tbody></table></div>';
   /* Okuma kaydi — hangi sayfadan kac kayit alindi, hangi sutun bulunamadi */
@@ -11715,6 +12038,25 @@ function evOnizlemeGoster(){
          'border:1px solid var(--border);border-radius:7px;font-size:0.73rem;' +
          'white-space:pre-wrap;line-height:1.5;">' +
          _evBekleyen.log.map(evEsc).join('\n') + '</pre></details>';
+  }
+
+  /* Elle duzenlenmis kayitlar: varsayilan olarak Excel tarihleri YAZILMAZ */
+  var elleU = coz.ucaklar.filter(function(u){ return EVU[u.reg] && EVU[u.reg].elle; }).length;
+  var elleF = _evBekleyen.firmalar.filter(function(f){
+    var m = EVF[evFirmaAnahtar(f.kod, f.ad)] || evFirmaBul(f.kod, f.ad);
+    return m && m.elle;
+  }).length;
+  if(elleU + elleF){
+    h += '<label style="display:flex;align-items:flex-start;gap:8px;margin-top:11px;' +
+         'padding:9px 12px;background:var(--surface2);border:1px solid var(--border);' +
+         'border-radius:7px;font-size:0.79rem;cursor:pointer;">' +
+         '<input type="checkbox" id="ev-elle-ez" style="accent-color:var(--accent);' +
+         'margin-top:2px;cursor:pointer;">' +
+         '<span><b>' + (elleU + elleF) + ' kayıt elle düzenlenmiş</b> ' +
+         '(' + elleU + ' uçak, ' + elleF + ' firma). Bu kayıtların tarihleri ' +
+         '<b>varsayılan olarak korunur</b>, Excel üzerine yazmaz.' +
+         '<br><span style="color:var(--muted);">İşaretlersen Excel\'deki tarihler ' +
+         'elle girdiklerinin de üzerine yazılır.</span></span></label>';
   }
 
   h += '<div style="display:flex;gap:8px;margin-top:10px;">' +
@@ -11733,12 +12075,28 @@ function evIptal(){
   evDurumYaz('');
 }
 
+/* Elle duzenlenmis kayitlarin tarihleri Excel'den EZILSIN mi?
+   Varsayilan HAYIR — onizlemedeki kutucuktan acilabilir.            */
+function evElleEzilsinMi(){
+  var k = document.getElementById('ev-elle-ez');
+  return !!(k && k.checked);
+}
+/* Bir alanin yeni degeri: elle korunan kayitta eski deger kalir */
+function evAlanSec(yeniDeger, eskiKayit, alanAdi, korunuyor){
+  var eski = eskiKayit ? (eskiKayit[alanAdi] || '') : '';
+  if(korunuyor && eski) return eski;        /* elle girilmis, dokunma */
+  return yeniDeger || eski;                 /* yeni bossa eskiyi koru */
+}
+
 function evOnayla(){
   if(!_evBekleyen) return;
-  var yeniU = 0, guncelU = 0, yeniF = 0, guncelF = 0;
+  var yeniU = 0, guncelU = 0, yeniF = 0, guncelF = 0, korunan = 0;
+  var elleEz = evElleEzilsinMi();
   (_evBekleyen.cozulmus || []).forEach(function(u){
     var v = EVU[u.reg];
     if(v){ guncelU++; } else { yeniU++; }
+    var korusun = !elleEz && !!(v && v.elle);
+    if(korusun) korunan++;
     EVU[u.reg] = {
       reg:u.reg, ulke:u.ulke, uretici:u.uretici, tipAd:u.tipAd, model:u.model,
       tamTip:u.tamTip, icao:u.icao, seri:u.seri,
@@ -11746,11 +12104,13 @@ function evOnayla(){
       mtow:u.mtow, koltuk:u.koltuk,
       /* Tarih alanlari: yeni dosyada o sutun yoksa ESKI deger korunur.
          (Sadece AW iceren bir dosya yuklenince sigorta silinmesin.)    */
-      aw:       u.aw       || (v && v.aw       ? v.aw       : ''),
-      sigorta3: u.sigorta3 || (v && v.sigorta3 ? v.sigorta3 : ''),
+      aw:       evAlanSec(u.aw,       v, 'aw',       korusun),
+      sigorta3: evAlanSec(u.sigorta3, v, 'sigorta3', korusun),
       /* elle girilen alanlar korunur */
       not: v && v.not ? v.not : '',
       elle: v && v.elle ? v.elle : false,
+      /* SHGM surecinde mi — dosyadaki gri disli ikonundan gelir */
+      surec: !!u.surec,
       guncelleme: new Date().toISOString().slice(0,10)
     };
   });
@@ -11771,10 +12131,20 @@ function evOnayla(){
     }
     if(EVF[a]) guncelF++; else yeniF++;
     var v = EVF[a];
+    var fKorusun = !elleEz && !!(v && v.elle);
+    if(fKorusun) korunan++;
     EVF[a] = {
       kod:f.kod, ad:f.ad, uyruk:f.uyruk,
-      lisans:f.lisans, otorite:f.otorite, anlasma:f.anlasma, sigorta:f.sigorta,
+      /* Tarih alanlari: yeni dosyada o sutun BOS gelirse ESKI deger korunur.
+         (Yalnizca ruhsat iceren bir dosya yuklenince HMMS silinmesin.)
+         Ucak tarafinda da ayni kural isliyor.                          */
+      lisans:  evAlanSec(f.lisans,  v, 'lisans',  fKorusun),
+      otorite: evAlanSec(f.otorite, v, 'otorite', fKorusun),
+      anlasma: evAlanSec(f.anlasma, v, 'anlasma', fKorusun),
+      sigorta: evAlanSec(f.sigorta, v, 'sigorta', fKorusun),
       not: v && v.not ? v.not : '',
+      elle: v && v.elle ? v.elle : false,
+      surec: !!f.surec,
       guncelleme: new Date().toISOString().slice(0,10)
     };
   });
@@ -11783,6 +12153,7 @@ function evOnayla(){
   evRender();
   evDurumYaz('✅ Kaydedildi — uçak: ' + yeniU + ' yeni / ' + guncelU + ' güncellendi · ' +
              'firma: ' + yeniF + ' yeni / ' + guncelF + ' güncellendi' +
+             (korunan ? ' · ' + korunan + ' elle düzenlenmiş kayıt korundu' : '') +
              (temizF ? ' · ' + temizF + ' adsız eski kayıt silindi' : '') + '.', 'var(--success)');
 }
 
@@ -11993,6 +12364,9 @@ function evKayitKaydet(anahtar, firmaMi, alanlar){
     if(!o.kod && !o.ad){ alert('Firma kodu ya da adı gerekli.'); return; }
     var ya = evFirmaAnahtar(o.kod, o.ad);
     if(anahtar && anahtar !== ya) delete EVF[anahtar];
+    /* Elle duzenlendi: sonraki Excel aktarimlari bu kaydin tarihlerini
+       varsayilan olarak EZMEZ (bkz. evOnayla / ev-elle-ez secenegi).  */
+    o.elle = true;
     o.guncelleme = new Date().toISOString().slice(0,10);
     EVF[ya] = o;
   } else {
@@ -14369,7 +14743,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '8.3.0';
+const APP_SURUM = '8.4.1';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
