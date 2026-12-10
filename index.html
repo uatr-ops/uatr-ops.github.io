@@ -3402,7 +3402,16 @@ function renderCalendar(){
     vardiyalar.forEach(v=>{
       const p=P.find(x=>x.id===v.personelId);const pK=p?ks(p):'?';
       const calSc=shiftColor(v.baslangic,v.bitis);
-      inner+=`<div class="cal-item" style="background:${calSc.bg};color:${calSc.fg};border:1px solid ${calSc.border};font-family:'Noto Sans Mono',monospace;font-size:0.82rem;font-weight:700;letter-spacing:0.2px;padding:2px 5px;border-radius:3px;">${pK} ${v.baslangic||''}-${v.bitis||''}</div>`;
+      /* Fazla mesai varsa vardiyanin yaninda ayni kehribar sembol */
+      let fmRozet='';
+      if(v.fm && v.fm.bas && v.fm.bit){
+        const _dk=(typeof fmDakika==='function')?fmDakika(v.fm):0;
+        const _ip='Fazla mesai: '+v.fm.bas+'–'+v.fm.bit+
+                  (_dk?' ('+((typeof fmSaatYaz==='function')?fmSaatYaz(_dk):_dk+' dk')+')':'')+
+                  (v.fm.not?'\n'+v.fm.not:'');
+        fmRozet=` <span style="background:#b45309;color:#fffbeb;border-radius:3px;padding:0 3px;font-size:0.72rem;cursor:help;" title="${_ip.replace(/"/g,'&quot;')}">⏱${v.fm.bas}-${v.fm.bit}</span>`;
+      }
+      inner+=`<div class="cal-item" style="background:${calSc.bg};color:${calSc.fg};border:1px solid ${calSc.border};font-family:'Noto Sans Mono',monospace;font-size:0.82rem;font-weight:700;letter-spacing:0.2px;padding:2px 5px;border-radius:3px;">${pK} ${v.baslangic||''}-${v.bitis||''}${fmRozet}</div>`;
     });
     durumlar.forEach(v=>{
       const p=P.find(x=>x.id===v.personelId);const pK=p?ks(p):'?';
@@ -3744,12 +3753,20 @@ function renderRoster(){
       return;
     }
     let fits=false;
+    /* Vardiya ya da FAZLA MESAI araligi ucusu kapsiyorsa uyari yok.
+       Fazla mesai zaten "vardiya disinda calisildi" demektir; uyari
+       ucgeni yerine saat sembolu gosterilir.                         */
     gvBugun.forEach(v=>{
-      const vb=s2m(v.baslangic),vt=s2m(v.bitis);
-      const vtAdj=vt<=vb?vt+1440:vt;
-      const ub=bas<0?bas+1440:bas;
-      const ut=bit<ub?bit+1440:bit;
-      if(ub>=vb&&ut<=(vtAdj+30))fits=true;
+      const araliklar=[{b:v.baslangic,t:v.bitis}];
+      if(v.fm && v.fm.bas && v.fm.bit) araliklar.push({b:v.fm.bas,t:v.fm.bit});
+      araliklar.forEach(ar=>{
+        if(!ar.b||!ar.t) return;
+        const vb=s2m(ar.b),vt=s2m(ar.t);
+        const vtAdj=vt<=vb?vt+1440:vt;
+        const ub=bas<0?bas+1440:bas;
+        const ut=bit<ub?bit+1440:bit;
+        if(ub>=vb&&ut<=(vtAdj+30))fits=true;
+      });
     });
     if(!fits){
       const prev=warnMap[warnKey]||'';
@@ -3866,6 +3883,16 @@ function renderRoster(){
             const techArrow=isTech?'<span style="font-size:0.55rem;line-height:1;display:flex;flex-direction:column;margin-left:1px;color:var(--warning)"><span>↓</span><span>↑</span></span>':'';
             cellContent+=`<span class="rcell-ucus-icon" style="font-size:0.78rem;font-weight:700;color:${tipColor};cursor:default;letter-spacing:0;display:flex;align-items:center;gap:1px;">✈<span style="font-size:0.65rem;">${tipSym}</span>${techArrow}${erteTarihLabel}${koordineLabel}</span>`;
           });
+        }
+        /* FAZLA MESAI SEMBOLU — uyari ucgeninden ayri renkte (kehribar) */
+        const fmKaydi=dv.find(v=>v.fm&&v.fm.bas&&v.fm.bit);
+        if(fmKaydi){
+          const fmS=fmKaydi.fm;
+          const fmDk=(typeof fmDakika==='function')?fmDakika(fmS):0;
+          const fmIp='Fazla mesai: '+fmS.bas+'–'+fmS.bit+
+                     (fmDk?' ('+((typeof fmSaatYaz==='function')?fmSaatYaz(fmDk):fmDk+' dk')+')':'')+
+                     (fmS.not?'\n'+fmS.not:'');
+          cellContent+=`<span style="font-size:0.66rem;letter-spacing:0;cursor:help;background:#b45309;color:#fffbeb;border-radius:3px;padding:0 3px;font-weight:700;" title="${fmIp.replace(/"/g,'&quot;')}">⏱</span>`;
         }
         if(isWarn){
           const warnMsg=warnMap[p.id+'_'+ds]||'Uyarı';
@@ -5680,7 +5707,10 @@ function ucakGuncelleHepsi(){
   }
   closeModal('ucak-edit-modal'); // Her durumda kapat
   try{
-    renderUcakTable();renderRoster();renderDashboard();
+    /* TAKVIM de yeniden cizilmeli: eskiden yalnizca ucus tablosu, roster
+       ve pano tazeleniyordu. Takvimdeki ucus satiri eski atamayi
+       gostermeye devam ediyor, degisiklik yapilmamis gibi gorunuyordu. */
+    renderUcakTable();renderRoster();renderDashboard();renderCalendar();
     if(rosterUyarilar.length) rosterUcusUyariGoster(rosterUyarilar);
     else toast('Uçuş güncellendi','success');
   } catch(e){
@@ -9757,6 +9787,27 @@ function tkEvrakBitis(uatr, t){
 /* Bir evrak, UCUS gunune (artı yenileme payına) kadar gecerli mi?
    Bugune bakmak yetmez: 19 Aralik'ta biten HMMS bugun gecerli gorunur
    ama 2 Ocak ucusunda gecersizdir.                                    */
+/* ==================== TEK TARIH KAYNAGI ====================
+   Bir evragin GECERLI bitis tarihi tek bir yerden okunur: once
+   PERMISSION penceresinde ELLE girilen deger (pm.tarihler), yoksa
+   firma/ucak kaydindaki deger. A/C DOCS zaten boyle okuyordu; firma
+   asamasi ise dogrudan kayda bakiyordu. Ikisi farkli tarih gorunce
+   bir hucre yesil otekisi kirmizi kaliyordu.                        */
+var PM_ALAN_KOD = {
+  'firma.lisans':'ruhsat', 'firma.otorite':'yetki', 'firma.anlasma':'anlasma',
+  'firma.sigorta':'hmms',  'ucak.aw':'aw',          'ucak.sigorta3':'sigorta'
+};
+function pmGecerliTarih(uatr, alanYolu){
+  var kod = PM_ALAN_KOD[alanYolu];
+  var t = kod ? PERMI_TARIH.find(function(x){ return x.kod === kod; }) : null;
+  if(t && typeof tkEvrakBitis === 'function') return tkEvrakBitis(uatr, t) || '';
+  return '';
+}
+/* Alan yolundan okuyup ucusa yetip yetmedigini soyler */
+function pmAlanYeter(uatr, alanYolu){
+  return pmTarihUcusaYeter(uatr, pmGecerliTarih(uatr, alanYolu));
+}
+
 function pmTarihUcusaYeter(uatr, iso){
   if(!iso) return false;
   var k = tkKayitAl(uatr);
@@ -9780,16 +9831,16 @@ function pmAsamaTamamMi(uatr, kod){
   var airtaxi = (pm.opTipi === 'airtaxi');
   if(kod === 'firma'){
     if(!firma) return false;
-    if(!pmTarihUcusaYeter(uatr, firma.lisans)) return false;
+    if(!pmAlanYeter(uatr, 'firma.lisans')) return false;
     if(airtaxi){
-      if(!pmTarihUcusaYeter(uatr, firma.otorite)) return false;
-      if(!pmTarihUcusaYeter(uatr, firma.anlasma)) return false;
-    } else if(firma.otorite && !pmTarihUcusaYeter(uatr, firma.otorite)) return false;
+      if(!pmAlanYeter(uatr, 'firma.otorite')) return false;
+      if(!pmAlanYeter(uatr, 'firma.anlasma')) return false;
+    } else if(pmGecerliTarih(uatr,'firma.otorite') && !pmAlanYeter(uatr, 'firma.otorite')) return false;
     return true;
   }
-  if(kod === 'hmms')   return !!(firma && pmTarihUcusaYeter(uatr, firma.sigorta));
-  if(kod === 'kuyruk') return !!(ucak  && pmTarihUcusaYeter(uatr, ucak.aw));
-  if(kod === 'thirdp') return !!(ucak  && pmTarihUcusaYeter(uatr, ucak.sigorta3));
+  if(kod === 'hmms')   return !!(firma && pmAlanYeter(uatr, 'firma.sigorta'));
+  if(kod === 'kuyruk') return !!(ucak  && pmAlanYeter(uatr, 'ucak.aw'));
+  if(kod === 'thirdp') return !!(ucak  && pmAlanYeter(uatr, 'ucak.sigorta3'));
   return false;
 }
 
@@ -9859,8 +9910,9 @@ function pmPermiKarar(uatr){
   var hmmsUyari = '';
   if(pmHmmsGerekli(uatr, pm)){
     var dH = pmAsamaDurum(pm, 'hmms');
-    var hmmsVar     = !!(firma && firma.sigorta);                       /* daha once alinmis */
-    var hmmsTarihOk = !!(firma && pmTarihUcusaYeter(uatr, firma.sigorta));
+    var hmmsIso     = pmGecerliTarih(uatr, 'firma.sigorta');
+    var hmmsVar     = !!hmmsIso;                                        /* daha once alinmis */
+    var hmmsTarihOk = !!(firma && pmTarihUcusaYeter(uatr, hmmsIso));
     /* Kutucuk "Onaylandi" ise tamam sayilir; ama KAYITLI bir tarih varsa ve
        ucusa yetmiyorsa kutucuga bakilmaz, yenileme gerekir.            */
     var hmmsTamam = (pmAsamaOk(pm,'hmms') || hmmsTarihOk) && !(hmmsVar && !hmmsTarihOk);
@@ -9897,8 +9949,8 @@ function pmPermiKarar(uatr){
   var sVar = !!(ucak && ucak.sigorta3);        /* 3. sahis sigorta daha once alinmis */
   var kOk = pmAsamaTamamMi(uatr, 'kuyruk'), sOk = pmAsamaTamamMi(uatr, 'thirdp');
   /* Kayitli tarih ucusa yetmiyorsa kutucuk isaretli olsa da yenileme gerekir */
-  if(kVar && !pmTarihUcusaYeter(uatr, ucak.aw))       kOk = false;
-  if(sVar && !pmTarihUcusaYeter(uatr, ucak.sigorta3)) sOk = false;
+  if(kVar && !pmAlanYeter(uatr, 'ucak.aw'))       kOk = false;
+  if(sVar && !pmAlanYeter(uatr, 'ucak.sigorta3')) sOk = false;
   if(!kOk || !sOk){
     if((!kOk && dK === 'basvuruldu') || (!sOk && dS === 'basvuruldu')){
       var adB = [];
@@ -9916,7 +9968,8 @@ function pmPermiKarar(uatr){
       var sigEv = (ev['INS'] && ev['INS'] !== 'yok') ? ev['INS'] : dS;
       if(!kOk && !sOk && kVar && sVar){
         pmPermiKarar.seviye = 'kirmizi';
-        return 'AW VE 3. SAHIS BITIYOR — ONCE 3. SAHIS SIGORTA BASVUR, ' +
+        return 'AW VE 3. SAHIS ' + tkBitFiil(ucak.sigorta3) +
+               ' — ONCE 3. SAHIS SIGORTA BASVUR, ' +
                'ONAYINDAN SONRA AW GUNCELLEME: ' +
                pmYenilemeMetni('3. SAHIS SIGORTA', ucak.sigorta3, sigEv);
       }
@@ -10092,7 +10145,7 @@ function tkAcDocsKarar(uatr){
   if(kritik.length){
     kritik.sort(function(a,b){ return (a.taraf==='firma'?0:1) - (b.taraf==='firma'?0:1); });
     var c = kritik[0];
-    var fiil = c.gecmis ? 'BITMIS' : 'BITIYOR';
+    var fiil = tkBitFiil(c.iso);
     return { yazi: c.ad + ' ' + tkEvGunAyEkli(c.iso) + ' ' + fiil +
                    (kritik.length > 1 ? ' (+' + (kritik.length-1) + ')' : ''),
              ipucu: ipucu, renk: (c.taraf === 'firma') ? KIRMIZI : TURUNCU };
@@ -10108,7 +10161,8 @@ function tkAcDocsKarar(uatr){
   if(dar.length){
     dar.sort(function(a,b){ return a.fark - b.fark; });
     var d = dar[0];
-    return { yazi: d.ad + ' ' + tkEvGunAyEkli(d.iso) + ' BITIYOR (uçuştan ' + d.fark + ' gün sonra)',
+    return { yazi: d.ad + ' ' + tkEvGunAyEkli(d.iso) + ' ' + tkBitFiil(d.iso) +
+                   ' (uçuştan ' + d.fark + ' gün sonra)',
              ipucu: ipucu, renk: KEHRIBAR };
   }
   /* 4) Her sey yolunda */
@@ -10727,13 +10781,22 @@ function pmFirmaEksikleri(uatr){
   if(!f) return ['FIRMA KAYDI YOK'];
   var airtaxi = (pm.opTipi === 'airtaxi');
   var eksik = [];
-  function bak(deger, ad, gerekli){
+  function bak(yol, ad, gerekli){
+    var deger = pmGecerliTarih(uatr, yol);
     if(!deger){ if(gerekli) eksik.push(ad + ' TARIHI YOK'); return; }
-    if(!pmTarihUcusaYeter(uatr, deger)) eksik.push(ad + ' ' + tkEvGunAyEkli(deger) + ' BITIYOR');
+    if(!pmTarihUcusaYeter(uatr, deger)){
+      /* Tarih BUGUNE gore ileride ama UCUSA yetmiyorsa kafa karistirici
+         olur ("111 gun var" ama kirmizi). Karsilastirma acikca yazilir. */
+      var k2  = tkKayitAl(uatr);
+      var gun2 = k2._depISO || k2._arrISO || '';
+      var ileri = !tkGecmisMi(deger) && gun2 && deger < gun2;
+      eksik.push(ad + ' ' + tkEvGunAyEkli(deger) + ' ' + tkBitFiil(deger) +
+                 (ileri ? ' — UCUS ' + tkEvGunAy(gun2) + ', EVRAK ONCE BITIYOR' : ''));
+    }
   }
-  bak(f.lisans,  'RUHSAT',  true);
-  bak(f.otorite, 'YETKI',   true);
-  bak(f.anlasma, 'ANLASMA', airtaxi);     /* SGHA yalniz Air Taxi'de zorunlu */
+  bak('firma.lisans',  'RUHSAT',  true);
+  bak('firma.otorite', 'YETKI',   true);
+  bak('firma.anlasma', 'ANLASMA', airtaxi);   /* SGHA yalniz Air Taxi'de zorunlu */
   return eksik;
 }
 
@@ -10791,15 +10854,24 @@ function pmHmmsGerekli(uatr, pm){
   return !!(f && f.sigorta);
 }
 
+/* Evrak tarihi GECMIS mi?  Gectiyse "BITTI", gecmediyse "BITIYOR".
+   OMCL'deki butun evrak/uyari metinleri bu fiili kullanir.          */
+function tkGecmisMi(iso){
+  var bugun = (typeof todayStr === 'function') ? todayStr() : '';
+  return !!(bugun && iso && String(iso).slice(0,10) < bugun);
+}
+function tkBitFiil(iso){ return tkGecmisMi(iso) ? 'BITTI' : 'BITIYOR'; }
+
 /* Yenileme uyarisi — evrak hangi asamadaysa o metin yazilir.
    Basvuru bitiş gununde yapildigi icin "simdi basvur" denmez.      */
 function pmYenilemeMetni(ad, iso, durum){
   var t = (typeof tkEvGunAyEkli === 'function') ? tkEvGunAyEkli(iso) : String(iso);
   var d = (typeof tkDurumNrm === 'function') ? tkDurumNrm(durum) : String(durum||'yok');
-  if(d === 'istendi')    return ad + ' ' + t + ' BITIYOR EVRAK ISTENDI';
-  if(d === 'geldi')      return ad + ' ' + t + ' BITIYOR, GUNCEL ' + ad + ' GELDI ' + t + ' BASVUR';
-  if(d === 'basvuruldu') return ad + ' ' + t + ' BITIYOR YENI ' + ad + ' GELDI BASVURULDU TAKIP ET';
-  return ad + ' ' + t + ' BITIYOR ISTE';
+  var f = tkBitFiil(iso);
+  if(d === 'istendi')    return ad + ' ' + t + ' ' + f + ' EVRAK ISTENDI';
+  if(d === 'geldi')      return ad + ' ' + t + ' ' + f + ', GUNCEL ' + ad + ' GELDI ' + t + ' BASVUR';
+  if(d === 'basvuruldu') return ad + ' ' + t + ' ' + f + ' YENI ' + ad + ' GELDI BASVURULDU TAKIP ET';
+  return ad + ' ' + t + ' ' + f + ' ISTE';
 }
 
 /* ==================== OTOMASYON KAYDI / PERMI MATRISI ====================
@@ -15461,7 +15533,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '8.8.0';
+const APP_SURUM = '8.9.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
