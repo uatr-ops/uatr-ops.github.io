@@ -9342,9 +9342,30 @@ function pmKararUret(uatr){
    Israil: yolculu olsun olmasin HER ucusta gerekli.
    Gerekli oldugunda yolcularin PASAPORT KOPYALARI da istenir.          */
 var DIS_ISLERI_ULKE = [
-  { on:'HL', ad:'LIBYA',  ferryMuaf:true  },   /* HLLT, HLLB ... */
-  { on:'LL', ad:'ISRAIL', ferryMuaf:false }    /* LLBG, LLSD ... */
+  { on:'HL', ad:'LIBYA',  ferryMuaf:true,  ustUcusMuaf:false },  /* HLLT, HLLB ... */
+  /* ISRAIL: ust ucuslarda tescil ICAO uyesi bir ulkeye aitse permi
+     istenmez — ucus planina amac yazilmasi yeterlidir (SHGM F4a).   */
+  { on:'LL', ad:'ISRAIL', ferryMuaf:false, ustUcusMuaf:true  }    /* LLBG, LLSD ... */
 ];
+
+/* ---- ICAO uyeligi ----
+   Chicago Sozlesmesi'nin 193 taraf devleti var; Liechtenstein disinda
+   butun BM uyeleri dahil. Pratikte karsilasilan tescillerin tamami uye
+   sayilir. Asagidaki liste yalnizca bilinen istisnalari tutar; ayirt
+   edilemeyen durumlar (Tayvan B- tescili Cin ile ayni oneki kullanir)
+   icin PERMISSION penceresindeki "Münferit permi gerekli" kutucugu
+   elle isaretlenerek permi zorlanabilir.                              */
+var ICAO_DISI_TESCIL = [
+  { ulke:'Kosova', kalip:/^Z6/ }
+];
+function tescilIcaoUyesiMi(reg){
+  var r = String(reg||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(!r) return true;
+  for(var i=0;i<ICAO_DISI_TESCIL.length;i++){
+    if(ICAO_DISI_TESCIL[i].kalip.test(r)) return false;
+  }
+  return true;
+}
 
 function disIsleriUlkesi(icao){
   var k = String(icao || '').toUpperCase().replace(/[^A-Z0-9]/g,'');
@@ -9357,13 +9378,24 @@ function disIsleriUlkesi(icao){
 
 /* Kaydin bacaklarina bakar: { gerek, ulke, ferry } */
 function disIsleriPermi(uatr){
-  var sonuc = { gerek:false, ulkeler:[], ferry:false };
+  var sonuc = { gerek:false, ulkeler:[], ferry:false, ustMuaf:[] };
   if(typeof U === 'undefined' || !U) return sonuc;
+  var ustUcus = (typeof pmOverflightMi === 'function') && pmOverflightMi(uatr);
+  var k = (typeof tkKayitAl === 'function') ? tkKayitAl(uatr) : null;
+  var icaoUye = (typeof tescilIcaoUyesiMi === 'function')
+                ? tescilIcaoUyesiMi(k && k.reg) : true;
   U.forEach(function(x){
     if(String(x.uatr||'') !== String(uatr)) return;
     [x._from, x._to].forEach(function(mey){
       var u = disIsleriUlkesi(mey);
       if(!u) return;
+      /* UST UCUS MUAFIYETI (SHGM F4a): Israil'e/den ust ucuslarda tescil
+         ICAO uyesi bir ulkeye aitse permi istenmez; ucus planina ucus
+         amaci yazilmasi yeterlidir.                                   */
+      if(u.ustUcusMuaf && ustUcus && icaoUye){
+        if(sonuc.ustMuaf.indexOf(u.ad) < 0) sonuc.ustMuaf.push(u.ad);
+        return;
+      }
       /* Ferry = yolcu sayisi sifir. Libya'da ferry izne tabi degil. */
       var yolcusuz = (x.pax === 0);
       if(u.ferryMuaf && yolcusuz){ sonuc.ferry = true; return; }
@@ -9372,6 +9404,17 @@ function disIsleriPermi(uatr){
     });
   });
   return sonuc;
+}
+
+/* Ust ucus permi karari — ICAO uyesi tescilde Israil ust ucusu muaf */
+function pmUstUcusPermi(uatr){
+  var pm = (typeof pmAl === 'function') ? pmAl(uatr) : null;
+  if(pm && pmAsamaOk(pm, 'overflight')) return { gerek:false, sebep:'onayli' };
+  var di = disIsleriPermi(uatr);
+  if(di.gerek) return { gerek:true, sebep:'disisleri' };
+  /* Yalnizca muaf ulke varsa permi gerekmez */
+  if(di.ustMuaf.length) return { gerek:false, sebep:'icaomuaf', ulkeler:di.ustMuaf };
+  return { gerek:true, sebep:'tescil' };
 }
 
 /* ==================== EVRAK BITIS UYARISI ====================
@@ -9484,7 +9527,13 @@ function pmAsamaTamamMi(uatr, kod){
   return false;
 }
 
+/* pmPermiKarar metni dondurur; rengi belirleyen SIDDET bilgisini
+   fonksiyonun kendi ozelligine yazar (pmPermiKarar.seviye). Cagirdiktan
+   hemen sonra okunur — arada baska cagri olmaz.                        */
 function pmPermiKarar(uatr){
+  /* Varsayilan KIRMIZI: siddeti acikca belirlenmemis her donus guvenli
+     tarafta kalsin diye engel sayilir. */
+  pmPermiKarar.seviye = 'kirmizi';
   var k  = tkKayitAl(uatr);
   var pm = pmAl(uatr);
   var ev = pm.evraklar || {};
@@ -9492,9 +9541,22 @@ function pmPermiKarar(uatr){
 
   /* ---- OVERFLIGHT: zincir isletilmez ---- */
   if(pmOverflightMi(uatr)){
-    if(pmAsamaOk(pm,'overflight')) return 'OVERFLIGHT PERMI OK';
+    if(pmAsamaOk(pm,'overflight')){ pmPermiKarar.seviye = 'yesil';
+                                    return 'OVERFLIGHT PERMI OK'; }
+    var uu = (typeof pmUstUcusPermi === 'function')
+             ? pmUstUcusPermi(uatr) : { gerek:true, sebep:'tescil' };
+    /* ICAO uyesi tescille Israil ust ucusu: permi istenmez, ucus planina
+       ucus amaci (PRIVATE / BUSINESS / FERRY) yazilmasi yeterli.       */
+    if(!uu.gerek && uu.sebep === 'icaomuaf'){
+      pmPermiKarar.seviye = 'yesil';
+      return (uu.ulkeler || []).join(', ') +
+             ' UST UCUSU — PERMI GEREKMIYOR, UCUS PLANINA AMAC YAZ';
+    }
     var yerO = (typeof omPermiYeri === 'function') ? omPermiYeri(k.reg || '') : null;
-    return 'OVERFLIGHT PERMI ALINACAK' + (yerO ? ' — ' + yerO.yer + ' tescili' : '');
+    var ekO  = (uu.sebep === 'disisleri')
+               ? ' — DIS ISLERI PERMISI DE GEREKLI'
+               : (yerO ? ' — ' + yerO.yer + ' tescili' : '');
+    return 'OVERFLIGHT PERMI ALINACAK' + ekO;
   }
 
   var ucak  = (typeof evUcakBul === 'function') ? evUcakBul(k.reg || '') : null;
@@ -9509,9 +9571,16 @@ function pmPermiKarar(uatr){
     return 'FIRMA BASVURULACAK EVRAKLAR BEKLENIYOR';
   }
 
-  /* ---- 2) HMMS (yalniz Air Taxi, ya da gecmiste yapilmis PVT) ---- */
-  var hmmsGerek = airtaxi || !!(firma && firma.sigorta);
-  if(hmmsGerek){
+  /* ---- 2) HMMS — FIRMA sigortasi (ucagin 3. sahis sigortasi degil) ----
+     Air Taxi firmada her zaman gerekli; PVT firmada yalniz daha once HMMS
+     kaydi girilmisse. Tescille ilgisi YOKTUR.
+
+     HMMS bitmis olmasi tek basina ucusu durdurmaz: kuyruk ve 3. sahis
+     guncelse DIS HAT ucusu yapilabilir. Ancak PERMI gereken ucuslarda
+     (ichat yolculu, Libya, Israil, munferit, permili ust ucus) HMMS sarttir
+     — permi alinamaz. Bu yuzden uyari iki siddette verilir.            */
+  var hmmsUyari = '';
+  if(pmHmmsGerekli(uatr, pm)){
     var dH = pmAsamaDurum(pm, 'hmms');
     var hmmsVar     = !!(firma && firma.sigorta);                       /* daha once alinmis */
     var hmmsTarihOk = !!(firma && pmTarihUcusaYeter(uatr, firma.sigorta));
@@ -9519,11 +9588,28 @@ function pmPermiKarar(uatr){
        ucusa yetmiyorsa kutucuga bakilmaz, yenileme gerekir.            */
     var hmmsTamam = (pmAsamaOk(pm,'hmms') || hmmsTarihOk) && !(hmmsVar && !hmmsTarihOk);
     if(!hmmsTamam){
-      if(dH === 'basvuruldu') return 'HMMS BASVURULDU';
-      /* Tarihi var ama ucusa yetmiyor -> YENILEME; hic yoksa ILK BASVURU */
-      if(hmmsVar) return evGeldiMi(ev['INS']) ? 'HMMS BASVURULACAK' : 'HMMS GELINCE GUNCELLENEK';
-      if(dH === 'geldi' || evGeldiMi(ev['INS'])) return 'SIGORTA GELDI, HMMS BASVUR';
-      return 'FIRMA OK, HMMS BASVURULACAK';
+      var evH = pm.evraklar['HMMS'];
+      if(hmmsVar){
+        /* Kayitli HMMS var, ucusa yetmiyor -> YENILEME.
+           Basvuru bitiş gununde yapildigi icin metin evrak asamasina gore
+           degisir: ISTE / EVRAK ISTENDI / GELDI BASVUR / BASVURULDU TAKIP ET */
+        hmmsUyari = pmYenilemeMetni('HMMS', firma.sigorta,
+                      (evH && evH !== 'yok') ? evH : dH);
+      } else if(dH === 'basvuruldu' || tkDurumNrm(evH) === 'basvuruldu'){
+        hmmsUyari = 'HMMS BASVURULDU';
+      } else if(evGeldiMi(evH) || dH === 'geldi'){
+        hmmsUyari = 'HMMS EVRAGI GELDI, HMMS BASVUR';
+      } else if(tkDurumNrm(evH) === 'istendi'){
+        hmmsUyari = 'FIRMA OK, HMMS EVRAGI ISTENDI';
+      } else {
+        hmmsUyari = 'FIRMA OK, HMMS BASVURULACAK';
+      }
+      /* Permi gereken ucusta zincir burada durur — kirmizi */
+      if(pmPermiGerekenUcus(uatr)){
+        pmPermiKarar.seviye = 'kirmizi';
+        return hmmsUyari + ' — PERMI ALINAMAZ';
+      }
+      /* Permi gerekmiyorsa zincir devam eder; uyari sona turuncu eklenir */
     }
   }
 
@@ -9543,15 +9629,28 @@ function pmPermiKarar(uatr){
       if(!sOk) adB.push('SIGORTA');
       return adB.join(' ve ') + ' BASVURULDU';
     }
-    /* Kaydi olan ama tarihi ucusa yetmeyen -> YENILEME metni */
+    /* Kaydi olan ama tarihi ucusa yetmeyen -> YENILEME metni.
+       ONEMLI SIRA (SHGM C2c): AW ile 3. sahis sigortasi IKISI BIRDEN
+       bitmisse once 3. SAHIS SIGORTA basvurusu yapilir, onayindan sonra
+       AW guncelleme basvurusu. Ikisi de onaylaninca kuyruk yesile doner. */
     if((!kOk && kVar) || (!sOk && sVar)){
+      var awEv  = (ev['AW'] && ev['AW'] !== 'yok') ? ev['AW']
+                : ((ev['ARC'] && ev['ARC'] !== 'yok') ? ev['ARC'] : dK);
+      var sigEv = (ev['INS'] && ev['INS'] !== 'yok') ? ev['INS'] : dS;
+      if(!kOk && !sOk && kVar && sVar){
+        pmPermiKarar.seviye = 'kirmizi';
+        return 'AW VE 3. SAHIS BITIYOR — ONCE 3. SAHIS SIGORTA BASVUR, ' +
+               'ONAYINDAN SONRA AW GUNCELLEME: ' +
+               pmYenilemeMetni('3. SAHIS SIGORTA', ucak.sigorta3, sigEv);
+      }
       var pr = [];
       if(!kOk) pr.push(kVar
-        ? ((evGeldiMi(ev['AW']) || evGeldiMi(ev['ARC'])) ? 'AW BASVURULACAK' : 'AW GELINCE GUNCELLENEK')
+        ? pmYenilemeMetni('AW', ucak.aw, awEv)
         : 'KUYRUK BASVURULACAK');
       if(!sOk) pr.push(sVar
-        ? (evGeldiMi(ev['INS']) ? 'SIGORTA BASVURULACAK' : 'SIGORTA GELINCE GUNCELLENEK')
+        ? pmYenilemeMetni('3. SAHIS SIGORTA', ucak.sigorta3, sigEv)
         : 'SIGORTA BASVURULACAK');
+      pmPermiKarar.seviye = 'kirmizi';
       return pr.join(' / ');
     }
     /* Hic kaydi yok -> ILK BASVURU zinciri */
@@ -9578,7 +9677,17 @@ function pmPermiKarar(uatr){
     else                 p.push('ICHAT FERRY UCUS YAPACAK, PERMI GEREKMIYOR ANCAK GUNCEL GENDEC KONTROL ET');
   }
   if(pm.permiGerek && !pmAsamaOk(pm,'permi')) p.push('MUNFERIT PERMI ALINACAK');
-  return p.length ? p.join(' / ') : 'OK';
+
+  if(p.length){ pmPermiKarar.seviye = 'kirmizi'; return p.join(' / '); }
+
+  /* Permi gerekmeyen ucusta HMMS uyarisi varsa: ucus yapilabilir,
+     uyari turuncu olarak gosterilir (SHGM notu).                      */
+  if(hmmsUyari){
+    pmPermiKarar.seviye = 'turuncu';
+    return 'DIS HAT UCUSU YAPILABILIR — ' + hmmsUyari;
+  }
+  pmPermiKarar.seviye = 'yesil';
+  return 'OK';
 }
 
 /* Kuyruk basvurusu icin gereken evraklarin hepsi elimizde mi? */
@@ -9596,13 +9705,20 @@ function pmPermiHucresi(uatr, alan){
   var elle = String((pm && pm.not) || '').trim();
   if(!elle) elle = (alan && alan.not ? String(alan.not).trim() : '');
   var oto = pmPermiKarar(uatr);
+  var sev = pmPermiKarar.seviye;          /* cagridan HEMEN sonra okunur */
   if(/^OK\b/i.test(elle)){
     var sade  = elle.replace(/[\s.,:;\-\/]*$/, '');
     var yalin = /^OK$/i.test(sade);
+    /* Elle yazilan OK notu yesile ceker; ama permi engeli varsa kirmizi kalir */
     return { yazi: oto ? (sade + (yalin ? ' ' : ' / ') + oto) : sade,
-             renk:{ bg:'#16a34a', fg:'#f0fdf4' } };
+             renk: (sev === 'kirmizi') ? { bg:'#dc2626', fg:'#fff1f0' }
+                                       : { bg:'#16a34a', fg:'#f0fdf4' } };
   }
-  return { yazi: elle ? (elle + ' / ' + oto) : oto, renk: pmKararRenk(oto) };
+  var PM_RENK = { yesil:{ bg:'#16a34a', fg:'#f0fdf4' },
+                  turuncu:{ bg:'#ea7317', fg:'#1f1300' },
+                  kirmizi:{ bg:'#dc2626', fg:'#fff1f0' } };
+  return { yazi: elle ? (elle + ' / ' + oto) : oto,
+           renk: PM_RENK[sev] || pmKararRenk(oto) };
 }
 
 /* ==================== A/C DOCS KARARI ====================
@@ -10058,8 +10174,61 @@ var EVRAK_TANIM = {
   SGHA:    { ad:'SGHA — Standard Ground Handling Agreement (Yer Hizmetleri Anlaşması)',
              kisa:'Sadece Firma Başvurusunda kullanılır. Kuyruk Başvurusu için gerekli değildir',
              sadeceFirma:true },
-  PASAPORT:{ ad:'Yolcu Pasaport Kopyaları', kisa:'Dış İşleri (Bakanlık) permisi gereken uçuşlarda tüm yolcuların pasaport kopyaları istenir.' }
+  PASAPORT:{ ad:'Yolcu Pasaport Kopyaları', kisa:'Dış İşleri (Bakanlık) permisi gereken uçuşlarda tüm yolcuların pasaport kopyaları istenir.' },
+  CAAINQ:  { ad:'CAA INQUIRY — tescil ülkesinin otoritesinden tescil sorgusu',
+             kisa:'ARC vermeyen ülkelerde ARC yerine. Çıktısı AW evrağının altına yüklenir',
+             dipnot:'CAAINQ' },
+  LOGBOOK: { ad:'Logbook / Maintenance Logbook — son bakım kaydı',
+             kisa:'ARC de INQUIRY de olmayan tescillerde, en son yapılan bakıma ait kayıt',
+             dipnot:'LOGBOOK' },
+  RVSM:    { ad:'RVSM — Reduced Vertical Separation Minimum onayı',
+             kisa:'Ops Spec yoksa istenir. RVSM ya da MEL yeterlidir', dipnot:'OPSPEC' },
+  MEL:     { ad:'MEL — Minimum Equipment List',
+             kisa:'Ops Spec yoksa istenir. RVSM ya da MEL yeterlidir', dipnot:'OPSPEC' },
+  DEKONT:  { ad:'Permi Ödeme Dekontu',
+             kisa:'Permi gerektiren tüm uçuşlarda zorunlu', dipnot:'PERMI' },
+  GENDEC:  { ad:'GENDEC — Genel Beyan (tüm bacaklar için)',
+             kisa:'Permi gerektiren tüm uçuşlarda, her bacak için ayrı', dipnot:'PERMI' },
+  /* HMMS ile INS AYNI SEY DEGILDIR:
+       HMMS -> Havayolu Mali Mesuliyet Sigortasi, FIRMAYA aittir
+       INS  -> 3. Sahis Mali Mesuliyet Sigortasi, UCAGA aittir        */
+  HMMS:    { ad:'Havayolu Mali Mesuliyet Sigortası (HMMS) — firma sigortası',
+             kisa:'Firmaya aittir, uçağa değil. Air Taxi firmalarda zorunlu; PVT ' +
+                  'firmalarda yalnızca daha önce HMMS kaydı girilmişse gerekli',
+             dipnot:'HMMS' }
 };
+
+/* ==================== TESCIL ULKESI ve ARC KURALI ====================
+   Avrupa ulkelerinin cogu ARC verir. Vermeyenlerde ARC yerine ne
+   istendigi ulkeye gore degisir:
+     FAAINQ  -> ABD (FAA tescil sorgusu)
+     RABINQ  -> Brezilya (ANAC tescil sorgusu)
+     CAAINQ  -> Meksika, Kanada (ulkenin CAA sorgusu)
+     CAAINQ_LOG -> Cin, G. Kore (CAA sorgusu varsa o, yoksa logbook)
+     LOGBOOK -> San Marino, Avustralya (son bakim kaydi)
+     AW      -> Man Adasi: ARC vermez, her seferinde YENI AW verir   */
+var TESCIL_ARC = [
+  { ulke:'ABD',          kalip:/^N\d/,              yerine:'FAAINQ' },
+  { ulke:'Brezilya',     kalip:/^P[PRSTU][A-Z0-9]/,  yerine:'RABINQ' },
+  { ulke:'Meksika',      kalip:/^X[ABC]/,            yerine:'CAAINQ' },
+  { ulke:'Kanada',       kalip:/^C[FGIG]/,           yerine:'CAAINQ' },
+  { ulke:'Çin',          kalip:/^B[0-9]/,            yerine:'CAAINQ_LOG' },
+  { ulke:'Güney Kore',   kalip:/^HL/,                yerine:'CAAINQ_LOG' },
+  { ulke:'San Marino',   kalip:/^T7/,                yerine:'LOGBOOK' },
+  { ulke:'Avustralya',   kalip:/^VH/,                yerine:'LOGBOOK' },
+  { ulke:'Man Adası',    kalip:/^M[A-Z]{4}$/,        yerine:'AW' }
+];
+
+/* Tescilin ARC kurali — ARC veren ulkelerde null doner */
+function tescilArcKurali(reg){
+  var r = String(reg||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(!r) return null;
+  for(var i=0;i<TESCIL_ARC.length;i++){
+    if(TESCIL_ARC[i].kalip.test(r)) return TESCIL_ARC[i];
+  }
+  return null;                                   /* ARC veren ulke */
+}
+function tescilArcVerirMi(reg){ return !tescilArcKurali(reg); }
 
 /* Dipnotlar — evrak satirinin altinda acilir */
 var EVRAK_DIPNOT = {
@@ -10125,19 +10294,19 @@ var UCAK_EVRAK = {
        N tescilde OPSPEC YOKTUR — yerine FAA'den LOA (LOA-2) gelir.
        T7 + PVT: GAAC degil GASA istenir.                              */
     /* N tescilde GAAC / GASA benzeri bir onay YOKTUR — yerini LOA alir. */
-    N:     ['AW','RABINQ','FAAINQ','REG','SEATMAP','NOISE','INS','LOA','LEASE','AUTH','FPDL','PASAPORT'],
-    OE:    ['AW','RABINQ','FAAINQ','ARC','REG','SEATMAP','NOISE','INS','OPSPEC','LEASE','AUTH','FPDL','GAAC','PASAPORT'],
-    T7:    ['AW','RABINQ','FAAINQ','REG','SEATMAP','NOISE','INS','OPSPEC','LEASE','AUTH','FPDL','GASA','PASAPORT'],
-    OTHER: ['AW','RABINQ','FAAINQ','ARC','REG','SEATMAP','NOISE','INS','OPSPEC','LEASE','AUTH','FPDL','GAAC','PASAPORT']
+    N:     ['AW','RABINQ','FAAINQ','CAAINQ','LOGBOOK','REG','SEATMAP','NOISE','HMMS','INS','LOA','RVSM','MEL','LEASE','AUTH','FPDL','PASAPORT','DEKONT','GENDEC'],
+    OE:    ['AW','RABINQ','FAAINQ','CAAINQ','LOGBOOK','ARC','REG','SEATMAP','NOISE','HMMS','INS','OPSPEC','RVSM','MEL','LEASE','AUTH','FPDL','GAAC','PASAPORT','DEKONT','GENDEC'],
+    T7:    ['AW','RABINQ','FAAINQ','CAAINQ','LOGBOOK','REG','SEATMAP','NOISE','HMMS','INS','OPSPEC','RVSM','MEL','LEASE','AUTH','FPDL','GASA','PASAPORT','DEKONT','GENDEC'],
+    OTHER: ['AW','RABINQ','FAAINQ','CAAINQ','LOGBOOK','ARC','REG','SEATMAP','NOISE','HMMS','INS','OPSPEC','RVSM','MEL','LEASE','AUTH','FPDL','GAAC','PASAPORT','DEKONT','GENDEC']
   },
   /* AIR TAXI: FPDL istenmez (yalniz PVT icin), SGHA eklenir.
      T7 + Air Taxi: GAAC gerekmez.                                     */
   airtaxi: {
     /* N tescilde GAAC / GASA YOKTUR. */
-    N:     ['AW','RABINQ','FAAINQ','REG','SEATMAP','NOISE','INS','LOA','LEASE','AUTH','SGHA','PASAPORT'],
-    OE:    ['AW','RABINQ','FAAINQ','ARC','REG','SEATMAP','NOISE','INS','OPSPEC','LEASE','AUTH','GAAC','SGHA','PASAPORT'],
-    T7:    ['AW','RABINQ','FAAINQ','REG','SEATMAP','NOISE','INS','OPSPEC','LEASE','AUTH','SGHA','PASAPORT'],
-    OTHER: ['AW','RABINQ','FAAINQ','ARC','REG','SEATMAP','NOISE','INS','OPSPEC','LEASE','AUTH','GAAC','SGHA','PASAPORT']
+    N:     ['AW','RABINQ','FAAINQ','CAAINQ','LOGBOOK','REG','SEATMAP','NOISE','HMMS','INS','LOA','RVSM','MEL','LEASE','AUTH','SGHA','PASAPORT','DEKONT','GENDEC'],
+    OE:    ['AW','RABINQ','FAAINQ','CAAINQ','LOGBOOK','ARC','REG','SEATMAP','NOISE','HMMS','INS','OPSPEC','RVSM','MEL','LEASE','AUTH','GAAC','SGHA','PASAPORT','DEKONT','GENDEC'],
+    T7:    ['AW','RABINQ','FAAINQ','CAAINQ','LOGBOOK','REG','SEATMAP','NOISE','HMMS','INS','OPSPEC','RVSM','MEL','LEASE','AUTH','SGHA','PASAPORT','DEKONT','GENDEC'],
+    OTHER: ['AW','RABINQ','FAAINQ','CAAINQ','LOGBOOK','ARC','REG','SEATMAP','NOISE','HMMS','INS','OPSPEC','RVSM','MEL','LEASE','AUTH','GAAC','SGHA','PASAPORT','DEKONT','GENDEC']
   }
 };
 
@@ -10216,21 +10385,95 @@ function pmKoltukSayisi(uatr){
   return isNaN(n) ? null : n;
 }
 
+/* HMMS (firma sigortasi) bu kayit icin gerekli mi?
+   Tescile DEGIL, firmanin tipine bakilir:
+     Air Taxi firma -> her zaman gerekli
+     PVT firma      -> kural olarak gerekmez; tek istisna daha once HMMS
+                       kaydi girilmis olmasidir (SHGM sonradan PVT icin
+                       zorunlulugu kaldirdi, eski kayitlar devam ediyor) */
+function pmHmmsGerekli(uatr, pm){
+  pm = pm || ((typeof pmAl === 'function') ? pmAl(uatr) : null);
+  if(!pm) return false;
+  if(pm.opTipi === 'airtaxi') return true;
+  var k = (typeof tkKayitAl === 'function') ? tkKayitAl(uatr) : null;
+  var u = (k && typeof evUcakBul === 'function') ? evUcakBul(k.reg || '') : null;
+  var f = (u && typeof evFirmaBul === 'function') ? evFirmaBul(u.firmaKod, u.firmaAd) : null;
+  return !!(f && f.sigorta);
+}
+
+/* Yenileme uyarisi — evrak hangi asamadaysa o metin yazilir.
+   Basvuru bitiş gununde yapildigi icin "simdi basvur" denmez.      */
+function pmYenilemeMetni(ad, iso, durum){
+  var t = (typeof tkEvGunAyEkli === 'function') ? tkEvGunAyEkli(iso) : String(iso);
+  var d = (typeof tkDurumNrm === 'function') ? tkDurumNrm(durum) : String(durum||'yok');
+  if(d === 'istendi')    return ad + ' ' + t + ' BITIYOR EVRAK ISTENDI';
+  if(d === 'geldi')      return ad + ' ' + t + ' BITIYOR, GUNCEL ' + ad + ' GELDI ' + t + ' BASVUR';
+  if(d === 'basvuruldu') return ad + ' ' + t + ' BITIYOR YENI ' + ad + ' GELDI BASVURULDU TAKIP ET';
+  return ad + ' ' + t + ' BITIYOR ISTE';
+}
+
+/* Bu ucus herhangi bir permi gerektiriyor mu?
+   (ichat yolculu / dis isleri / munferit / permili ust ucus)          */
+function pmPermiGerekenUcus(uatr){
+  var pm = (typeof pmAl === 'function') ? pmAl(uatr) : null;
+  if(pm && pm.permiGerek) return true;
+  var di = (typeof disIsleriPermi === 'function') ? disIsleriPermi(uatr) : null;
+  if(di && di.gerek) return true;
+  var ic = (typeof pmIchatDurum === 'function') ? pmIchatDurum(uatr) : null;
+  if(ic && ic.ichat && (ic.yolculu || ic.belirsiz)) return true;
+  if(typeof pmOverflightMi === 'function' && pmOverflightMi(uatr)){
+    /* ICAO uyesi tescilli ust ucuslarda permi istenmiyor (bkz. pmUstUcusPermi) */
+    if(typeof pmUstUcusPermi === 'function') return pmUstUcusPermi(uatr).gerek;
+    return true;
+  }
+  return false;
+}
+
 function evrakGerekli(kod, pm, uatr){
   var grup = pm.tescilGrup || 'OTHER';
   var liste = (UCAK_EVRAK[pm.opTipi] || UCAK_EVRAK.private)[grup] || [];
   if(liste.indexOf(kod) < 0) return false;
 
-  /* Tescil sorgusu: Brezilya'da RAB INQUIRY, ABD'de FAA INQUIRY — ikisi de
-     ARC'nin yerini alir, ciktisi AW evrakinin altina yuklenir.          */
-  var brMi = (typeof pmBrezilyaMi === 'function') && pmBrezilyaMi(pmTescil(uatr));
-  if(kod === 'RABINQ' && !brMi) return false;
-  if(kod === 'FAAINQ' && grup !== 'N') return false;
+  /* ---- ARC ve yerine gecen evraklar ----
+     Bazi ulkeler ARC vermez; yerine ne istendigi ulkeye gore degisir.
+     TESCIL_ARC tablosu bunu tutar.                                     */
+  var reg    = (typeof pmTescil === 'function') ? pmTescil(uatr) : '';
+  var arcKur = (typeof tescilArcKurali === 'function') ? tescilArcKurali(reg) : null;
+  var yerine = arcKur ? arcKur.yerine : '';
+
+  if(kod === 'ARC')     return !arcKur;              /* yalniz ARC veren ulkelerde */
+  if(kod === 'FAAINQ')  return yerine === 'FAAINQ';
+  if(kod === 'RABINQ')  return yerine === 'RABINQ';
+  if(kod === 'CAAINQ')  return (yerine === 'CAAINQ' || yerine === 'CAAINQ_LOG');
+  if(kod === 'LOGBOOK'){
+    if(yerine === 'LOGBOOK') return true;
+    /* Cin / G. Kore: CAA sorgusu varsa logbook istenmez */
+    if(yerine === 'CAAINQ_LOG') return !evGeldiMi(pm.evraklar['CAAINQ']);
+    return false;
+  }
+
+  /* ---- Ops Spec yoksa RVSM ya da MEL ---- */
+  if(kod === 'RVSM' || kod === 'MEL'){
+    if(evGeldiMi(pm.evraklar['OPSPEC'])) return false;
+    var digeri = (kod === 'RVSM') ? 'MEL' : 'RVSM';
+    if(evGeldiMi(pm.evraklar[digeri])) return false;   /* biri yeterli */
+    return true;
+  }
+
+  /* ---- HMMS: firma sigortasi. Air Taxi'de zorunlu; PVT'de yalniz daha
+         once HMMS kaydi girilmisse. Asama onaylandiysa artik istenmez. ---- */
+  if(kod === 'HMMS'){
+    if(!pmHmmsGerekli(uatr, pm)) return false;
+    return !pmAsamaTamamMi(uatr, 'hmms');
+  }
+
+  /* ---- Permi evraklari: yalniz permi gereken ucuslarda ---- */
+  if(kod === 'DEKONT' || kod === 'GENDEC') return pmPermiGerekenUcus(uatr);
+
   if(kod === 'PASAPORT'){
     var di = (typeof disIsleriPermi === 'function') ? disIsleriPermi(uatr) : null;
     if(!di || !di.gerek) return false;
   }
-  if(kod === 'ARC'    && brMi)  return false;
 
   /* SEATMAP: yalniz 20 ve uzeri koltuklu ucaklarda, kuyruk kaydi
      tamamlanana kadar istenir. Koltuk sayisi bilinmiyorsa gosterilmez. */
@@ -10243,8 +10486,10 @@ function evrakGerekli(kod, pm, uatr){
   /* LOA temin edildiyse LEASE istenmez (sadece N tescil) */
   if(kod === 'LEASE' && grup === 'N' && evGeldiMi(pm.evraklar['LOA'])) return false;
 
-  /* OpSpec / NCC / RVSM varsa LEASE istenmeyebilir */
-  if(kod === 'LEASE' && evGeldiMi(pm.evraklar['OPSPEC'])) return false;
+  /* OpSpec / RVSM / MEL geldiyse LEASE istenmez */
+  if(kod === 'LEASE' && (evGeldiMi(pm.evraklar['OPSPEC']) ||
+                         evGeldiMi(pm.evraklar['RVSM'])   ||
+                         evGeldiMi(pm.evraklar['MEL']))) return false;
 
   /* Yalnizca FIRMA BASVURUSUNDA istenen evraklar (AUTH, FPDL, SGHA):
      firma kaydi onaylandiysa kuyruk basvurusunda artik istenmez.      */
@@ -14743,7 +14988,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '8.4.1';
+const APP_SURUM = '8.5.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
