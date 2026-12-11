@@ -8751,10 +8751,18 @@ function gsUygula(liste){
        OMCL'de oldugu gibi duruyordu.                                 */
     iptalUatrSet.forEach(function(uu){
       var ck = (typeof CHK !== 'undefined') ? CHK[String(uu)] : null;
-      if(ck && ck.status !== 'C'){
-        ck.status = 'C';
-        ck._iptalNot = 'FW\'de CNX — ' + (typeof todayStr === 'function' ? todayStr() : '');
+      if(!ck || ck.status === 'C') return;
+      /* FIC permisi alinmis ve otomasyon kaydi bitmemis kayit OMCL'den
+         KENDILIGINDEN KALDIRILMAZ — kaldirma karari kullanicinin.      */
+      if(typeof pmFicBekliyorMu === 'function' && pmFicBekliyorMu(String(uu))){
+        ck._ficBekliyor = 'FW\'de CNX — FIC PERMISI VAR, OTOMASYON KAYDI EKSIK: ' +
+                          'KALDIRMA KARARI SENDE · ' +
+                          (typeof todayStr === 'function' ? todayStr() : '');
+        return;
       }
+      delete ck._ficBekliyor;
+      ck.status = 'C';
+      ck._iptalNot = 'FW\'de CNX — ' + (typeof todayStr === 'function' ? todayStr() : '');
     });
   }
 
@@ -9437,6 +9445,239 @@ var TK_ALANLAR = [
 
 /* Evrak ve asama kutucuklari — dort durum, dort renk.
    ISTENDI kirmizi · GELDI sari · BASVURULDU turuncu · ONAYLANDI yesil */
+/* ==================== FIC PERMISI ====================
+   SHGM calisma saatleri hafta ici 09:00-17:30; disinda, hafta sonu ve
+   resmi tatillerde otomasyon kaydi yapilamaz. O saatlerde ucus talebi
+   gelirse ucus talebi ve ucak evraklari FIC (Flight Information Centre
+   - Hava Trafik Kontrol Merkezi Ucus Bilgi Merkezi) birimine e-posta
+   ile gonderilir; uygun gorulurse BIR KEREYE MAHSUS ucus izni verilir.
+   Permi numarasi FIC ya da HTKM ile baslar: FIC144, FIC-144, HTKM145,
+   HTKM-145 — tireli ve tiresiz ayni seydir.
+
+   Otomasyon sureci (firma, kuyruk, sigorta onaylari) tamamlanamadiysa
+   dishat gelip dishat giden ucuslar icin de FIC permisi gerekir.
+
+   GECERLILIK: permi alindiktan sonra SHGM acilsa bile permi alindigi
+   ucus tarihleri icin gecerlidir. Ucus tarih/saati kayarsa -24 saat
+   oncesine ve +72 saat ilerisine kadar revize gerekmez. Ancak
+   ucus meydanlari degisirse, ichatta yolcu eklenirse, Israil/Libya
+   ucuslarinda meydan degisir ve/veya yolcu eklenirse SURE SARTI
+   OLMADAN revize zorunludur.                                        */
+var FIC_PENCERE_GERI  = 24 * 3600 * 1000;    /* -24 saat */
+var FIC_PENCERE_ILERI = 72 * 3600 * 1000;    /* +72 saat */
+
+/* FIC / HTKM numarasi mi — tireli de tiresiz de kabul */
+function pmFicNoMu(no){
+  return /^(FIC|HTKM)\s*-?\s*\d+/i.test(String(no || '').trim());
+}
+/* Gorunum icin duzeltme: bosluklar atilir, buyuk harfe cevrilir */
+function pmFicNoDuzelt(no){
+  return String(no || '').trim().toUpperCase().replace(/\s+/g, '');
+}
+
+/* Ucusun su andaki hali — anlik kayit ve karsilastirma icin */
+function pmUcusAnlik(uatr){
+  var k = (typeof tkKayitAl === 'function') ? tkKayitAl(uatr) : null;
+  var bacaklar = (typeof U !== 'undefined' && U)
+    ? U.filter(function(u){ return String(u.uatr||'') === String(uatr); }) : [];
+  var rota = bacaklar.map(function(u){
+    return String(u._from||'?') + '-' + String(u._to||'?');
+  }).sort().join(' / ');
+  /* Yolcu sayisi bacaklarin TOPLAMI degil EN BUYUGU: gidis-donus
+     ucusunda ayni yolcular iki bacakta da sayilirdi.                */
+  var pax = 0, paxBelirsiz = false;
+  bacaklar.forEach(function(u){
+    var ham = String(u._paxHam === undefined ? '' : u._paxHam).toUpperCase().trim();
+    if(/^\d+$/.test(ham)){ pax = Math.max(pax, parseInt(ham, 10)); return; }
+    if(typeof u.pax === 'number' && !isNaN(u.pax)){ pax = Math.max(pax, u.pax); return; }
+    if(ham) paxBelirsiz = true;
+  });
+  return {
+    arr: (k && k.arr) ? String(k.arr) : '',
+    dep: (k && k.dep) ? String(k.dep) : '',
+    ap:  (k && k.ap)  ? String(k.ap)  : '',
+    rota: rota,
+    pax: pax,
+    paxBelirsiz: paxBelirsiz
+  };
+}
+
+/* "2027-01-20 08:45" -> zaman damgasi (saat yoksa 00:00 kabul) */
+function pmZamanDamgasi(metin){
+  var m = String(metin || '').trim()
+          .match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?/);
+  if(!m) return null;
+  return new Date(+m[1], +m[2]-1, +m[3], m[4] ? +m[4] : 0, m[5] ? +m[5] : 0).getTime();
+}
+
+/* FIC permisi hala gecerli mi, yoksa revize mi gerekiyor */
+function pmFicGecerlilik(uatr){
+  var pm = pmAl(uatr);
+  if(!pm.ficNo || !pmFicNoMu(pm.ficNo)) return null;
+  var eski = pm.ficAnlik;
+  var yeni = pmUcusAnlik(uatr);
+  if(!eski) return { gecerli:true, sebepler:[], anlik:null, simdi:yeni };
+
+  var sebepler = [];
+  var israilLibya = false;
+  if(typeof disIsleriPermi === 'function'){
+    var di = disIsleriPermi(uatr);
+    israilLibya = !!(di && ((di.ulkeler && di.ulkeler.length) ||
+                            (di.ustMuaf && di.ustMuaf.length)));
+  }
+  var ic = (typeof pmIchatDurum === 'function') ? pmIchatDurum(uatr) : { ichat:false };
+
+  /* 1) Meydan degisikligi — sure sarti yok */
+  var rotaDegisti = (eski.rota || '') !== (yeni.rota || '');
+  var apDegisti   = (eski.ap   || '') !== (yeni.ap   || '');
+  if(rotaDegisti || apDegisti) sebepler.push('MEYDAN DEGISTI');
+
+  /* 2) Yolcu eklendi — ichatta her zaman, Israil/Libya ucuslarinda da */
+  var yolcuArtti = (yeni.pax > (eski.pax || 0));
+  if(yolcuArtti && ic.ichat)      sebepler.push('ICHATTA YOLCU EKLENDI');
+  else if(yolcuArtti && israilLibya) sebepler.push('YOLCU EKLENDI (ISRAIL/LIBYA)');
+
+  /* 3) Tarih/saat kaymasi — -24 / +72 saat penceresi */
+  [['arr','ARR'], ['dep','DEP']].forEach(function(ci){
+    var e = pmZamanDamgasi(eski[ci[0]]), y = pmZamanDamgasi(yeni[ci[0]]);
+    if(e === null || y === null) return;
+    var fark = y - e;
+    if(fark < -FIC_PENCERE_GERI || fark > FIC_PENCERE_ILERI){
+      var saat = Math.round(fark / 3600000);
+      sebepler.push(ci[1] + ' SAATI PENCERE DISINDA (' +
+                    (saat > 0 ? '+' : '') + saat + ' SAAT)');
+    }
+  });
+
+  return { gecerli: !sebepler.length, sebepler:sebepler, anlik:eski, simdi:yeni };
+}
+
+/* FIC numarasi girilince ucusun o andaki hali kendiliginden saklanir */
+function pmFicNoDegis(uatr, deger){
+  var pm  = pmAl(uatr);
+  var yeni = pmFicNoDuzelt(deger);
+  var eski = pmFicNoDuzelt(pm.ficNo);
+  pm.ficNo = yeni;
+  if(!yeni){
+    /* Numara silindi — anlik kayit da silinir */
+    delete pm.ficAnlik;
+    delete pm.ficZaman;
+  } else if(yeni !== eski || !pm.ficAnlik){
+    /* Yeni (ya da degismis) numara — ucusun su andaki hali saklanir */
+    pm.ficAnlik = pmUcusAnlik(uatr);
+    pm.ficZaman = new Date().toISOString();
+  }
+  pmOzetGuncelle(uatr);
+  if(typeof tkRender === 'function') tkRender();
+}
+
+/* FIC permisi varken tamamlanmamis otomasyon asamalari — hucrede yazilir */
+function pmFicEksikAsamalar(uatr){
+  var pm = pmAl(uatr);
+  var eksik = [];
+  var oflt = (typeof pmOverflightMi === 'function') && pmOverflightMi(uatr);
+  PERMI_ASAMA.forEach(function(a){
+    if(a.kod === 'permi' || a.kod === 'overflight') return;
+    if(!pmAsamaGerekli(a, pm, oflt)) return;
+    /* Ana zincirle AYNI olcut: kutucuk onayli ya da evrak tarihleri
+       ucusa yetiyorsa asama tamamdir (bkz. pmAsamaTamamMi).          */
+    if(pmAsamaTamamMi(uatr, a.kod)) return;
+    eksik.push(({ firma:'FIRMA KAYDI', hmms:'HMMS', kuyruk:'KUYRUK KAYDI',
+                  thirdp:'3.SAHIS SIGORTA' })[a.kod] || a.kod.toUpperCase());
+  });
+  return eksik;
+}
+
+/* Otomasyon sureci tamam mi — OMCL'den dusmeme kurali bunu kullanir */
+function pmOtomasyonTamamMi(uatr){
+  return pmFicEksikAsamalar(uatr).length === 0;
+}
+/* FIC permisi var ama otomasyon kaydi bitmedi — kayit OMCL'de kalmali */
+function pmFicBekliyorMu(uatr){
+  var pm = pmAl(uatr);
+  if(!pm.ficNo || !pmFicNoMu(pm.ficNo)) return false;
+  return !pmOtomasyonTamamMi(uatr);
+}
+
+/* PERMISSION penceresindeki FIC PERMISI bolumu */
+function pmFicBolumuHtml(uatr){
+  var pm  = pmAl(uatr);
+  var fic = pmFicGecerlilik(uatr);
+  var e   = function(x){ return (typeof tkEsc === 'function') ? tkEsc(x) : String(x||''); };
+
+  var h = '<div style="border:1px solid var(--border);border-radius:8px;padding:10px 12px;' +
+          'margin-bottom:14px;background:var(--surface2);">' +
+          '<div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap;">' +
+          '<span style="font-size:0.8rem;font-weight:700;">FIC Permisi</span>' +
+          '<span style="font-size:0.7rem;color:var(--muted);">' +
+          'SHGM kapalıyken (hafta içi 09:00–17:30 dışı, hafta sonu, resmi tatil) ' +
+          'Uçuş Bilgi Merkezi’nden alınan bir kerelik uçuş izni</span>' +
+          '<input type="text" id="pm-fic-no" placeholder="FIC144 · FIC-144 · HTKM145" ' +
+          'value="' + e(pm.ficNo || '') + '" ' +
+          'onchange="pmFicNoDegis(\'' + uatr + '\', this.value)" ' +
+          'style="margin-left:auto;width:190px;padding:4px 10px;border-radius:5px;' +
+          'border:1px solid ' + (fic ? (fic.gecerli ? '#eab308' : '#dc2626') : 'var(--border)') +
+          ';background:var(--surface);color:var(--text);font-size:0.78rem;' +
+          'font-weight:700;letter-spacing:.5px;"></div>';
+
+  if(!pm.ficNo){
+    h += '<div style="font-size:0.72rem;color:var(--muted);margin-top:7px;line-height:1.55;">' +
+         'Numarayı yazdığın an uçuşun o andaki hâli (tarih-saat, meydanlar, yolcu sayısı) ' +
+         'saklanır; sonra uçuş değişirse revize gerekip gerekmediğini program söyler.</div>';
+    return h + '</div>';
+  }
+  if(!pmFicNoMu(pm.ficNo)){
+    h += '<div style="font-size:0.74rem;color:var(--danger);margin-top:7px;">' +
+         'Bu bir FIC numarası değil — FIC veya HTKM ile başlamalı (FIC144, HTKM-145). ' +
+         'Münferit permi numarası aşağıdaki Münferit Permi satırına yazılır.</div>';
+    return h + '</div>';
+  }
+
+  /* Anlik kayit — permi alindigi andaki ucus */
+  var a0 = fic.anlik, s0 = fic.simdi;
+  if(a0){
+    var sat = function(ad, eski, yeni){
+      var degisti = String(eski||'') !== String(yeni||'');
+      return '<tr><td style="padding:2px 10px 2px 0;color:var(--muted);">' + ad + '</td>' +
+             '<td style="padding:2px 10px 2px 0;">' + e(eski || '—') + '</td>' +
+             '<td style="padding:2px 0;color:' + (degisti ? 'var(--danger)' : 'var(--muted)') +
+             ';font-weight:' + (degisti ? '700' : '400') + ';">' +
+             (degisti ? '→ ' + e(yeni || '—') : 'aynı') + '</td></tr>';
+    };
+    h += '<div style="font-size:0.7rem;color:var(--muted);letter-spacing:.8px;' +
+         'font-weight:700;margin:9px 0 4px;">PERMİ ALINDIĞI ANDAKİ UÇUŞ' +
+         (pm.ficZaman ? ' · kaydedildi ' + e(String(pm.ficZaman).slice(0,10)) : '') + '</div>' +
+         '<table style="font-size:0.73rem;border-collapse:collapse;">' +
+         sat('ARR', a0.arr, s0.arr) + sat('DEP', a0.dep, s0.dep) +
+         sat('Meydan', a0.ap, s0.ap) + sat('Rota', a0.rota, s0.rota) +
+         sat('Yolcu', a0.pax, s0.pax) + '</table>';
+  }
+
+  if(fic.gecerli){
+    h += '<div style="font-size:0.75rem;margin-top:8px;padding:5px 9px;border-radius:5px;' +
+         'background:#eab308;color:#2b1a00;font-weight:700;">' +
+         'GEÇERLİ — ' + e(pm.ficNo) + '</div>';
+    var eks = pmFicEksikAsamalar(uatr);
+    if(eks.length){
+      h += '<div style="font-size:0.72rem;color:var(--warning);margin-top:5px;line-height:1.55;">' +
+           '• Otomasyon kaydı tamamlanmadı: ' + e(eks.join(', ')) + '<br>' +
+           '• Bu kayıt, otomasyon süreci bitene kadar OMCL’de kalır — PASİF/İPTAL yapma kararı sende.</div>';
+    }
+  } else {
+    h += '<div style="font-size:0.75rem;margin-top:8px;padding:5px 9px;border-radius:5px;' +
+         'background:#dc2626;color:#fff1f0;font-weight:700;">' +
+         'REVİZE ZORUNLU — ' + e(fic.sebepler.join(' / ')) + '</div>' +
+         '<div style="font-size:0.72rem;color:var(--muted);margin-top:5px;">' +
+         'Revize permi geldiğinde yeni numarayı kutuya yaz; uçuşun o andaki hâli ' +
+         'yeniden saklanır.</div>';
+  }
+  h += '<div style="font-size:0.7rem;color:var(--muted);margin-top:7px;line-height:1.5;">' +
+       'Tarih/saat kayması −24 saat ile +72 saat arasındaysa revize gerekmez. ' +
+       'Meydan değişikliği, iç hatta yolcu eklenmesi, İsrail/Libya uçuşlarında meydan ' +
+       'değişikliği ve/veya yolcu eklenmesi süre şartı olmadan revize gerektirir.</div>';
+  return h + '</div>';
+}
+
 /* Munferit permi asamasinin kendi durumlari — digerlerinden farkli */
 var PM_PERMI_DURUM = [
   { kod:'basvuruldu', ad:'BAŞVURULDU',       renk:'#ea7317', yazi:'#1f1300' },
@@ -9995,6 +10236,26 @@ function pmPermiKarar(uatr){
   pmPermiKarar.seviye = 'kirmizi';
   var k  = tkKayitAl(uatr);
   var pm = pmAl(uatr);
+
+  /* ---- FIC PERMISI — her seyin onunde ----
+     FIC izni otomasyon sureci (firma, kuyruk, sigorta) tamamlanamadigi
+     icin alinir; bu yuzden eksik asamalar zincirini beklemez, karari
+     kendisi verir. Gecerliyse hucre SARI olur ve tamamlanmamis asamalar
+     yaninda yazilir. Revize sarti dogmussa KIRMIZI olur.             */
+  if(pmFicNoMu(pm.ficNo)){
+    var fic = pmFicGecerlilik(uatr);
+    if(!fic.gecerli){
+      pmPermiKarar.seviye = 'kirmizi';
+      return 'FIC PERMI REVIZE EDILMELI — ' + fic.sebepler.join(' / ') +
+             ' (' + pm.ficNo + ')';
+    }
+    var icF     = (typeof pmIchatDurum === 'function') ? pmIchatDurum(uatr) : null;
+    var ficOn   = (icF && icF.ichat) ? 'ICHAT PERMI OK ' : 'PERMI OK ';
+    var ficEksik = pmFicEksikAsamalar(uatr);
+    pmPermiKarar.seviye = 'sari';
+    return ficOn + pm.ficNo +
+           (ficEksik.length ? ' — ' + ficEksik.join(', ') + ' EKSIK' : '');
+  }
   var ev = pm.evraklar || {};
   var airtaxi = (pm.opTipi === 'airtaxi');
 
@@ -10075,7 +10336,8 @@ function pmPermiKarar(uatr){
       } else {
         hmmsUyari = 'FIRMA OK, HMMS BASVURULACAK';
       }
-      /* Permi gereken ucusta zincir burada durur — kirmizi */
+      /* Permi gereken ucusta zincir burada durur — kirmizi.
+         (FIC permisi varsa buraya hic gelinmez, karar basta verilir.) */
       if(pmPermiGerekenUcus(uatr)){
         pmPermiKarar.seviye = 'kirmizi';
         return hmmsUyari + ' — PERMI ALINAMAZ';
@@ -10246,6 +10508,7 @@ function pmPermiHucresi(uatr, alan){
                                         : { bg:'#16a34a', fg:'#f0fdf4' }) };
   }
   var PM_RENK = { yesil:{ bg:'#16a34a', fg:'#f0fdf4' },
+                  sari:{ bg:'#eab308', fg:'#2b1a00' },      /* FIC permisi */
                   turuncu:{ bg:'#ea7317', fg:'#1f1300' },
                   kirmizi:{ bg:'#dc2626', fg:'#fff1f0' } };
   var elleRenk = tkElleRenk(alan);        /* elle secim otomatige baskindir */
@@ -12395,6 +12658,9 @@ function pmModalCiz(uatr){
   h += '<div><div style="font-size:0.72rem;color:var(--muted);margin-bottom:5px;">Permi</div>'+
        pmTikBtn(uatr,'permiGerek','Münferit permi gerekli') + '</div>';
   h += '</div>';
+
+  /* 1.5) FIC PERMISI — asamalardan once, cunku karari o veriyor */
+  h += pmFicBolumuHtml(uatr);
 
   /* 2) Asamalar */
   h += '<div style="font-size:0.8rem;font-weight:700;margin-bottom:7px;">SHGM Aşamaları</div>';
@@ -14962,6 +15228,15 @@ function tkStatusDegis(uatr, yeni, el){
         '“🗄️ Pasif / iptal kayıtlar” bölümünden bulup tekrar aktif edebilirsiniz.\n\nDevam edilsin mi?'
       : 'UATR ' + uatr + ' İPTAL (C) olarak işaretlenecek.\n\nTakip listesinden kalkacak, ama silinmeyecek.\n' +
         '“🗄️ Pasif / iptal kayıtlar” bölümünden tekrar A, I veya O yapabilirsiniz.\n\nDevam edilsin mi?';
+    /* FIC permisi var ve otomasyon kaydi bitmediyse ayrica hatirlatilir */
+    if(typeof pmFicBekliyorMu === 'function' && pmFicBekliyorMu(uatr)){
+      var eksF = (typeof pmFicEksikAsamalar === 'function')
+                 ? pmFicEksikAsamalar(uatr).join(', ') : '';
+      soru = 'DİKKAT: UATR ' + uatr + ' için FIC permisi alınmış ve otomasyon kaydı ' +
+             'henüz tamamlanmadı' + (eksF ? ' (' + eksF + ' eksik)' : '') + '.\n\n' +
+             'Bu kayıt normalde otomasyon süreci bitene kadar OMCL\'de kalır.\n\n' +
+             soru;
+    }
     if(!confirm(soru)){ if(el) el.value = eski; return; }
     k._eskiStatus = eski;
     k._degisim = new Date().toISOString().slice(0,10);
@@ -16519,7 +16794,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.2.0';
+const APP_SURUM = '9.3.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;

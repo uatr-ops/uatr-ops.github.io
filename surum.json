@@ -1,17 +1,15 @@
 {
-  "surum": "9.2.0",
+  "surum": "9.3.0",
   "tarih": "11.12.2026",
   "degisiklikler": [
-    "SLOT/PPR: slot koordineli olmayan meydanlarda 'SLOT' yerine 'MEYDAN OLURU' yazar",
-    "TRANSFER: ekip talebi seçilince otomatik ÇİFT YÖN kaydı açılmaz, tipi kullanıcı seçer",
-    "TRANSFER: TAHSİS ve TEK YÖN kayıtlarında da kalkış pick-up ve araç detayı adımları açık",
-    "TRANSFER: YOLCU TRANSFERİ ayrı bölüm olarak eklendi, ekip ile birlikte açılabilir",
-    "TRANSFER: hücre rengi artık en geri kalan adımın rengi; son aşama (MÜŞTERİYE BİLDİRİLDİ) yeşil",
-    "TRANSFER penceresine hücre rengi kutucukları ve 'otomatik notu gizle' eklendi",
-    "PERMISSION: Münferit Permi aşaması BAŞVURULDU / REVIZE BASVURULDU / ONAYLANDI oldu, permi numarası girilebilir",
-    "PERMISSION: iç hat permisi gerekiyorsa 'Münferit permi gerekli' kendiliğinden işaretlenir",
-    "PERMISSION: iç hat FERRY uçuşta otomasyon kaydı güncelse kırmızı uyarı verilmez",
-    "PERMISSION: dekont, GENDEC, kabotaj ve pasaport notları hücreden çıkıp Münferit Permi aşamasının altına taşındı",
-    "PERMISSION: manuel not tek yerde tutuluyor, silinen 'ok permi' metni hücrede geri gelmiyor"
+    "FIC PERMİSİ: PERMISSION penceresine FIC / HTKM permi numarası kutusu eklendi (FIC144, FIC-144, HTKM145, HTKM-145 — tireli ve tiresiz aynı)",
+    "FIC permisi girilince uçuşun o andaki hâli (ARR, DEP, meydan, rota, yolcu) kendiliğinden saklanır",
+    "FIC permisi geçerliyken hücre SARI: 'PERMI OK FIC144' / iç hatta 'ICHAT PERMI OK FIC144'",
+    "Tamamlanmamış otomasyon aşamaları sarının yanında yazılır: 'PERMI OK FIC144 — FIRMA KAYDI, KUYRUK KAYDI EKSIK'",
+    "Uçuş saati −24 ile +72 saat arasında kayarsa revize gerekmez; dışına çıkarsa hücre kırmızı 'FIC PERMI REVIZE EDILMELI'",
+    "Meydan değişikliği, iç hatta yolcu eklenmesi, İsrail/Libya uçuşlarında meydan değişikliği ve/veya yolcu eklenmesi süre şartı olmadan revize gerektirir",
+    "Otomasyon süreci tamamlanamamış dış hat uçuşlarda da FIC permisi kabul edilir — HMMS zinciri FIC varken hücreyi kırmızıya çekmez",
+    "FIC permisi olan ve otomasyon kaydı bitmemiş uçuş, FW'de CNX gelse bile OMCL'den kendiliğinden kaldırılmaz; PASİF/İPTAL yaparken uyarı çıkar",
+    "FIC numarası ile münferit permi numarası ayrı tutuluyor — FIC/HTKM dışı bir numara FIC kutusuna yazılırsa uyarı verir"
   ]
 }
