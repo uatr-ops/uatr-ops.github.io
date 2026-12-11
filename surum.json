@@ -1,15 +1,9 @@
 {
-  "surum": "9.3.0",
+  "surum": "9.4.1",
   "tarih": "11.12.2026",
   "degisiklikler": [
-    "FIC PERMİSİ: PERMISSION penceresine FIC / HTKM permi numarası kutusu eklendi (FIC144, FIC-144, HTKM145, HTKM-145 — tireli ve tiresiz aynı)",
-    "FIC permisi girilince uçuşun o andaki hâli (ARR, DEP, meydan, rota, yolcu) kendiliğinden saklanır",
-    "FIC permisi geçerliyken hücre SARI: 'PERMI OK FIC144' / iç hatta 'ICHAT PERMI OK FIC144'",
-    "Tamamlanmamış otomasyon aşamaları sarının yanında yazılır: 'PERMI OK FIC144 — FIRMA KAYDI, KUYRUK KAYDI EKSIK'",
-    "Uçuş saati −24 ile +72 saat arasında kayarsa revize gerekmez; dışına çıkarsa hücre kırmızı 'FIC PERMI REVIZE EDILMELI'",
-    "Meydan değişikliği, iç hatta yolcu eklenmesi, İsrail/Libya uçuşlarında meydan değişikliği ve/veya yolcu eklenmesi süre şartı olmadan revize gerektirir",
-    "Otomasyon süreci tamamlanamamış dış hat uçuşlarda da FIC permisi kabul edilir — HMMS zinciri FIC varken hücreyi kırmızıya çekmez",
-    "FIC permisi olan ve otomasyon kaydı bitmemiş uçuş, FW'de CNX gelse bile OMCL'den kendiliğinden kaldırılmaz; PASİF/İPTAL yaparken uyarı çıkar",
-    "FIC numarası ile münferit permi numarası ayrı tutuluyor — FIC/HTKM dışı bir numara FIC kutusuna yazılırsa uyarı verir"
+    "EKİP ve YOLCU bölümleri birlikte açıkken her transfer satırı hangi bölüme ait olduğunu yazıyor: 'EKIP – ...' / 'PAX – ...'",
+    "Hücrede kısa etiket kullanılıyor: YOLCU yerine PAX (pencere başlıkları EKİP TRANSFERİ / YOLCU TRANSFERİ olarak kaldı)",
+    "Tek bölüm açıkken ön ek hiç yazılmıyor — pick up satırındaki gereksiz 'EKIP –' de kalktı, hücre kısaldı"
   ]
 }

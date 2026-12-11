@@ -10684,7 +10684,15 @@ function trTalepAcik(alan){
   if(alan.talepler) return alan.talepler.slice();
   return (alan.durum === 'ekip' || alan.durum === 'yolcu') ? [alan.durum] : [];
 }
-function trKimAd(kim){ return kim === 'yolcu' ? 'YOLCU' : 'EKIP'; }
+/* Hucrede kullanilan KISA etiket — yer kazansin diye YOLCU yerine PAX */
+function trKimAd(kim){ return kim === 'yolcu' ? 'PAX' : 'EKIP'; }
+/* Pencere basliklarinda kullanilan uzun ad */
+function trKimAdUzun(kim){ return kim === 'yolcu' ? 'YOLCU' : 'EKİP'; }
+/* Hucrede iki bolum birden acik mi — acikken her satir EKIP/PAX ile baslar */
+function trIkiBolumMu(alan){
+  var a = trTalepAcik(alan || {});
+  return a.length > 1;
+}
 var TR_TIP = [
   { kod:'cift',   ad:'ÇİFT YÖN', uzun:'ÇİFT YÖN' },
   { kod:'tahsis', ad:'TAHSİS',   uzun:'TAHSİS'   },
@@ -10696,6 +10704,15 @@ var TR_ASAMA = [
   { kod:'konfirme', ad:'KONFIRME EDILDI',    bg:'#eab308', fg:'#2b1a00' },
   { kod:'arac',     ad:'ARAC DETAYI GELDI',  bg:'#16a34a', fg:'#f0fdf4' }
 ];
+/* Hangi tipte kalkis (DEP) bacagi var:
+   CIFT YON   -> var, tam kalkis bacagi
+   TEK YON    -> kalkis bacagi YOK, yalniz pick up bilgisi ("kalkis" demeden)
+   TAHSIS     -> kalkis bacagi YOK, yalniz EKIBE/OPERATORE BILDIRILDI
+   EK TRANSFER-> hicbiri                                                   */
+function trKalkisVar(tip){ return tip === 'cift'; }
+function trPickupVar(tip){ return tip === 'cift' || tip === 'tek'; }
+function trBildirimVar(tip){ return tip === 'tahsis'; }
+
 /* Kalkis pick-up ve detay kutucuklari */
 var TR_PICKUP = [
   { kod:'bildir',    ad:'BILDIR',     bg:'#ea7317', fg:'#1f1300' },
@@ -10761,51 +10778,64 @@ function trSaatBul(metin){
 }
 
 /* ---- Tek bir transfer kaydinin hucre metni ---- */
-function trKayitMetni(tr){
+function trKayitMetni(tr, ikiBolum){
   var f = tr.firma || '';
   var n = String(tr.not||'').trim();
   var KIM = trKimAd(tr.kim);
+  /* EKIP ve PAX bolumleri birlikte acikken her satir hangi bolume ait
+     oldugunu yazar; tek bolum acikken yazmaz, hucre uzamasin.       */
+  var ON = ikiBolum ? KIM + ' – ' : '';
   var p = [];
 
   if(tr.tip === 'ek'){
-    if(!tr.asama) return n ? (n + (f ? ' – ' + f + 'TAN AYARLA' : '')) : (f ? f + 'TAN AYARLA' : 'EK TRANSFER');
-    if(tr.asama === 'talep')    return (n ? n + ' – ' : '') + f + ' – TALEP MAILI ATILDI';
-    if(tr.asama === 'konfirme') return (n ? n + ' – ' : '') + f + ' – KONFIRME';
-    return (n ? n + ' – ' : '') + f + ' – ' + (String(tr.aracNot||'').trim() || 'ARAC DETAYI GELDI');
+    if(!tr.asama) return ON + (n ? (n + (f ? ' – ' + f + 'TAN AYARLA' : '')) : (f ? f + 'TAN AYARLA' : 'EK TRANSFER'));
+    if(tr.asama === 'talep')    return ON + (n ? n + ' – ' : '') + f + ' – TALEP MAILI ATILDI';
+    if(tr.asama === 'konfirme') return ON + (n ? n + ' – ' : '') + f + ' – KONFIRME';
+    return ON + (n ? n + ' – ' : '') + f + ' – ' + (String(tr.aracNot||'').trim() || 'ARAC DETAYI GELDI');
   }
 
-  /* --- Ana transfer --- */
+  /* --- Ana transfer (GELIS / ARR bacagi) ---
+     Kalkis bacagi da olan tiplerde "ARR" / "DEP" yazilir, boylece
+     hangi transferin detayi oldugu karismaz. Kalkis bacagi olmayan
+     tiplerde (TEK YON, TAHSIS) on ek konmaz.                        */
+  var ciftYonlu = trKalkisVar(tr.tip);
+  var ARR = ciftYonlu ? 'ARR ' : '';
+  var DEP = ciftYonlu ? 'DEP ' : '';
   if(!tr.asama){
     var ayar = KIM + ' TRANSFER AYARLANACAK' + (f ? ' – ' + f : '');
     p.push(n ? n + ' – ' + ayar : ayar);
   } else if(tr.asama === 'talep'){
-    p.push((n ? n + ' – ' : '') + f + ' - TALEP MAILI ATILDI');
+    p.push(ON + (n ? n + ' – ' : '') + f + ' - ' + ARR + 'TALEP MAILI ATILDI');
   } else if(tr.asama === 'konfirme'){
-    p.push((n ? n + ' – ' : '') + f + ' – KONFIRME');
+    p.push(ON + (n ? n + ' – ' : '') + f + ' – ' + ARR + 'KONFIRME');
   } else {
-    p.push((n ? n + ' – ' : '') + f + ' – ' +
-           (String(tr.aracNot||'').trim() || 'ARAC DETAYI GELDI'));
+    var aracM = String(tr.aracNot||'').trim();
+    p.push(ON + (n ? n + ' – ' : '') + f + ' – ' +
+           (aracM ? ARR + 'ARAC DETAYI: ' + aracM : ARR + 'ARAC DETAYI GELDI') +
+           (trBildirimVar(tr.tip) && tr.bildirildi ? ' – EKIBE/OPERATORE BILDIRILDI' : ''));
   }
 
-  /* --- KALKIS ISLEMLERI: EK TRANSFER disinda her tipte --- */
-  if(tr.tip !== 'ek'){
+  /* --- PICK UP / KALKIS ISLEMLERI --- */
+  if(trPickupVar(tr.tip)){
     var kk = tr.kalkis || {};
     var tt = TR_TIP.find(function(x){ return x.kod === tr.tip; });
     var tipAd = tt ? tt.uzun : 'ÇİFT YÖN';
+    /* TEK YON'de "KALKIŞ" ibaresi yazilmaz — kalkis bacagi yoktur */
+    var PU = ciftYonlu ? 'KALKIŞ PICK UP' : 'PICK UP';
     if(kk.detayDurum){
       var saat0 = trSaatBul(kk.pickupNot);
-      var g = KIM + ' – ' + f + ' – PICK UP ' + (saat0 ? saat0 + 'LT' : '') + ' – ' +
-              (String(kk.detayNot||'').trim() || 'ARAC SOFOR DETAYI');
+      var g = ON + f + ' – ' + DEP + 'PICK UP ' + (saat0 ? saat0 + 'LT' : '') + ' – ' +
+              (String(kk.detayNot||'').trim() || DEP + 'ARAC SOFOR DETAYI');
       if(kk.detayDurum === 'bildirildi') g += ' – MÜŞTERİYE BİLDİRİLDİ';
       p.push(g);
     } else if(kk.pickupDurum){
       var saat = trSaatBul(kk.pickupNot);
       var bildirildi = (kk.pickupDurum === 'bildirildi');
-      p.push(KIM + ' – ' + f + ' – ' + (bildirildi ? '' : tipAd + ' - ') +
-             'KALKIŞ PICK UP ' + (saat ? saat + 'LT ' : '') + f + "'E " +
+      p.push(ON + f + ' – ' + (bildirildi ? '' : tipAd + ' - ') +
+             PU + ' ' + (saat ? saat + 'LT ' : '') + f + "'E " +
              (bildirildi ? 'BILDIRILDI' : 'BILDIR'));
-    } else if(kk.sor){
-      p.push(KIM + ' – ' + f + ' – ' + tipAd + ' - KALKIŞ PICK UP SOR' +
+    } else if(kk.sor && ciftYonlu){
+      p.push(ON + f + ' – ' + tipAd + ' - KALKIŞ PICK UP SOR' +
              (String(kk.sorNot||'').trim() ? ' – ' + String(kk.sorNot).trim() : ''));
     }
   }
@@ -10814,7 +10844,11 @@ function trKayitMetni(tr){
 
 /* Bir kaydin "bitmis" sayilip sayilmayacagi — hucrede aktifler gosterilir */
 function trBittiMi(tr){
-  if(tr.tip !== 'ek') return !!(tr.kalkis && tr.kalkis.detayDurum === 'bildirildi');
+  /* CIFT YON / TEK YON : musteriye bildirildiginde biter
+     TAHSIS             : arac detayi gelip ekibe/operatore bildirilince
+     EK TRANSFER        : arac detayi gelince                           */
+  if(trPickupVar(tr.tip)) return !!(tr.kalkis && tr.kalkis.detayDurum === 'bildirildi');
+  if(trBildirimVar(tr.tip)) return !!(tr.asama === 'arac' && tr.bildirildi);
   return tr.asama === 'arac';
 }
 
@@ -10831,13 +10865,15 @@ var TR_RENK = {
 function trKayitRenk(tr){
   if(!tr) return { bg:'transparent', fg:'var(--muted)' };
   var kk = tr.kalkis || {};
-  if(tr.tip !== 'ek'){
+  if(trPickupVar(tr.tip)){
     if(kk.detayDurum === 'bildirildi')  return TR_RENK.yesil;    /* tamam */
     if(kk.detayDurum === 'geldi')       return TR_RENK.sari;
     if(kk.pickupDurum === 'bildirildi') return TR_RENK.sari;
     if(kk.pickupDurum === 'bildir')     return TR_RENK.turuncu;
     if(kk.sor)                          return TR_RENK.turuncu;
   }
+  /* TAHSIS: arac detayi geldi ama ekibe/operatore bildirilmediyse sari */
+  if(trBildirimVar(tr.tip) && tr.asama === 'arac' && !tr.bildirildi) return TR_RENK.sari;
   if(!tr.asama) return TR_RENK.kirmizi;
   var a = TR_ASAMA.find(function(x){ return x.kod === tr.asama; });
   return a ? { bg:a.bg, fg:a.fg } : TR_RENK.kirmizi;
@@ -10895,30 +10931,68 @@ function trIpucu(alan){
   liste.forEach(function(t, i){
     var tip = TR_TIP.find(function(x){ return x.kod === t.tip; });
     sat.push((i+1) + '. ' + (tip ? tip.ad : t.tip) + (trBittiMi(t) ? '   tamamlandi' : ''));
-    sat.push('   ' + (trKayitMetni(t) || '(bos)'));
+    sat.push('   ' + (trKayitMetni(t, trIkiBolumMu(alan)) || '(bos)'));
   });
   return sat.join('\n');
 }
 
 /* ---- Hucre ozeti ve rengi ---- */
+/* Alanin bagli oldugu ucusun gunu gecti mi */
+function trGecmisUcus(alan){
+  if(!alan || !alan._uatr) return false;
+  if(typeof CHK === 'undefined' || !CHK[alan._uatr]) return false;
+  var k = CHK[alan._uatr];
+  var gun = k._depISO || k._arrISO || '';
+  return !!(gun && typeof tkGecmisMi === 'function' && tkGecmisMi(gun));
+}
+
+/* GUNU GECMIS UCUS OZETI
+   Ucus gectikten sonra arac/sofor detayi onemini yitirir; onemli olan
+   faturalandirma icin TRANSFER ADEDI ve TIPIDIR. Operasyon icin onemli
+   olan guncel ve gelecekteki talepler oldugundan gecmis ucuslarda hucre
+   sadeleşir.                                                          */
+function trGecmisOzet(alan){
+  var liste = alan.transferler || [];
+  if(!liste.length) return '';
+  var sayim = {};
+  liste.forEach(function(t){
+    var tt = TR_TIP.find(function(x){ return x.kod === t.tip; });
+    var ad = trKimAd(t.kim) + ' ' + (tt ? tt.uzun : String(t.tip||'').toUpperCase());
+    sayim[ad] = (sayim[ad] || 0) + 1;
+  });
+  var parca = Object.keys(sayim).map(function(ad){
+    return (sayim[ad] > 1 ? sayim[ad] + ' ' : '') + ad;
+  });
+  return liste.length + ' TRANSFER: ' + parca.join(', ');
+}
+
 function trOzet(alan, hepsi){
   if(!alan) return '';
   if(alan.durum && TR_TALEP.indexOf(alan.durum) < 0 && alan.durum !== 'yok'){
     var u = TR_UST.find(function(x){ return x.kod === alan.durum; });
     return u ? u.yazi : '';
   }
+  /* Gunu gecmis ucus: adet ve tip — detay degil */
+  if(!hepsi && trGecmisUcus(alan)) return trGecmisOzet(alan);
   var acik = trTalepAcik(alan);
+  var iki  = (acik.length > 1);
   var liste = (alan.transferler||[]).filter(function(t){ return hepsi || !trBittiMi(t); });
   if(!liste.length){
     return acik.map(function(kim){ return trKimAd(kim) + ' TRANSFER AYARLANACAK'; }).join('  |  ');
   }
-  return liste.map(trKayitMetni).filter(Boolean).join('  |  ');
+  return liste.map(function(t){ return trKayitMetni(t, iki); }).filter(Boolean).join('  |  ');
 }
 function trRenk(alan){
   if(!alan) return { bg:'transparent', fg:'var(--muted)' };
   if(alan.durum && TR_TALEP.indexOf(alan.durum) < 0 && alan.durum !== 'yok'){
     var u = TR_UST.find(function(x){ return x.kod === alan.durum; });
     return u ? { bg:u.bg, fg:u.fg } : { bg:'transparent', fg:'var(--muted)' };
+  }
+  /* Gunu gecmis ucus: operasyonel uyari degil, fatura kaydi — notr renk */
+  if(trGecmisUcus(alan)){
+    return (alan.transferler && alan.transferler.length)
+           ? { bg:'rgba(148,163,184,.18)', fg:'var(--text)' }
+           : { bg:'transparent', fg:'var(--muted)' };
   }
   var acik = trTalepAcik(alan);
   var hepsiL = alan.transferler || [];
@@ -11034,7 +11108,7 @@ function trGovdeCiz(){
     var kayitlar = a.transferler.filter(function(t){ return (t.kim||'ekip') === kim; });
     h += '<div style="display:flex;align-items:center;justify-content:space-between;' +
          'margin:12px 0 7px;"><span style="font-size:0.74rem;color:var(--accent);' +
-         'letter-spacing:1px;font-weight:700;">' + trKimAd(kim) + ' TRANSFERİ (' +
+         'letter-spacing:1px;font-weight:700;">' + trKimAdUzun(kim) + ' TRANSFERİ (' +
          kayitlar.length + ')</span><span style="display:flex;gap:4px;flex-wrap:wrap;">';
     TR_TIP.forEach(function(t){
       h += '<button onclick="trEkle(\'' + t.kod + '\',\'' + kim + '\')" ' +
@@ -11064,7 +11138,8 @@ function trGovdeCiz(){
            '<button class="btn btn-outline" style="padding:3px 9px;font-size:0.72rem;color:var(--danger);" ' +
            'onclick="trSil(\'' + t.id + '\')">Sil</button></span></div>' +
            '<div style="font-size:0.78rem;padding:4px 8px;border-radius:5px;background:' +
-           r.bg + ';color:' + r.fg + ';">' + tkEsc(trKayitMetni(t) || '(boş)') + '</div>' +
+           r.bg + ';color:' + r.fg + ';">' +
+           tkEsc(trKayitMetni(t, trIkiBolumMu(a)) || '(boş)') + '</div>' +
            (trBittiMi(t) ? '<div style="font-size:0.68rem;color:var(--muted);margin-top:4px;">' +
             '✓ tamamlandı — hücrede görünmez, kayıtta durur</div>' : '') +
            '</div>';
@@ -11114,6 +11189,7 @@ function trDegis(alan, deger){
   if(alan === 'tip')      t.tip   = deger;
   else if(alan === 'firma') t.firma = (t.firma === deger) ? '' : deger;
   else if(alan === 'asama') t.asama = (t.asama === deger) ? '' : deger;
+  else if(alan === 'bildirildi') t.bildirildi = !!deger;   /* TAHSIS */
   trDetayCiz();
 }
 function trNotDegis(alan, deger){
@@ -11154,9 +11230,10 @@ function trOnizlemeTazele(){
   var el = document.getElementById('tr-detay-onizleme');
   if(!el) return;
   var r = trKayitRenk(t);
+  var iki = _trAcik ? trIkiBolumMu(trAlan(_trAcik.uatr)) : false;
   el.innerHTML = '<span style="display:inline-block;padding:4px 9px;border-radius:5px;' +
                  'background:' + r.bg + ';color:' + r.fg + ';font-size:0.84rem;' +
-                 'font-weight:600;">' + tkEsc(trKayitMetni(t) || '(boş)') + '</span>';
+                 'font-weight:600;">' + tkEsc(trKayitMetni(t, iki) || '(boş)') + '</span>';
 }
 
 function trDetayCiz(){
@@ -11218,27 +11295,42 @@ function trDetayCiz(){
   });
   h += kutuSatir('Talep aşaması', aH);
 
-  /* Arac detayi — yalniz ARAC DETAYI GELDI secilince */
+  /* Arac detayi — yalniz ARAC DETAYI GELDI secilince.
+     TAHSIS'te kalkis bacagi olmadigi icin EKIBE/OPERATORE BILDIRILDI
+     kutucugu burada, arac detayinin yaninda durur.                   */
   if(t.asama === 'arac'){
-    h += kutuSatir('Araç / şoför detayı (ör. Hakan ÇINAR 34EBS240 5417426565)',
-                   notKutusu('tr-arac', 'aracNot', t.aracNot, 'Araç detayını yaz…'));
+    var aracIc = notKutusu('tr-arac', 'aracNot', t.aracNot, 'Araç detayını yaz…');
+    if(trBildirimVar(t.tip)){
+      aracIc += '<div style="margin-top:5px;">' +
+                dugme('EKIBE/OPERATÖRE BILDIRILDI', !!t.bildirildi,
+                      "trDegis('bildirildi'," + (t.bildirildi ? 'false' : 'true') + ")",
+                      '#16a34a', '#f0fdf4') + '</div>';
+    }
+    h += kutuSatir((trKalkisVar(t.tip) ? 'ARR araç' : 'Araç') +
+                   ' / şoför detayı (ör. Hakan ÇINAR 34EBS240 5417426565)', aracIc);
   }
 
-  /* ---- KALKIS ISLEMLERI: EK TRANSFER disinda her tipte ---- */
-  if(t.tip !== 'ek'){
+  /* ---- PICK UP / KALKIS ISLEMLERI ---- */
+  if(trPickupVar(t.tip)){
     var kk = t.kalkis;
+    var kalkisli = trKalkisVar(t.tip);
     h += '<div style="margin-top:14px;padding-top:11px;border-top:1px solid var(--border);">' +
          '<div style="font-size:0.76rem;font-weight:700;color:var(--warning);' +
-         'letter-spacing:1px;margin-bottom:9px;">KALKIŞ TRANSFER İŞLEMLERİ</div>';
-    h += dugme('KALKIŞ PICK UP SORULACAK', !!kk.sor, "trKalkisDegis('sor')", '#ea7317', '#1f1300');
-    h += '<div style="margin-top:6px;">' +
-         notKutusu('tr-sornot', 'sorNot', kk.sorNot, 'Sorulacakla ilgili not…', 1) + '</div>';
+         'letter-spacing:1px;margin-bottom:9px;">' +
+         (kalkisli ? 'KALKIŞ TRANSFER İŞLEMLERİ' : 'PICK UP BİLGİSİ') + '</div>';
+    /* "Sorulacak" bacagi yalniz CIFT YON'de — TEK YON'de kalkis bacagi yok */
+    if(kalkisli){
+      h += dugme('KALKIŞ PICK UP SORULACAK', !!kk.sor, "trKalkisDegis('sor')", '#ea7317', '#1f1300');
+      h += '<div style="margin-top:6px;">' +
+           notKutusu('tr-sornot', 'sorNot', kk.sorNot, 'Sorulacakla ilgili not…', 1) + '</div>';
+    }
 
     var pH = '';
     TR_PICKUP.forEach(function(x){
       pH += dugme(x.ad, kk.pickupDurum === x.kod, "trKalkisDegis('pickupDurum','" + x.kod + "')", x.bg, x.fg);
     });
-    h += kutuSatir('Kalkış pick up bilgisi  ·  saat lokaldir (ör. “630 pick up”, “6.30 otelden”)',
+    h += kutuSatir((kalkisli ? 'Kalkış pick up' : 'Pick up') +
+                   ' bilgisi  ·  saat lokaldir (ör. “630 pick up”, “6.30 otelden”)',
                    notKutusu('tr-pickup', 'pickupNot', kk.pickupNot, 'Pick up saatini yaz…', 1) +
                    '<div style="margin-top:5px;">' + pH + '</div>');
 
@@ -11246,7 +11338,7 @@ function trDetayCiz(){
     TR_DETAY.forEach(function(x){
       dH += dugme(x.ad, kk.detayDurum === x.kod, "trKalkisDegis('detayDurum','" + x.kod + "')", x.bg, x.fg);
     });
-    h += kutuSatir('Transfer detayları (araç / şoför)',
+    h += kutuSatir((kalkisli ? 'DEP transfer' : 'Transfer') + ' detayları (araç / şoför)',
                    notKutusu('tr-kdetay', 'detayNot', kk.detayNot, 'Araç ve şoför detayı…', 2) +
                    '<div style="margin-top:5px;">' + dH + '</div>');
     h += '</div>';
@@ -14716,6 +14808,7 @@ function tkKayitAl(uatr, ucus){
     var alan = k.alanlar[a.kod];
 
     if(a.transfer){
+      alan._uatr = k.uatr || uatr || '';   /* gunu gecti mi diye bakmak icin */
       if(!alan.transferler) alan.transferler = [];
       if(alan.durum === undefined) alan.durum = 'yok';
       /* Eski ARAC / SOFOR kalemleri artik kullanilmiyor */
@@ -16794,7 +16887,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.3.0';
+const APP_SURUM = '9.4.1';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
