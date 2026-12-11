@@ -1632,7 +1632,7 @@ tr.tk-vurgu > td{ animation:tkSatirYanip .75s ease-in-out 4 both; }
         <div class="form-grid" id="ue-leg1-grid">
           <div class="form-group"><label>Uçuş No</label><input type="text" id="ue-no"></div>
           <div class="form-group"><label>Tescil</label><input type="text" id="ue-reg" placeholder="9HGKM" style="text-transform:uppercase;"></div>
-          <div class="form-group"><label>Geldiği / Gideceği Yer</label><input type="text" id="ue-yer" placeholder="ICAO" maxlength="4" style="text-transform:uppercase;"></div>
+          <div class="form-group"><label>Geldiği Yer</label><input type="text" id="ue-yer" placeholder="ICAO" maxlength="4" style="text-transform:uppercase;"></div>
           <div class="form-group"><label>Havalimanı (ICAO)</label><select id="ue-havalimanı" onchange="const e2=document.getElementById('ue2-havalimanı');if(e2)e2.value=this.value;"></select></div>
           <div class="form-group"><label>Tip</label><select id="ue-tip"><option value="inis">ARR (İniş)</option><option value="kalkis">DEP (Kalkış)</option><option value="tech_in">TECH Stop (İniş)</option><option value="tech_out">TECH Stop (Kalkış)</option></select></div>
           <div class="form-group"><label>Tarih</label><input type="text" placeholder="GG.AA.YYYY" id="ue-tarih" onblur="normalizeDateInput(this)"></div>
@@ -1663,8 +1663,8 @@ tr.tk-vurgu > td{ animation:tkSatirYanip .75s ease-in-out 4 both; }
         <div class="form-grid">
           <div class="form-group"><label>Uçuş No</label><input type="text" id="ue2-no"></div>
           <div class="form-group"><label>Tescil</label><input type="text" id="ue2-reg" placeholder="9HGKM" style="text-transform:uppercase;"></div>
-          <div class="form-group"><label>Geldiği / Gideceği Yer</label><input type="text" id="ue2-yer" placeholder="ICAO" maxlength="4" style="text-transform:uppercase;"></div>
           <div class="form-group"><label>Havalimanı (ICAO)</label><select id="ue2-havalimanı"></select></div>
+          <div class="form-group"><label>Gideceği Yer</label><input type="text" id="ue2-yer" placeholder="ICAO" maxlength="4" style="text-transform:uppercase;"></div>
           <div class="form-group"><label>Tip</label><select id="ue2-tip"><option value="inis">ARR (İniş)</option><option value="kalkis">DEP (Kalkış)</option><option value="tech_in">TECH Stop (İniş)</option><option value="tech_out">TECH Stop (Kalkış)</option></select></div>
           <div class="form-group"><label>Tarih</label><input type="text" placeholder="GG.AA.YYYY" id="ue2-tarih" onblur="normalizeDateInput(this)"></div>
           <div class="form-group"><label>Uçuş Saati (24s)</label><input type="text" placeholder="SS:DD" id="ue2-saat"></div>
@@ -4576,15 +4576,30 @@ function rosterSil(){
 // ============================================================
 // SHIFT FITS
 // ============================================================
-function shiftFits(v,ucakBas,ucakBit){
-  if(ucakBas<0||ucakBit<0) return false;
-  let vb=s2m(v.baslangic);let vt=s2m(v.bitis);
+/* Bir saat araligi ucusu kapsiyor mu — vardiya ve fazla mesai icin ortak */
+function araliKapsiyorMu(basStr,bitStr,ucakBas,ucakBit){
+  if(!basStr||!bitStr) return false;
+  let vb=s2m(basStr), vt=s2m(bitStr);
   if(vt<=vb)vt+=1440;
-  let ub=ucakBas;let ut=ucakBit;
+  let ub=ucakBas, ut=ucakBit;
   if(ut<=ub)ut+=1440;
-  if(vb>ub+480)vb-=1440,vt-=1440;
+  if(vb>ub+480){vb-=1440;vt-=1440;}
   const TOLERANS=30;
   return ub>=vb&&ut<=(vt+TOLERANS);
+}
+/* Kaydin FAZLA MESAI araligi ucusu kapsiyor mu.
+   Fazla mesai "vardiya disinda bu saatlerde calisildi" demektir; bu
+   yuzden atama motoru da vardiya gibi kabul eder. Daha once yalnizca
+   uyari ucgenini susturuyordu, atamaya girmiyordu.                  */
+function fmKapsiyorMu(v,ucakBas,ucakBit){
+  if(!v||!v.fm||!v.fm.bas||!v.fm.bit) return false;
+  if(ucakBas<0||ucakBit<0) return false;
+  return araliKapsiyorMu(v.fm.bas,v.fm.bit,ucakBas,ucakBit);
+}
+function shiftFits(v,ucakBas,ucakBit){
+  if(ucakBas<0||ucakBit<0) return false;
+  if(araliKapsiyorMu(v.baslangic,v.bitis,ucakBas,ucakBit)) return true;
+  return fmKapsiyorMu(v,ucakBas,ucakBit);
 }
 
 // Gece vardiyasının ertesi günkü uçuşu kapsayıp kapsamadığını kontrol et
@@ -4612,10 +4627,15 @@ function shiftFitsWithPrevDay(tarih,pId,ucakBas,ucakBit){
     const ogN=prevDay(tarih);
     const gvOgN=V.filter(v=>v.personelId===pId&&v.tarih===ogN&&v.tip!=='status');
     return gvOgN.some(v=>{
-      let vb=s2m(vBasGet(v)),vt=s2m(vBitGet(v));
-      if(vt<=vb)vt+=1440; // gece geçişli: 01:30 → 1530
-      if(vb>basNorm+480){vb-=1440;vt-=1440;}
-      return basNorm>=vb&&bitNorm<=(vt+30);
+      const dene=function(bS,bT){
+        if(!bS||!bT) return false;
+        let vb=s2m(bS),vt=s2m(bT);
+        if(vt<=vb)vt+=1440; // gece geçişli: 01:30 → 1530
+        if(vb>basNorm+480){vb-=1440;vt-=1440;}
+        return basNorm>=vb&&bitNorm<=(vt+30);
+      };
+      if(dene(vBasGet(v),vBitGet(v))) return true;
+      return v.fm ? dene(v.fm.bas,v.fm.bit) : false;
     });
   }
   if(ucakBit<0) return false;
@@ -4624,12 +4644,17 @@ function shiftFitsWithPrevDay(tarih,pId,ucakBas,ucakBit){
   const og=prevDay(tarih);
   const gvOnceki=V.filter(v=>v.personelId===pId&&v.tarih===og&&v.tip!=='status');
   return gvOnceki.some(v=>{
-    const vt=s2m(vBitGet(v)),vb2=s2m(vBasGet(v));
-    if(vt>=vb2) return false;
-    let vb=vb2,vtx=vt+1440;
-    let ub=ucakBas+1440,ut=ucakBit+1440;
-    if(vb>ub+480){vb-=1440;vtx-=1440;}
-    return ub>=vb&&ut<=(vtx+30);
+    const dene=function(bS,bT){
+      if(!bS||!bT) return false;
+      const vt=s2m(bT),vb2=s2m(bS);
+      if(vt>=vb2) return false;          /* yalniz gece gecisli aralik */
+      let vb=vb2,vtx=vt+1440;
+      let ub=ucakBas+1440,ut=ucakBit+1440;
+      if(vb>ub+480){vb-=1440;vtx-=1440;}
+      return ub>=vb&&ut<=(vtx+30);
+    };
+    if(dene(vBasGet(v),vBitGet(v))) return true;
+    return v.fm ? dene(v.fm.bas,v.fm.bit) : false;
   });
 }
 
@@ -4862,9 +4887,14 @@ function atamaBul(icao,tarih,ucakBas,ucakBit,skipId=null,koordine=false){
     // İzin / status kontrolü
     // Koordine uçuşlar: sadece gerçek izinler (M,R,G,FO) engeller, OFF/Y çalışabilir
     // Koordine olsa da OFF/Y/RT izinlilere atama yapma
-    const engellenenStPU=kisitliRolPU
+    let engellenenStPU=kisitliRolPU
       ? ['RT','M','R','Y','G','FO']
       : ['OFF','Y','M','R','RT','G','FO'];
+    /* Bu ucusu kapsayan FAZLA MESAI yazilmissa OFF engel olmaz:
+       fazla mesai zaten "izin gunumde bu saatlerde calistim" demektir.
+       Gercek izinler (RT/M/R/Y/G/FO) engellemeye devam eder.         */
+    const fmKapsiyor=[].concat(gvBugun,gvOnceki).some(v=>fmKapsiyorMu(v,ucakBas,ucakBit));
+    if(fmKapsiyor) engellenenStPU=engellenenStPU.filter(x=>x!=='OFF');
     const statusV=V.filter(v=>v.personelId===p.id&&v.tarih===statusTarih&&v.tip==='status');
     if(statusV.some(v=>engellenenStPU.includes(v.statusCode))) return false;
     // Çakışma kontrolü — koordine uçuşlar için çakışmayı görmezden gel
@@ -16887,7 +16917,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.4.1';
+const APP_SURUM = '9.4.2';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;

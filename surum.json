@@ -1,9 +1,11 @@
 {
-  "surum": "9.4.1",
+  "surum": "9.4.2",
   "tarih": "11.12.2026",
   "degisiklikler": [
-    "EKİP ve YOLCU bölümleri birlikte açıkken her transfer satırı hangi bölüme ait olduğunu yazıyor: 'EKIP – ...' / 'PAX – ...'",
-    "Hücrede kısa etiket kullanılıyor: YOLCU yerine PAX (pencere başlıkları EKİP TRANSFERİ / YOLCU TRANSFERİ olarak kaldı)",
-    "Tek bölüm açıkken ön ek hiç yazılmıyor — pick up satırındaki gereksiz 'EKIP –' de kalktı, hücre kısaldı"
+    "DÜZELTME: fazla mesai saatleri artık atama motoruna giriyor — vardiyası uçuşu kapsamayan ama fazla mesai yazılmış personele atama yapılabiliyor (daha önce yalnızca uyarı üçgenini susturuyordu)",
+    "Fazla mesai önceki günün gece aralığında da (ör. 23:30–01:30) sayılıyor",
+    "OFF gününe uçuşu kapsayan fazla mesai yazılmışsa OFF atamayı engellemiyor; yıllık izin ve diğer gerçek izinler engellemeye devam ediyor",
+    "Uçuş düzenleme penceresi 1. bacak: 'Geldiği / Gideceği Yer' yerine 'Geldiği Yer'",
+    "Uçuş düzenleme penceresi 2. bacak: önce 'Havalimanı (ICAO)', sonra 'Gideceği Yer'"
   ]
 }
