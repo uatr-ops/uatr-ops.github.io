@@ -1,1 +1,17 @@
-{"surum": "9.1.0", "tarih": "11.12.2026", "notlar": "YENI: TRANSPORT sutunu TRANSFER modulu oldu. Ust secim SORULACAK / SORULDU / ISTEMEDI / EKIP TRANSFER TALEBI VAR. Ekip talebinde bir UATR icin SINIRSIZ transfer kaydi tutulabiliyor; her kayit kendi penceresinde duzenleniyor. Transfer tipi CIFT YON / TAHSIS / TEK YON / EK TRANSFER. Firma listesi havalimanina gore siralaniyor: LTAI'de LUCKY, LTAZ ve LTAU'da VEGA basta, LTFE'de DOLPHIN ikinci sirada; elle firma eklenebiliyor ve kalici saklaniyor. Asamalar TALEP MAILI ATILDI (turuncu) / KONFIRME EDILDI (sari) / ARAC DETAYI GELDI (yesil), arac detayi icin ayri not alani. CIFT YON secilince KALKIS TRANSFER ISLEMLERI bolumu aciliyor: pick up sorulacak, pick up bilgisi (BILDIR / BILDIRILDI) ve transfer detaylari (GELDI / EKIBE-OPERATORE BILDIRILDI). Pick up saati serbest metinden cozuluyor (630 pick up -> 06:30LT). Hucrede yalnizca aktif talepler, ipucunda tum talepler sirayla gorunuyor. Saatler her zaman lokal."}
+{
+  "surum": "9.2.0",
+  "tarih": "11.12.2026",
+  "degisiklikler": [
+    "SLOT/PPR: slot koordineli olmayan meydanlarda 'SLOT' yerine 'MEYDAN OLURU' yazar",
+    "TRANSFER: ekip talebi seçilince otomatik ÇİFT YÖN kaydı açılmaz, tipi kullanıcı seçer",
+    "TRANSFER: TAHSİS ve TEK YÖN kayıtlarında da kalkış pick-up ve araç detayı adımları açık",
+    "TRANSFER: YOLCU TRANSFERİ ayrı bölüm olarak eklendi, ekip ile birlikte açılabilir",
+    "TRANSFER: hücre rengi artık en geri kalan adımın rengi; son aşama (MÜŞTERİYE BİLDİRİLDİ) yeşil",
+    "TRANSFER penceresine hücre rengi kutucukları ve 'otomatik notu gizle' eklendi",
+    "PERMISSION: Münferit Permi aşaması BAŞVURULDU / REVIZE BASVURULDU / ONAYLANDI oldu, permi numarası girilebilir",
+    "PERMISSION: iç hat permisi gerekiyorsa 'Münferit permi gerekli' kendiliğinden işaretlenir",
+    "PERMISSION: iç hat FERRY uçuşta otomasyon kaydı güncelse kırmızı uyarı verilmez",
+    "PERMISSION: dekont, GENDEC, kabotaj ve pasaport notları hücreden çıkıp Münferit Permi aşamasının altına taşındı",
+    "PERMISSION: manuel not tek yerde tutuluyor, silinen 'ok permi' metni hücrede geri gelmiyor"
+  ]
+}

@@ -8744,6 +8744,18 @@ function gsUygula(liste){
     const oncekiLen=U.length;
     U=U.filter(x=>!iptalUatrSet.has(String(x.uatr)));
     silinen+=oncekiLen-U.length;
+    /* CHECKLIST kaydi SILINMEZ — uzerinde yapilmis butun is (permi,
+       evrak, transfer, notlar) durur. Yalnizca durumu IPTAL'e cekilir;
+       boylece ana listeden kalkar, arsivde kalir ve gerekirse geri
+       alinabilir. Eskiden yalnizca U listesinden siliniyordu, satir
+       OMCL'de oldugu gibi duruyordu.                                 */
+    iptalUatrSet.forEach(function(uu){
+      var ck = (typeof CHK !== 'undefined') ? CHK[String(uu)] : null;
+      if(ck && ck.status !== 'C'){
+        ck.status = 'C';
+        ck._iptalNot = 'FW\'de CNX — ' + (typeof todayStr === 'function' ? todayStr() : '');
+      }
+    });
   }
 
   // 2) Normal ekle/güncelle
@@ -8767,6 +8779,12 @@ function gsUygula(liste){
   });
 
   liste.filter(u=>!u._iptal).forEach(u=>{
+    /* Daha once iptal edilmis bir UATR tekrar geliyorsa iptal kalkar */
+    var ckGeri = (typeof CHK !== 'undefined') ? CHK[String(u.uatr)] : null;
+    if(ckGeri && ckGeri.status === 'C'){
+      ckGeri.status = 'A';
+      delete ckGeri._iptalNot;
+    }
     let mevcutIdx=U.findIndex(x=>gsUatrAnahtar(x.uatr)===gsUatrAnahtar(u.uatr)&&x.tip===u.tip);
     if(mevcutIdx>=0){
       // Güncelle — atanan personeli ve not'u koru, diğerlerini güncelle
@@ -9102,9 +9120,36 @@ async function fbBelgeleriYaz(){
   }
 }
 
+/* Bekleyen yazma var mi — sayfa kapanirken hemen gonderilecek mi diye */
+var _fbBekleyen = false;
+
+/* Sayfa gizlenince / kapanirken bekleyen kaydi HEMEN gonder.
+   Telefonda kaydettikten sonra uygulamadan cikilinca 2 saniyelik
+   gecikme dolmadan sayfa askiya aliniyor ve yazma hic gitmiyordu —
+   imza gibi degisiklikler sessizce kayboluyordu.                   */
+async function fbHemenYaz(){
+  if(!_fbBekleyen) return;
+  if(!window._fbUser || !window._fbIlkVeriGeldi) return;
+  clearTimeout(_syncTimeout);
+  _fbBekleyen = false;
+  try{
+    await fbBelgeleriYaz();
+    _lastSaveTs = Date.now();
+    var ind = document.getElementById('sync-indicator');
+    if(ind){ ind.textContent='☁ Senkronize'; ind.style.color='#00d084'; }
+  }catch(e){ console.error('fbHemenYaz:', e); _fbBekleyen = true; }
+}
+document.addEventListener('visibilitychange', function(){
+  if(document.hidden) fbHemenYaz();
+});
+window.addEventListener('pagehide', function(){ fbHemenYaz(); });
+window.addEventListener('blur',     function(){ fbHemenYaz(); });
+
 function fbSave(){
   clearTimeout(_syncTimeout);
+  _fbBekleyen = true;
   _syncTimeout=setTimeout(async ()=>{
+    _fbBekleyen = false;
     if(!window._fbUser) return;
     if(!window._fbIlkVeriGeldi){
       /* Henüz buluttan veri gelmedi — bellekteki veri güvenilir değil.
@@ -9307,9 +9352,21 @@ function tkUcluBul(kod){
   return null;
 }
 /* Bir kalemin hucrede gorunecek metni */
-function tkUcluMetin(alanKod, itemAd, durum){
+/* Slot koordineli meydanlarda "SLOT", digerlerinde "MEYDAN OLURU" */
+function trSlotAd(ap){
+  var k = String(ap||'').trim().toUpperCase().split('→')[0].trim();
+  return (TK_SLOT_MEYDAN.indexOf(k) >= 0) ? 'SLOT' : 'MEYDAN OLURU';
+}
+/* Alanin bagli oldugu kaydin havalimani — anlik degil, okunduğu anda */
+function tkAlanAp(alan){
+  if(!alan) return '';
+  if(alan._uatr && typeof CHK !== 'undefined' && CHK[alan._uatr])
+    return CHK[alan._uatr].ap || '';
+  return alan._ap || '';
+}
+function tkUcluMetin(alanKod, itemAd, durum, ap){
   if(!durum || durum === 'yok') return '';
-  var asil = (alanKod === 'handling') ? 'HANDLING' : 'SLOT';
+  var asil = (alanKod === 'handling') ? 'HANDLING' : trSlotAd(ap);
   var d = tkUcluBul(durum);
   if(!d) return '';
   if(d.kod === 'ok') return asil + ' OK';            /* ikisinde de sade OK */
@@ -9321,11 +9378,11 @@ function tkUcluMetin(alanKod, itemAd, durum){
   return asil + ' ' + d.ad;                          /* SLOT ATILACAK            */
 }
 /* Alanin uclu ozeti ve rengi — en kotu durum rengi kazanir */
-function tkUcluOzet(alanKod, alan){
+function tkUcluOzet(alanKod, alan, ap){
   var metin = [], enKotu = '';
   var sira = { atilacak:3, atildi:2, ok:1 };
   (alan.items||[]).forEach(function(i){
-    var m = tkUcluMetin(alanKod, i.ad, i.durum);
+    var m = tkUcluMetin(alanKod, i.ad, i.durum, ap);
     if(!m) return;
     if(metin.indexOf(m) < 0) metin.push(m);
     if(!enKotu || (sira[i.durum]||0) > (sira[enKotu]||0)) enKotu = i.durum;
@@ -9380,6 +9437,24 @@ var TK_ALANLAR = [
 
 /* Evrak ve asama kutucuklari — dort durum, dort renk.
    ISTENDI kirmizi · GELDI sari · BASVURULDU turuncu · ONAYLANDI yesil */
+/* Munferit permi asamasinin kendi durumlari — digerlerinden farkli */
+var PM_PERMI_DURUM = [
+  { kod:'basvuruldu', ad:'BAŞVURULDU',       renk:'#ea7317', yazi:'#1f1300' },
+  { kod:'revize',     ad:'REVIZE BASVURULDU',renk:'#eab308', yazi:'#2b1a00' },
+  { kod:'onaylandi',  ad:'ONAYLANDI',        renk:'#16a34a', yazi:'#f0fdf4' }
+];
+/* Permi hucresinde gorunecek metin — ichat / munferit ayrimiyla */
+function pmPermiAsamaMetni(uatr, onEk){
+  var pm = pmAl(uatr);
+  var d  = pmAsamaDurum(pm, 'permi');
+  var no = String(pm.permiNo || '').trim();
+  var ad = onEk || 'MUNFERIT';
+  if(d === 'onaylandi')  return ad + ' PERMI OK' + (no ? ' ' + no : '');
+  if(d === 'revize')     return ad + ' PERMI REVIZESI BASVURULDU TAKIP';
+  if(d === 'basvuruldu') return ad + ' PERMI BASVURULDU';
+  return '';
+}
+
 var TK_DURUMLAR = [
   { kod:'yok',        ad:'—',          renk:'var(--muted)', yazi:'var(--muted)' },
   { kod:'istendi',    ad:'İstendi',    renk:'#dc2626', yazi:'#fff1f2' },
@@ -9443,7 +9518,7 @@ function tkOzetUret(alan, kod){
   }
   /* Uc durumlu alanlar (SLOT, HANDLING): kalem adi + durum */
   if(a0 && a0.ucluSecim){
-    var u = tkUcluOzet(kod, alan);
+    var u = tkUcluOzet(kod, alan, tkAlanAp(alan));
     var elleU = (alan.not||'').trim();
     if(elleU && u.yazi) return elleU + ' / ' + u.yazi;
     return elleU || u.yazi;
@@ -10078,31 +10153,49 @@ function pmPermiKarar(uatr){
            (israilMi ? ' — UCUS AMACI BASVURUYA NOT OLARAK YAZILACAK' : ''));
   }
 
-  /* IC HAT (d): ICAO uyeligine bakilmaksizin otomasyon kaydi + munferit permi */
+  /* Permi ALINMIS olanlar — hucrede yesil bilgi olarak gorunur */
+  var pOk = [];
+
+  /* IC HAT (d) */
   if(ic.ichat){
     if(mat.ferry){
-      /* Otomasyon kaydi olan, ICAO uyesi tescilli ferry ic hat ucusu:
-         permi alinmaz, yalnizca guncel GENDEC kontrol edilir.        */
-      p.push('ICHAT FERRY — PERMI GEREKMIYOR, GUNCEL GENDEC KONTROL ET');
-    } else if(!pmAsamaOk(pm,'permi')){
-      p.push('ICHAT — MUNFERIT PERMI ALINACAK' +
-             (ic.belirsiz ? ' (YOLCU SAYISI GIRILMEMIS, KONTROL ET)'
-                          : (ic.yolculu ? '' : ' (FERRY — TESCIL ICAO UYESI DEGIL)')) +
-             ' — DEKONT + GENDEC' +
-             ((ic.yolculu || ic.belirsiz)
-              ? ' — KABOTAJ: YOLCULARIN UCAK SAHIBIYLE ILISKISI BASVURUYA YAZILACAK' : ''));
+      /* FERRY IC HAT: otomasyon kaydi (firma + kuyruk + sigorta) guncelse
+         sorun yoktur. Kirmizi uyari YOK — yolcu eklenirse permi gerekir,
+         o zaman asagidaki dala duser.                                  */
+    } else {
+      /* Ichat permi gerekiyor: "Münferit permi gerekli" kutusu kendiliginden
+         isaretlenir, boylece Münferit Permi asamasi acilir ve permi
+         numarasi girilebilir.                                          */
+      if(!pm.permiGerek && !pm._permiSecildi) pm.permiGerek = true;
+      var mIc = pmPermiAsamaMetni(uatr, 'ICHAT');
+      if(pmAsamaOk(pm,'permi'))      pOk.push(mIc || 'ICHAT PERMI OK');
+      else if(mIc)                   p.push(mIc);
+      else                           p.push('ICHAT PERMI ALINACAK' +
+                                       (ic.belirsiz ? ' (YOLCU SAYISI GIRILMEMIS, KONTROL ET)' : ''));
     }
   }
   /* DIS HAT (b): tescil ICAO uyesi degil ve firma PVT -> munferit permi */
-  else if(mat.permi && !pmAsamaOk(pm,'permi')){
-    p.push('MUNFERIT PERMI ALINACAK — TESCIL ICAO UYESI DEGIL — DEKONT + GENDEC');
+  else if(mat.permi){
+    var mD = pmPermiAsamaMetni(uatr, 'MUNFERIT');
+    if(pmAsamaOk(pm,'permi'))  pOk.push(mD || 'MUNFERIT PERMI OK');
+    else if(mD)                p.push(mD);
+    else                       p.push('MUNFERIT PERMI ALINACAK — TESCIL ICAO UYESI DEGIL');
   }
   /* Elle isaretlenmis munferit permi */
-  else if(pm.permiGerek && !pmAsamaOk(pm,'permi')){
-    p.push('MUNFERIT PERMI ALINACAK');
+  else if(pm.permiGerek){
+    var mE = pmPermiAsamaMetni(uatr, 'MUNFERIT');
+    if(pmAsamaOk(pm,'permi'))  pOk.push(mE || 'MUNFERIT PERMI OK');
+    else if(mE)                p.push(mE);
+    else                       p.push('MUNFERIT PERMI ALINACAK');
   }
 
   if(p.length){ pmPermiKarar.seviye = 'kirmizi'; return p.join(' / '); }
+
+  /* Permi alinmis — yesil bilgi */
+  if(pOk.length){
+    pmPermiKarar.seviye = 'yesil';
+    return pOk.join(' / ') + (hmmsUyari ? ' / ' + hmmsUyari : '');
+  }
 
   /* Permi gerekmeyen ucusta HMMS uyarisi varsa: ucus yapilabilir,
      uyari turuncu olarak gosterilir (SHGM notu).                      */
@@ -10126,12 +10219,18 @@ function pmKuyrukEvrakHazir(uatr){
 /* PERMISSION hucresi: elle not + otomatik karar */
 function pmPermiHucresi(uatr, alan){
   var pm = (typeof pmAl === 'function') ? pmAl(uatr) : null;
+  /* MANUEL NOT tek yerde durur: pm.not.  Eski kayitlarda metin alan.not
+     icinde kalmis olabilir; ilk okumada oraya tasinir, yoksa MANUEL NOT
+     kutusundan silinince hucrede geri geliyordu.                     */
+  if(pm && !String(pm.not||'').trim() && alan && String(alan.not||'').trim()){
+    pm.not = String(alan.not).trim();
+    alan.not = '';
+  }
   var elle = String((pm && pm.not) || '').trim();
-  if(!elle) elle = (alan && alan.not ? String(alan.not).trim() : '');
   /* Kullanici otomatik notu gizlemeyi secmisse yalniz kendi yazdigi kalir */
   if(alan && alan.otoGizle){
     var elleR0 = tkElleRenk(alan);
-    return { yazi: String((alan.not||'')).trim(),
+    return { yazi: elle,
              renk: elleR0 || { bg:'transparent', fg:'var(--text)' },
              ipucu: 'Otomatik not gizlendi — yalnızca elle yazılan görünüyor' };
   }
@@ -10307,8 +10406,22 @@ var TR_UST = [
   { kod:'sorulacak', ad:'SORULACAK',                yazi:'TRANSFER SORULACAK',     bg:'#dc2626', fg:'#fff1f0' },
   { kod:'soruldu',   ad:'SORULDU',                  yazi:'TRANSFER SORULDU',       bg:'#ea7317', fg:'#1f1300' },
   { kod:'istemedi',  ad:'ISTEMEDI',                 yazi:'TRANSFER ISTEMEDI',      bg:'#334155', fg:'#e2e8f0' },
-  { kod:'ekip',      ad:'EKIP TRANSFER TALEBI VAR', yazi:'EKIP TRANSFER AYARLANACAK', bg:'#dc2626', fg:'#fff1f0' }
+  { kod:'ekip',      ad:'EKIP TRANSFER TALEBI VAR', yazi:'EKIP TRANSFER AYARLANACAK', bg:'#dc2626', fg:'#fff1f0' },
+  { kod:'yolcu',     ad:'YOLCU TRANSFER TALEBI VAR',yazi:'YOLCU TRANSFER AYARLANACAK',bg:'#dc2626', fg:'#fff1f0' }
 ];
+/* EKIP ve YOLCU ayri ayri acilabilir; ikisi birden de acik olabilir */
+var TR_TALEP = ['ekip','yolcu'];
+function trTalepAcikMi(alan, kim){
+  if(!alan) return false;
+  if(alan.talepler) return alan.talepler.indexOf(kim) >= 0;
+  return alan.durum === kim;            /* eski kayitlar */
+}
+function trTalepAcik(alan){
+  if(!alan) return [];
+  if(alan.talepler) return alan.talepler.slice();
+  return (alan.durum === 'ekip' || alan.durum === 'yolcu') ? [alan.durum] : [];
+}
+function trKimAd(kim){ return kim === 'yolcu' ? 'YOLCU' : 'EKIP'; }
 var TR_TIP = [
   { kod:'cift',   ad:'ÇİFT YÖN', uzun:'ÇİFT YÖN' },
   { kod:'tahsis', ad:'TAHSİS',   uzun:'TAHSİS'   },
@@ -10357,11 +10470,13 @@ function trAlan(uatr){
   var a = k.alanlar['transport'] || (k.alanlar['transport'] = tkBosAlan('transport'));
   if(!a.transferler) a.transferler = [];
   if(a.durum === undefined) a.durum = 'yok';
+  if(!a.talepler) a.talepler = trTalepAcik(a);     /* eski kayitlardan gecis */
+  a.transferler.forEach(function(t){ if(!t.kim) t.kim = 'ekip'; });
   return a;
 }
-function trYeniKayit(tip){
+function trYeniKayit(tip, kim){
   return { id: 'tr' + Date.now() + Math.floor(Math.random()*1000),
-           tip: tip || 'cift', firma:'', asama:'', not:'', aracNot:'',
+           kim: kim || 'ekip', tip: tip || 'cift', firma:'', asama:'', not:'', aracNot:'',
            kalkis: { sor:false, sorNot:'', pickupNot:'', pickupDurum:'',
                      detayNot:'', detayDurum:'' } };
 }
@@ -10386,6 +10501,7 @@ function trSaatBul(metin){
 function trKayitMetni(tr){
   var f = tr.firma || '';
   var n = String(tr.not||'').trim();
+  var KIM = trKimAd(tr.kim);
   var p = [];
 
   if(tr.tip === 'ek'){
@@ -10397,8 +10513,8 @@ function trKayitMetni(tr){
 
   /* --- Ana transfer --- */
   if(!tr.asama){
-    p.push(n ? n + ' – ' + (f ? 'EKIP TRANSFER AYARLANACAK – ' + f : 'EKIP TRANSFER AYARLANACAK')
-             : (f ? 'EKIP TRANSFER AYARLANACAK – ' + f : 'EKIP TRANSFER AYARLANACAK'));
+    var ayar = KIM + ' TRANSFER AYARLANACAK' + (f ? ' – ' + f : '');
+    p.push(n ? n + ' – ' + ayar : ayar);
   } else if(tr.asama === 'talep'){
     p.push((n ? n + ' – ' : '') + f + ' - TALEP MAILI ATILDI');
   } else if(tr.asama === 'konfirme'){
@@ -10408,24 +10524,25 @@ function trKayitMetni(tr){
            (String(tr.aracNot||'').trim() || 'ARAC DETAYI GELDI'));
   }
 
-  /* --- CIFT YON: kalkis islemleri --- */
-  if(tr.tip === 'cift'){
+  /* --- KALKIS ISLEMLERI: EK TRANSFER disinda her tipte --- */
+  if(tr.tip !== 'ek'){
     var kk = tr.kalkis || {};
-    var tipAd = 'ÇİFT YÖN';
+    var tt = TR_TIP.find(function(x){ return x.kod === tr.tip; });
+    var tipAd = tt ? tt.uzun : 'ÇİFT YÖN';
     if(kk.detayDurum){
       var saat0 = trSaatBul(kk.pickupNot);
-      var g = 'EKIP – ' + f + ' – PICK UP ' + (saat0 ? saat0 + 'LT' : '') + ' – ' +
+      var g = KIM + ' – ' + f + ' – PICK UP ' + (saat0 ? saat0 + 'LT' : '') + ' – ' +
               (String(kk.detayNot||'').trim() || 'ARAC SOFOR DETAYI');
       if(kk.detayDurum === 'bildirildi') g += ' – MÜŞTERİYE BİLDİRİLDİ';
       p.push(g);
     } else if(kk.pickupDurum){
       var saat = trSaatBul(kk.pickupNot);
       var bildirildi = (kk.pickupDurum === 'bildirildi');
-      p.push('EKIP – ' + f + ' – ' + (bildirildi ? '' : tipAd + ' - ') +
+      p.push(KIM + ' – ' + f + ' – ' + (bildirildi ? '' : tipAd + ' - ') +
              'KALKIŞ PICK UP ' + (saat ? saat + 'LT ' : '') + f + "'E " +
              (bildirildi ? 'BILDIRILDI' : 'BILDIR'));
     } else if(kk.sor){
-      p.push('EKIP – ' + f + ' – ' + tipAd + ' - KALKIŞ PICK UP SOR' +
+      p.push(KIM + ' – ' + f + ' – ' + tipAd + ' - KALKIŞ PICK UP SOR' +
              (String(kk.sorNot||'').trim() ? ' – ' + String(kk.sorNot).trim() : ''));
     }
   }
@@ -10434,8 +10551,72 @@ function trKayitMetni(tr){
 
 /* Bir kaydin "bitmis" sayilip sayilmayacagi — hucrede aktifler gosterilir */
 function trBittiMi(tr){
-  if(tr.tip === 'cift') return (tr.kalkis && tr.kalkis.detayDurum === 'bildirildi');
+  if(tr.tip !== 'ek') return !!(tr.kalkis && tr.kalkis.detayDurum === 'bildirildi');
   return tr.asama === 'arac';
+}
+
+/* ---- TEK BIR KAYDIN RENGI ----
+   Asagidaki kalkis adimlari acikken ONLARIN rengi kazanir; boylece
+   "araç detayı geldi" yesili, bekleyen bir pick-up uyarisini
+   gizlemez. Son adim (musteriye bildirildi) her zaman yesildir.    */
+var TR_RENK = {
+  kirmizi:{ bg:'#dc2626', fg:'#fff1f0' },
+  turuncu:{ bg:'#ea7317', fg:'#1f1300' },
+  sari:   { bg:'#eab308', fg:'#2b1a00' },
+  yesil:  { bg:'#16a34a', fg:'#f0fdf4' }
+};
+function trKayitRenk(tr){
+  if(!tr) return { bg:'transparent', fg:'var(--muted)' };
+  var kk = tr.kalkis || {};
+  if(tr.tip !== 'ek'){
+    if(kk.detayDurum === 'bildirildi')  return TR_RENK.yesil;    /* tamam */
+    if(kk.detayDurum === 'geldi')       return TR_RENK.sari;
+    if(kk.pickupDurum === 'bildirildi') return TR_RENK.sari;
+    if(kk.pickupDurum === 'bildir')     return TR_RENK.turuncu;
+    if(kk.sor)                          return TR_RENK.turuncu;
+  }
+  if(!tr.asama) return TR_RENK.kirmizi;
+  var a = TR_ASAMA.find(function(x){ return x.kod === tr.asama; });
+  return a ? { bg:a.bg, fg:a.fg } : TR_RENK.kirmizi;
+}
+/* Renk siralamasi — en "geri" olan hucreyi belirler */
+var TR_RENK_SIRA = { '#dc2626':4, '#ea7317':3, '#eab308':2, '#16a34a':1 };
+
+/* ---- Hucre rengi kutucuklari — TRANSFER penceresi icin ---- */
+function trRenkKutulariHtml(alan){
+  var h = '<div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:10px;' +
+          'padding-top:9px;border-top:1px solid var(--border);">' +
+          '<span style="font-size:0.72rem;color:var(--muted);">Hücre rengi:</span>';
+  TR_ELLE_RENK_LISTE().forEach(function(r){
+    var aktif = (alan.renk === r.kod);
+    h += '<button onclick="trRenkSec(\'' + r.kod + '\')" title="' + r.ad + '" ' +
+         'style="width:26px;height:22px;border-radius:5px;cursor:pointer;background:' + r.bg +
+         ';border:2px solid ' + (aktif ? 'var(--text)' : 'transparent') +
+         ';box-shadow:' + (aktif ? '0 0 0 2px var(--accent)' : 'none') + ';"></button>';
+  });
+  h += '<button onclick="trRenkSec(\'\')" title="Otomatik renge dön" ' +
+       'style="padding:2px 9px;border-radius:5px;cursor:pointer;font-size:0.7rem;' +
+       'border:1px solid ' + (alan.renk ? 'var(--border)' : 'var(--accent)') + ';' +
+       'background:transparent;color:' + (alan.renk ? 'var(--muted)' : 'var(--accent)') + ';' +
+       'font-weight:' + (alan.renk ? '400' : '700') + ';">otomatik</button>';
+  h += '<label style="display:flex;align-items:center;gap:5px;margin-left:auto;' +
+       'font-size:0.73rem;color:var(--muted);cursor:pointer;">' +
+       '<input type="checkbox" onchange="trOtoGizleDegis(this.checked)"' +
+       (alan.otoGizle ? ' checked' : '') +
+       ' style="accent-color:var(--accent);cursor:pointer;"> otomatik notu gizle</label>';
+  return h + '</div>';
+}
+function TR_ELLE_RENK_LISTE(){ return (typeof TK_ELLE_RENK !== 'undefined') ? TK_ELLE_RENK : []; }
+function trRenkSec(kod){
+  if(!_trAcik) return;
+  var a = trAlan(_trAcik.uatr);
+  a.renk = (a.renk === kod) ? '' : kod;
+  trGovdeCiz();
+}
+function trOtoGizleDegis(deger){
+  if(!_trAcik) return;
+  trAlan(_trAcik.uatr).otoGizle = !!deger;
+  trGovdeCiz();
 }
 
 /* ---- Hucre ipucu: TUM transferler sirayla (tamamlananlar dahil) ---- */
@@ -10459,37 +10640,38 @@ function trIpucu(alan){
 /* ---- Hucre ozeti ve rengi ---- */
 function trOzet(alan, hepsi){
   if(!alan) return '';
-  if(alan.durum && alan.durum !== 'ekip' && alan.durum !== 'yok'){
+  if(alan.durum && TR_TALEP.indexOf(alan.durum) < 0 && alan.durum !== 'yok'){
     var u = TR_UST.find(function(x){ return x.kod === alan.durum; });
     return u ? u.yazi : '';
   }
+  var acik = trTalepAcik(alan);
   var liste = (alan.transferler||[]).filter(function(t){ return hepsi || !trBittiMi(t); });
   if(!liste.length){
-    if(alan.durum === 'ekip') return 'EKIP TRANSFER AYARLANACAK';
-    return '';
+    return acik.map(function(kim){ return trKimAd(kim) + ' TRANSFER AYARLANACAK'; }).join('  |  ');
   }
   return liste.map(trKayitMetni).filter(Boolean).join('  |  ');
 }
 function trRenk(alan){
   if(!alan) return { bg:'transparent', fg:'var(--muted)' };
-  if(alan.durum && alan.durum !== 'ekip' && alan.durum !== 'yok'){
+  if(alan.durum && TR_TALEP.indexOf(alan.durum) < 0 && alan.durum !== 'yok'){
     var u = TR_UST.find(function(x){ return x.kod === alan.durum; });
     return u ? { bg:u.bg, fg:u.fg } : { bg:'transparent', fg:'var(--muted)' };
   }
-  var liste = (alan.transferler||[]).filter(function(t){ return !trBittiMi(t); });
-  if(alan.durum === 'ekip' && !liste.length) return { bg:'#dc2626', fg:'#fff1f0' };
-  if(!liste.length) return { bg:'transparent', fg:'var(--muted)' };
-  /* En geri asamadaki kayit rengi kazanir */
-  var sira = { '':4, talep:3, konfirme:2, arac:1 };
+  var acik = trTalepAcik(alan);
+  var hepsiL = alan.transferler || [];
+  var liste  = hepsiL.filter(function(t){ return !trBittiMi(t); });
+  /* Talep acik ama hic kayit yok -> daha ayarlanmadi */
+  if(acik.length && !hepsiL.length) return TR_RENK.kirmizi;
+  if(!hepsiL.length) return { bg:'transparent', fg:'var(--muted)' };
+  /* Hepsi tamamlandiysa yesil — kirmizi degil */
+  if(!liste.length) return TR_RENK.yesil;
   var enKotu = null, puan = 0;
   liste.forEach(function(t){
-    var p = sira[t.asama || ''] || 4;
-    if(p > puan){ puan = p; enKotu = t; }
+    var r = trKayitRenk(t);
+    var p = TR_RENK_SIRA[r.bg] || 4;
+    if(p > puan){ puan = p; enKotu = r; }
   });
-  if(!enKotu) return { bg:'transparent', fg:'var(--muted)' };
-  if(!enKotu.asama)              return { bg:'#dc2626', fg:'#fff1f0' };
-  var a = TR_ASAMA.find(function(x){ return x.kod === enKotu.asama; });
-  return a ? { bg:a.bg, fg:a.fg } : { bg:'transparent', fg:'var(--muted)' };
+  return enKotu || { bg:'transparent', fg:'var(--muted)' };
 }
 
 
@@ -10524,16 +10706,26 @@ function trKaydet(){
 
 function trDurumSec(kod){
   var a = trAlan(_trAcik.uatr);
-  a.durum = (a.durum === kod) ? 'yok' : kod;
-  if(a.durum === 'ekip' && !a.transferler.length) a.transferler.push(trYeniKayit('cift'));
+  if(TR_TALEP.indexOf(kod) >= 0){
+    /* EKIP ve YOLCU bagimsiz acilir; ikisi birden acik olabilir.
+       Talep acilinca KAYIT OLUSTURULMAZ — tipi kullanici secer.   */
+    var i = a.talepler.indexOf(kod);
+    if(i >= 0) a.talepler.splice(i, 1); else a.talepler.push(kod);
+    a.durum = a.talepler.length ? 'ekip' : 'yok';   /* eski alan uyumu */
+  } else {
+    a.durum = (a.durum === kod) ? 'yok' : kod;
+    if(a.durum !== 'yok') a.talepler = [];
+  }
   a.ozet = trOzet(a);
   trGovdeCiz();
 }
 
-function trEkle(tip){
+function trEkle(tip, kim){
   var a = trAlan(_trAcik.uatr);
-  a.durum = 'ekip';
-  a.transferler.push(trYeniKayit(tip || 'cift'));
+  kim = kim || 'ekip';
+  if(a.talepler.indexOf(kim) < 0) a.talepler.push(kim);
+  if(TR_TALEP.indexOf(a.durum) < 0) a.durum = 'ekip';
+  a.transferler.push(trYeniKayit(tip || 'cift', kim));
   a.ozet = trOzet(a);
   trGovdeCiz();
 }
@@ -10551,10 +10743,12 @@ function trGovdeCiz(){
   var a = trAlan(_trAcik.uatr);
   var h = '';
 
-  /* 1) Ust dort kutucuk */
+  /* 1) Ust kutucuklar */
   h += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">';
   TR_UST.forEach(function(u){
-    var aktif = (a.durum === u.kod);
+    var aktif = (TR_TALEP.indexOf(u.kod) >= 0)
+                ? (a.talepler.indexOf(u.kod) >= 0)
+                : (a.durum === u.kod);
     h += '<button onclick="trDurumSec(\'' + u.kod + '\')" ' +
          'style="padding:7px 15px;border-radius:7px;cursor:pointer;font-size:0.79rem;' +
          'font-weight:' + (aktif?'700':'500') + ';border:1px solid ' +
@@ -10563,52 +10757,55 @@ function trGovdeCiz(){
   });
   h += '</div>';
 
-  if(a.durum !== 'ekip'){
+  if(!a.talepler.length){
     h += '<div style="color:var(--muted);font-size:0.8rem;padding:10px 0;">' +
          (a.durum === 'yok' ? 'Yukarıdan bir durum seç.'
           : 'Hücrede: <b>' + tkEsc(trOzet(a)) + '</b>') + '</div>';
+    h += trRenkKutulariHtml(a);
     el.innerHTML = h;
     return;
   }
 
-  /* 2) Transfer kayitlari */
-  h += '<div style="display:flex;align-items:center;justify-content:space-between;' +
-       'margin-bottom:7px;"><span style="font-size:0.74rem;color:var(--muted);' +
-       'letter-spacing:1px;font-weight:700;">TRANSFER TALEPLERİ (' +
-       a.transferler.length + ')</span>' +
-       '<span style="display:flex;gap:4px;">';
-  TR_TIP.forEach(function(t){
-    h += '<button onclick="trEkle(\'' + t.kod + '\')" title="Yeni ' + t.ad + ' transfer ekle" ' +
-         'style="padding:3px 10px;border-radius:6px;cursor:pointer;font-size:0.7rem;' +
-         'border:1px solid var(--border);background:transparent;color:var(--accent);">+ ' +
-         t.ad + '</button>';
-  });
-  h += '</span></div>';
-
-  if(!a.transferler.length){
-    h += '<div style="color:var(--muted);font-size:0.8rem;padding:8px 0;">' +
-         'Henüz transfer kaydı yok — yukarıdan ekle.</div>';
-  }
-  a.transferler.forEach(function(t, i){
-    var tip = TR_TIP.find(function(x){ return x.kod === t.tip; });
-    var r = trRenk({ durum:'ekip', transferler:[t] });
-    h += '<div style="border:1px solid var(--border);border-radius:8px;padding:9px 11px;' +
-         'margin-bottom:7px;background:var(--surface2);">' +
-         '<div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;">' +
-         '<span style="font-size:0.68rem;font-weight:700;background:var(--accent);' +
-         'color:#04121f;border-radius:4px;padding:1px 7px;">' + (i+1) + '. ' +
-         (tip ? tip.ad : t.tip) + '</span>' +
-         (t.firma ? '<span style="font-size:0.75rem;font-weight:700;">' + tkEsc(t.firma) + '</span>' : '') +
-         '<span style="margin-left:auto;display:flex;gap:5px;">' +
-         '<button class="btn btn-outline" style="padding:3px 11px;font-size:0.72rem;" ' +
-         'onclick="trDetayAc(\'' + _trAcik.uatr + '\',\'' + t.id + '\')">Aç / düzenle</button>' +
-         '<button class="btn btn-outline" style="padding:3px 9px;font-size:0.72rem;color:var(--danger);" ' +
-         'onclick="trSil(\'' + t.id + '\')">Sil</button></span></div>' +
-         '<div style="font-size:0.78rem;padding:4px 8px;border-radius:5px;background:' +
-         r.bg + ';color:' + r.fg + ';">' + tkEsc(trKayitMetni(t) || '(boş)') + '</div>' +
-         (trBittiMi(t) ? '<div style="font-size:0.68rem;color:var(--muted);margin-top:4px;">' +
-          '✓ tamamlandı — hücrede görünmez, kayıtta durur</div>' : '') +
-         '</div>';
+  /* 2) EKIP ve YOLCU bolumleri ayri ayri */
+  a.talepler.forEach(function(kim){
+    var kayitlar = a.transferler.filter(function(t){ return (t.kim||'ekip') === kim; });
+    h += '<div style="display:flex;align-items:center;justify-content:space-between;' +
+         'margin:12px 0 7px;"><span style="font-size:0.74rem;color:var(--accent);' +
+         'letter-spacing:1px;font-weight:700;">' + trKimAd(kim) + ' TRANSFERİ (' +
+         kayitlar.length + ')</span><span style="display:flex;gap:4px;flex-wrap:wrap;">';
+    TR_TIP.forEach(function(t){
+      h += '<button onclick="trEkle(\'' + t.kod + '\',\'' + kim + '\')" ' +
+           'title="Yeni ' + t.ad + ' ekle" ' +
+           'style="padding:3px 10px;border-radius:6px;cursor:pointer;font-size:0.7rem;' +
+           'border:1px solid var(--border);background:transparent;color:var(--accent);">+ ' +
+           t.ad + '</button>';
+    });
+    h += '</span></div>';
+    if(!kayitlar.length){
+      h += '<div style="color:var(--muted);font-size:0.78rem;padding:4px 0 8px;">' +
+           'Kayıt yok — yukarıdan tip seçerek ekle.</div>';
+    }
+    kayitlar.forEach(function(t, i){
+      var tip = TR_TIP.find(function(x){ return x.kod === t.tip; });
+      var r = trKayitRenk(t);
+      h += '<div style="border:1px solid var(--border);border-radius:8px;padding:9px 11px;' +
+           'margin-bottom:7px;background:var(--surface2);">' +
+           '<div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;">' +
+           '<span style="font-size:0.68rem;font-weight:700;background:var(--accent);' +
+           'color:#04121f;border-radius:4px;padding:1px 7px;">' + (i+1) + '. ' +
+           (tip ? tip.ad : t.tip) + '</span>' +
+           (t.firma ? '<span style="font-size:0.75rem;font-weight:700;">' + tkEsc(t.firma) + '</span>' : '') +
+           '<span style="margin-left:auto;display:flex;gap:5px;">' +
+           '<button class="btn btn-outline" style="padding:3px 11px;font-size:0.72rem;" ' +
+           'onclick="trDetayAc(\'' + _trAcik.uatr + '\',\'' + t.id + '\')">Aç / düzenle</button>' +
+           '<button class="btn btn-outline" style="padding:3px 9px;font-size:0.72rem;color:var(--danger);" ' +
+           'onclick="trSil(\'' + t.id + '\')">Sil</button></span></div>' +
+           '<div style="font-size:0.78rem;padding:4px 8px;border-radius:5px;background:' +
+           r.bg + ';color:' + r.fg + ';">' + tkEsc(trKayitMetni(t) || '(boş)') + '</div>' +
+           (trBittiMi(t) ? '<div style="font-size:0.68rem;color:var(--muted);margin-top:4px;">' +
+            '✓ tamamlandı — hücrede görünmez, kayıtta durur</div>' : '') +
+           '</div>';
+    });
   });
 
   /* 3) Hucre onizlemesi */
@@ -10620,6 +10817,7 @@ function trGovdeCiz(){
        '<span style="display:inline-block;padding:4px 9px;border-radius:5px;background:' +
        rn.bg + ';color:' + rn.fg + ';font-size:0.84rem;font-weight:600;">' +
        tkEsc(oz || '(boş)') + '</span></div>';
+  h += trRenkKutulariHtml(a);
   el.innerHTML = h;
   a.ozet = oz;
 }
@@ -10692,7 +10890,7 @@ function trOnizlemeTazele(){
   var t = trD(); if(!t) return;
   var el = document.getElementById('tr-detay-onizleme');
   if(!el) return;
-  var r = trRenk({ durum:'ekip', transferler:[t] });
+  var r = trKayitRenk(t);
   el.innerHTML = '<span style="display:inline-block;padding:4px 9px;border-radius:5px;' +
                  'background:' + r.bg + ';color:' + r.fg + ';font-size:0.84rem;' +
                  'font-weight:600;">' + tkEsc(trKayitMetni(t) || '(boş)') + '</span>';
@@ -10763,8 +10961,8 @@ function trDetayCiz(){
                    notKutusu('tr-arac', 'aracNot', t.aracNot, 'Araç detayını yaz…'));
   }
 
-  /* ---- CIFT YON: kalkis islemleri ---- */
-  if(t.tip === 'cift'){
+  /* ---- KALKIS ISLEMLERI: EK TRANSFER disinda her tipte ---- */
+  if(t.tip !== 'ek'){
     var kk = t.kalkis;
     h += '<div style="margin-top:14px;padding-top:11px;border-top:1px solid var(--border);">' +
          '<div style="font-size:0.76rem;font-weight:700;color:var(--warning);' +
@@ -10826,7 +11024,7 @@ function tkHucreRenk(alan, kod){
   if(elleR) return elleR;
   var a0 = kod ? tkAlanBul(kod) : null;
   if(a0 && a0.transfer)  return trRenk(alan);
-  if(a0 && a0.ucluSecim) return tkUcluOzet(kod, alan).renk;
+  if(a0 && a0.ucluSecim) return tkUcluOzet(kod, alan, tkAlanAp(alan)).renk;
   if(a0 && a0.tekSecim) return tkTekSecimRenk(tkSeciliAd(alan));
   var g=0,e=0,i=0,y=0;
   (alan.items||[]).forEach(function(x){
@@ -10940,9 +11138,14 @@ function tkModalItemleriCiz(){
 
   var h = '<table style="width:100%;border-collapse:collapse;">';
   alan.items.forEach(function(it, idx){
+    /* SLOT kaleminin adi meydana gore gorunur (MEYDAN OLURU) */
+    var gosterAd = it.ad;
+    if(ucluSec && _tkAcik.alanKod === 'slot' && it.ad === 'SLOT'){
+      gosterAd = trSlotAd(k.ap);
+    }
     h += '<tr style="border-bottom:1px solid var(--border);">'+
          '<td style="padding:7px 0;font-size:0.85rem;font-weight:600;width:55%;">'+
-           tkEsc(it.ad)+'</td><td style="padding:7px 0;">';
+           tkEsc(gosterAd)+'</td><td style="padding:7px 0;">';
     if(ucluSec){
       TK_UCLU.forEach(function(d){
         var aktif = (it.durum === d.kod);
@@ -11754,7 +11957,7 @@ var PERMI_ASAMA = [
   { kod:'thirdp',   ad:'3rd Party Sigorta Onayı',         kosul:null,
     aciklama:'Üçüncü Şahıs Mali Mesuliyet Sigortası' },
   { kod:'permi',    ad:'Münferit Permi',                  kosul:'permigerek',
-    aciklama:'ICAO üyesi değil / ikili anlaşma yok' },
+    aciklama:'ICAO üyesi değil / ikili anlaşma yok', permiAsama:true },
   { kod:'overflight', ad:'Overflight Permi',              kosul:'overflight',
     aciklama:'Türkiye hava sahasından geçiş izni' }
 ];
@@ -12208,7 +12411,10 @@ function pmModalCiz(uatr){
          (a.aciklama ? '<span style="font-size:0.7rem;color:var(--muted);">'+
                        a.aciklama+'</span>' : '')+
          '<span style="margin-left:auto;white-space:nowrap;">';
-    TK_DURUMLAR.forEach(function(dd){
+    /* Munferit permi asamasinin kendi durumlari var:
+       BASVURULDU - REVIZE BASVURULDU - ONAYLANDI + permi numarasi    */
+    var durumlar = a.permiAsama ? PM_PERMI_DURUM : TK_DURUMLAR;
+    durumlar.forEach(function(dd){
       var aktif = (d === dd.kod);
       h += '<button onclick="pmAsamaDegis(\''+uatr+'\',\''+a.kod+'\',\''+dd.kod+'\')" '+
            'title="'+dd.ad+'" '+
@@ -12218,7 +12424,33 @@ function pmModalCiz(uatr){
            'color:'+(aktif?dd.yazi:'var(--muted)')+';font-weight:'+(aktif?'700':'400')+';">'+
            dd.ad+'</button>';
     });
-    h += '</span></div>';
+    if(a.permiAsama){
+      h += '<input type="text" id="pm-permi-no" placeholder="PERMİ NO (ör. CAG144)" ' +
+           'value="' + tkEsc(pm.permiNo || '') + '" ' +
+           'oninput="pmPermiNoDegis(\'' + uatr + '\', this.value)" ' +
+           'style="margin-left:7px;width:150px;padding:3px 9px;border-radius:4px;' +
+           'border:1px solid var(--border);background:var(--surface2);color:var(--text);' +
+           'font-size:0.74rem;">';
+    }
+    h += '</span>';
+    /* Permi basvurusunda istenen ek evraklar — hucrede degil burada yazar */
+    if(a.permiAsama){
+      var pev = (typeof pmPermiEvrakGerek === 'function') ? pmPermiEvrakGerek(uatr) : null;
+      var ic0 = (typeof pmIchatDurum === 'function') ? pmIchatDurum(uatr) : null;
+      var notlar = [];
+      if(pev && pev.dekont) notlar.push('Başvuruda PERMİ ÖDEME DEKONTU + tüm bacaklar için GENDEC gerekli.');
+      if(pev && pev.pasaport) notlar.push('Yolcu PASAPORT KOPYALARI eklenecek.');
+      if(ic0 && ic0.ichat && (ic0.yolculu || ic0.belirsiz))
+        notlar.push('KABOTAJ: yolcuların uçak sahibiyle ilişkisi başvuruya yazılacak.');
+      var di0 = (typeof disIsleriPermi === 'function') ? disIsleriPermi(uatr) : null;
+      if(di0 && di0.ulkeler && di0.ulkeler.indexOf('ISRAIL') >= 0)
+        notlar.push('Uçuşun spesifik amacı başvuru sayfasına not olarak yazılacak.');
+      if(notlar.length){
+        h += '<div style="flex-basis:100%;font-size:0.72rem;color:var(--warning);' +
+             'margin-top:5px;line-height:1.55;">• ' + notlar.join('<br>• ') + '</div>';
+      }
+    }
+    h += '</div>';
   });
   h += '</div>';
 
@@ -12327,6 +12559,13 @@ function pmAlanDegis(uatr, alan, deger){
   if(_tkAcik && _tkAcik.acdocs){ acModalCiz(uatr); acModalOzet(uatr); }
   else { pmModalCiz(uatr); pmOzetGuncelle(uatr); }
 }
+function pmPermiNoDegis(uatr, deger){
+  var pm = pmAl(uatr);
+  pm.permiNo = String(deger||'').trim().toUpperCase();
+  pmOzetGuncelle(uatr);
+  if(typeof tkRender === 'function') tkRender();
+}
+
 function pmAsamaDegis(uatr, kod, deger){
   var pm = pmAl(uatr);
   pm.asamalar[kod] = deger;
@@ -14221,6 +14460,7 @@ function tkKayitAl(uatr, ucus){
     }
 
     if(a.ucluSecim){
+      alan._uatr = k.uatr || '';      /* SLOT / MEYDAN OLURU adi icin kayit baglantisi */
       /* ESKI KAYITLARDAN GECIS: onceki tek-secimli kalemler
          (SLOT ALINACAK / MEYDAN OLURU ATILDI / ATILACAK ...) yeni
          uc durumlu yapiya tasinir, sonra listeden atilir.           */
@@ -15273,14 +15513,21 @@ function imzaPanosuAc(personelId, bittiginde){
           var veri = imzaKirp(t);
           if(!veri){ toast('İmza boş görünüyor','danger'); return; }
           var kisi = P.find(function(x){ return x.id === _imzaHedef; });
-          if(kisi){ kisi.imza = veri; save(); }
+          if(kisi){
+            kisi.imza = veri; save();
+            /* Imza telefonda atilip hemen cikiliyor — gecikmeyi bekleme */
+            if(typeof fbHemenYaz === 'function') fbHemenYaz();
+          }
           evPencereKapat();
           if(typeof bittiginde === 'function') bittiginde(veri);
-          toast('İmza kaydedildi ✍️','success');
+          toast('İmza kaydedildi ✍️ — buluta gönderiliyor','success');
         }},
       { ad:'🗑️ İmzayı sil', sinif:'btn-danger', islev:function(){
           var kisi = P.find(function(x){ return x.id === _imzaHedef; });
-          if(kisi){ delete kisi.imza; save(); }
+          if(kisi){
+            delete kisi.imza; save();
+            if(typeof fbHemenYaz === 'function') fbHemenYaz();
+          }
           evPencereKapat();
           if(typeof bittiginde === 'function') bittiginde('');
           toast('İmza silindi','success');
@@ -16272,7 +16519,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.1.0';
+const APP_SURUM = '9.2.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
