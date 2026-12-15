@@ -1,11 +1,13 @@
 {
-  "surum": "9.4.2",
-  "tarih": "11.12.2026",
+  "surum": "9.5.1",
+  "tarih": "15.12.2026",
   "degisiklikler": [
-    "DÜZELTME: fazla mesai saatleri artık atama motoruna giriyor — vardiyası uçuşu kapsamayan ama fazla mesai yazılmış personele atama yapılabiliyor (daha önce yalnızca uyarı üçgenini susturuyordu)",
-    "Fazla mesai önceki günün gece aralığında da (ör. 23:30–01:30) sayılıyor",
-    "OFF gününe uçuşu kapsayan fazla mesai yazılmışsa OFF atamayı engellemiyor; yıllık izin ve diğer gerçek izinler engellemeye devam ediyor",
-    "Uçuş düzenleme penceresi 1. bacak: 'Geldiği / Gideceği Yer' yerine 'Geldiği Yer'",
-    "Uçuş düzenleme penceresi 2. bacak: önce 'Havalimanı (ICAO)', sonra 'Gideceği Yer'"
+    "AC SAYFASI: FW'ye yazmadan önce tescil AC sayfasında aranıyor; kayıtlı değilse OM'deki uçak kaydından ekleniyor",
+    "AC sütunları sırayla dolduruluyor: REG, OPERATOR, TYP (varsayılan EX, medevac/ambulans uçuşta AB), A/C TYPE, MTOW TON, LD CAP, CAT, MSN",
+    "MTOW kilogramdan tona çevrilip yukarı yuvarlanıyor (45360 kg → 46 t), AC'deki mevcut kayıtlarla aynı",
+    "CAT, AC sayfasının kendi kategori anahtar tablosundan koltuk sayısına göre türetiliyor (yolcu ve kargo için ayrı tablo)",
+    "Yeni satır uçak kayıtlarının sonuna ekleniyor, sayfa altındaki CAP anahtar tablosuna dokunulmuyor; biçim son uçak satırından kopyalanıyor",
+    "Önizlemede tescilin AC'de olup olmadığı ve hangi kategoriyle ekleneceği önceden gösteriliyor",
+    "Yazma sonucunda AC'ye eklenen satır ve eksik kalan alanlar bildiriliyor"
   ]
 }

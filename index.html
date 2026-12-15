@@ -710,10 +710,23 @@ tr.tk-vurgu > td{ animation:tkSatirYanip .75s ease-in-out 4 both; }
           </div>
           <div class="form-group g-tar"><label>Tarih</label><input type="text" placeholder="GG.AA.YYYY" id="u-tarih" onblur="normalizeDateInput(this);koordineFormTazele('u')"></div>
           <div class="form-group g-saat"><label>Saat</label><input type="text" placeholder="SS:DD" id="u-saat" oninput="techSureHesapla()"></div>
+          <div class="form-group" title="FLIGHT WATCH DEP DATE / STDz — geldiği yerden kalkış"><label>Geldiği Yerden Kalkış</label><input type="text" placeholder="GG.AA.YYYY SS:DD" id="u-karsi" onblur="omfwKarsiNormal(this)"></div>
           <div class="form-group g-sure"><label>Ops (dk)</label><input type="number" id="u-sure" placeholder="90" min="10" max="600"></div>
           <div class="form-group g-pax"><label>PAX</label><input type="number" id="u-pax" placeholder="0" min="0"></div>
           <div class="form-group g-ekip"><label>EKİP</label><input type="number" id="u-ekip" placeholder="0" min="0"></div>
           <div class="form-group g-uatr"><label>UATR</label><input type="text" id="u-uatr" placeholder="UATR..." oninput="syncBackak()"></div>
+          <div class="form-group" style="grid-column:1/-1;border-top:1px solid var(--border);padding-top:8px;margin-top:4px;">
+            <label style="color:var(--accent);letter-spacing:.05em;">FLIGHT WATCH BİLGİLERİ <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--muted);font-size:0.72rem;">— her iki bacak için ortak</span></label>
+          </div>
+          <div class="form-group"><label>Requested By</label><input type="text" id="u-fwisteyen" list="omfw-isteyen-liste" placeholder="AVCON JET SRL" style="text-transform:uppercase;"></div>
+          <div class="form-group"><label>Pay Type</label><select id="u-fwodeme">
+            <option value="CR- CREDIT">CR- CREDIT</option>
+            <option value="CRU-CREDIT TO UA">CRU-CREDIT TO UA</option>
+            <option value="KK-CREDIT CARD">KK-CREDIT CARD</option>
+            <option value="">(boş)</option>
+          </select></div>
+          <div class="form-group"><label>Ref No</label><input type="text" id="u-fwref" placeholder="EMAIL"></div>
+
           <div class="form-group g-op"><label>Operator</label><input type="text" id="u-operator" placeholder="Operator adı..." oninput="syncBackak()"></div>
           <div class="form-group g-not"><label>Not</label><input type="text" id="u-not" placeholder="VIP, özel..."></div>
           <div class="g-koord" style="display:flex;align-items:center;gap:8px;margin-top:2px;">
@@ -746,6 +759,7 @@ tr.tk-vurgu > td{ animation:tkSatirYanip .75s ease-in-out 4 both; }
           </div>
           <div class="form-group g-tar"><label>Tarih</label><input type="text" placeholder="GG.AA.YYYY" id="u2-tarih" onblur="normalizeDateInput(this);koordineFormTazele('u2')"></div>
           <div class="form-group g-saat"><label>Saat</label><input type="text" placeholder="SS:DD" id="u2-saat" oninput="techSureHesapla()"></div>
+          <div class="form-group" title="FLIGHT WATCH ARR DATE / STAz — gideceği yere varış"><label>Gideceği Yere Varış</label><input type="text" placeholder="GG.AA.YYYY SS:DD" id="u2-karsi" onblur="omfwKarsiNormal(this)"></div>
           <div class="form-group g-sure"><label>Ops (dk)</label><input type="number" id="u2-sure" placeholder="120" min="10" max="600"></div>
           <div class="form-group g-pax"><label>PAX</label><input type="number" id="u2-pax" placeholder="0" min="0"></div>
           <div class="form-group g-ekip"><label>EKİP</label><input type="number" id="u2-ekip" placeholder="0" min="0"></div>
@@ -1065,6 +1079,35 @@ tr.tk-vurgu > td{ animation:tkSatirYanip .75s ease-in-out 4 both; }
 
 <!-- VERİ -->
 <div class="page" id="page-transfer">
+
+  <!-- ============ 0) FLIGHT WATCH'A YAZMA ============ -->
+<div class="card">
+    <div class="card-title">📤 OPS Manager → FLIGHT WATCH</div>
+    <p style="font-size:0.8rem;color:var(--muted);margin-bottom:12px;">
+      Açıkken, OM'de kaydettiğin her uçuş FLIGHT WATCH'a da yazılır: handling kaydı
+      A/B çifti olarak, overflight ise yer tutucu çifti + OFLT satırı olarak.
+      Kayıt FW'ye düştükten sonra Eşleştir çalışır, CHECKLIST ve HANDLING ORDERS
+      kendiliğinden güncellenir.<br>
+      <b>UATR numarasını sen giriyorsun</b> — numara FW'de kullanılmışsa yazma yapılmaz, uyarı verilir.
+    </p>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
+      <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:0.86rem;">
+        <input type="checkbox" id="omfw-acik-cb" onchange="omfwAcikDegis(this.checked)"
+               style="accent-color:var(--accent);width:17px;height:17px;cursor:pointer;">
+        <b>FLIGHT WATCH'a yazmayı aç</b>
+      </label>
+      <span id="omfw-durum-rozet" style="font-size:0.75rem;color:var(--muted);"></span>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <input type="text" id="omfw-elle-uatr" placeholder="UATR (ör. 5883)"
+             style="width:150px;padding:7px 10px;border-radius:6px;border:1px solid var(--border);
+                    background:var(--surface2);color:var(--text);font-size:0.84rem;">
+      <button class="btn btn-outline" onclick="omfwElleOnizle()">🔍 Önizle</button>
+      <button class="btn btn-primary" onclick="omfwElleGonder()">📤 FW'ye Gönder</button>
+      <button class="btn btn-outline" onclick="omfwDurumGoster()">📋 FW Durumu</button>
+    </div>
+    <div id="omfw-sonuc" style="margin-top:12px;font-size:0.82rem;"></div>
+  </div>
 
   <!-- ============ 1) UCUS AKTARIMI ============ -->
 <div class="card">
@@ -1622,6 +1665,8 @@ tr.tk-vurgu > td{ animation:tkSatirYanip .75s ease-in-out 4 both; }
   </div>
 </div>
 
+<datalist id="omfw-isteyen-liste"></datalist>
+
 <div class="modal-overlay" id="ucak-edit-modal">
   <div class="modal" style="max-width:900px;width:95vw;">
     <div class="modal-title"><span id="ue-modal-title">✈️ Uçuş Düzenle</span><button class="modal-close" onclick="closeModal('ucak-edit-modal')">×</button></div>
@@ -1637,10 +1682,23 @@ tr.tk-vurgu > td{ animation:tkSatirYanip .75s ease-in-out 4 both; }
           <div class="form-group"><label>Tip</label><select id="ue-tip"><option value="inis">ARR (İniş)</option><option value="kalkis">DEP (Kalkış)</option><option value="tech_in">TECH Stop (İniş)</option><option value="tech_out">TECH Stop (Kalkış)</option></select></div>
           <div class="form-group"><label>Tarih</label><input type="text" placeholder="GG.AA.YYYY" id="ue-tarih" onblur="normalizeDateInput(this)"></div>
           <div class="form-group"><label>Uçuş Saati (24s)</label><input type="text" placeholder="SS:DD" id="ue-saat"></div>
+          <div class="form-group" title="FLIGHT WATCH DEP DATE / STDz — geldiği yerden kalkış"><label>Geldiği Yerden Kalkış</label><input type="text" placeholder="GG.AA.YYYY SS:DD" id="ue-karsi" onblur="omfwKarsiNormal(this)"></div>
           <div class="form-group"><label>Operasyon Süresi (dk)</label><input type="number" id="ue-sure" min="10" max="600"></div>
           <div class="form-group"><label>PAX</label><input type="number" id="ue-pax" min="0"></div>
           <div class="form-group"><label>EKİP</label><input type="number" id="ue-ekip" min="0"></div>
           <div class="form-group"><label>UATR</label><input type="text" id="ue-uatr" placeholder="UATR kodu..."></div>
+          <div class="form-group" style="grid-column:1/-1;border-top:1px solid var(--border);padding-top:8px;margin-top:4px;">
+            <label style="color:var(--accent);letter-spacing:.05em;">FLIGHT WATCH BİLGİLERİ <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--muted);font-size:0.72rem;">— her iki bacak için ortak</span></label>
+          </div>
+          <div class="form-group"><label>Requested By</label><input type="text" id="ue-fwisteyen" list="omfw-isteyen-liste" placeholder="AVCON JET SRL" style="text-transform:uppercase;"></div>
+          <div class="form-group"><label>Pay Type</label><select id="ue-fwodeme">
+            <option value="CR- CREDIT">CR- CREDIT</option>
+            <option value="CRU-CREDIT TO UA">CRU-CREDIT TO UA</option>
+            <option value="KK-CREDIT CARD">KK-CREDIT CARD</option>
+            <option value="">(boş)</option>
+          </select></div>
+          <div class="form-group"><label>Ref No</label><input type="text" id="ue-fwref" placeholder="EMAIL"></div>
+
           <div class="form-group"><label>Operator</label><input type="text" id="ue-operator" placeholder="Operator adı..."></div>
           <div class="form-group"><label>Atanan Personel</label><select id="ue-personel"></select></div>
           <div class="form-group"><label>2. Personel Ekle</label><select id="ue-personel2"></select></div>
@@ -1668,6 +1726,7 @@ tr.tk-vurgu > td{ animation:tkSatirYanip .75s ease-in-out 4 both; }
           <div class="form-group"><label>Tip</label><select id="ue2-tip"><option value="inis">ARR (İniş)</option><option value="kalkis">DEP (Kalkış)</option><option value="tech_in">TECH Stop (İniş)</option><option value="tech_out">TECH Stop (Kalkış)</option></select></div>
           <div class="form-group"><label>Tarih</label><input type="text" placeholder="GG.AA.YYYY" id="ue2-tarih" onblur="normalizeDateInput(this)"></div>
           <div class="form-group"><label>Uçuş Saati (24s)</label><input type="text" placeholder="SS:DD" id="ue2-saat"></div>
+          <div class="form-group" title="FLIGHT WATCH ARR DATE / STAz — gideceği yere varış"><label>Gideceği Yere Varış</label><input type="text" placeholder="GG.AA.YYYY SS:DD" id="ue2-karsi" onblur="omfwKarsiNormal(this)"></div>
           <div class="form-group"><label>Operasyon Süresi (dk)</label><input type="number" id="ue2-sure" min="10" max="600"></div>
           <div class="form-group"><label>PAX</label><input type="number" id="ue2-pax" min="0"></div>
           <div class="form-group"><label>EKİP</label><input type="number" id="ue2-ekip" min="0"></div>
@@ -5188,7 +5247,12 @@ function ucakEkleVeAta(){
     /* TESCIL — CHECKLIST REG sutunu bunu kullanir (ucus no degil) */
     const reg=(document.getElementById(pfx+'-reg')?.value||'')
               .trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
-    return{no,icao,tip,tarih:tar,saat,sure,pax:pax?parseInt(pax):null,ekip:ekip?parseInt(ekip):null,uatr,not,operator,yer,reg,_koordine:koordine,_koordineManuel:koordineManuel};
+    /* FLIGHT WATCH alanlari — karsi uc bacaga ozel, digerleri ortak */
+    const fwKarsi=(document.getElementById(pfx+'-karsi')?.value||'').trim();
+    const fwIsteyen=(document.getElementById('u-fwisteyen')?.value||'').trim().toUpperCase();
+    const fwOdeme=document.getElementById('u-fwodeme')?.value;
+    const fwRef=(document.getElementById('u-fwref')?.value||'').trim();
+    return{no,icao,tip,tarih:tar,saat,sure,pax:pax?parseInt(pax):null,ekip:ekip?parseInt(ekip):null,uatr,not,operator,yer,reg,fwKarsi,fwIsteyen,fwOdeme,fwRef,_koordine:koordine,_koordineManuel:koordineManuel};
   }
 
   /* Nereden/nereye bilgisini ucusa isle — FW den gelen kayitlarla ayni
@@ -5213,7 +5277,7 @@ function ucakEkleVeAta(){
     ({bas:bas1,bit:bit1}=opZaman({tip:b1.tip,saat:b1.saat,sure:b1.sure}));
     if(!b1._koordineManuel) b1._koordine=koordineGerekliMi(b1.icao,b1.tarih);
     s1=atamaBul(b1.icao,b1.tarih,bas1,bit1,null,!!b1._koordine);
-    ucak1={id:Date.now().toString(),ucusNo:b1.no,reg:b1.reg||'',havalimanıICAO:b1.icao,tip:b1.tip,tarih:b1.tarih,saat:b1.saat,sure:b1.sure,pax:b1.pax,ekip:b1.ekip,uatr:b1.uatr,operator:b1.operator||'',not:b1.not,atananPersonelId:s1?s1.pId:null,_koordine:!!b1._koordine,_koordineManuel:!!b1._koordineManuel};
+    ucak1={id:Date.now().toString(),ucusNo:b1.no,reg:b1.reg||'',havalimanıICAO:b1.icao,tip:b1.tip,tarih:b1.tarih,saat:b1.saat,sure:b1.sure,pax:b1.pax,ekip:b1.ekip,uatr:b1.uatr,operator:b1.operator||'',not:b1.not,atananPersonelId:s1?s1.pId:null,fwKarsi:b1.fwKarsi||'',fwIsteyen:b1.fwIsteyen||'',fwOdeme:b1.fwOdeme,fwRef:b1.fwRef||'',_koordine:!!b1._koordine,_koordineManuel:!!b1._koordineManuel};
     yerAta(ucak1,b1);
     U.push(ucak1);
 
@@ -5243,7 +5307,7 @@ function ucakEkleVeAta(){
         /* saat girilmediyse operasyon penceresi yok — atama yapilmaz */
         s2=b2.saat?atamaBul(b2.icao,b2.tarih,bas2,bit2,skipForS2,!!b2._koordine):null;
       }
-      const ucak2={id:(Date.now()+1).toString(),ucusNo:b2.no,reg:b2.reg||'',havalimanıICAO:b2.icao,tip:b2.tip,tarih:b2.tarih,saat:b2.saat,sure:b2.sure,pax:b2.pax,ekip:b2.ekip,uatr:b2.uatr,operator:b2.operator||'',not:b2.not,atananPersonelId:s2?s2.pId:null,techPairId:tech1?ucak1.id:null,_koordine:!!b2._koordine,_koordineManuel:!!b2._koordineManuel};
+      const ucak2={id:(Date.now()+1).toString(),ucusNo:b2.no,reg:b2.reg||'',havalimanıICAO:b2.icao,tip:b2.tip,tarih:b2.tarih,saat:b2.saat,sure:b2.sure,pax:b2.pax,ekip:b2.ekip,uatr:b2.uatr,operator:b2.operator||'',not:b2.not,atananPersonelId:s2?s2.pId:null,techPairId:tech1?ucak1.id:null,fwKarsi:b2.fwKarsi||'',fwIsteyen:b2.fwIsteyen||'',fwOdeme:b2.fwOdeme,fwRef:b2.fwRef||'',_koordine:!!b2._koordine,_koordineManuel:!!b2._koordineManuel};
       yerAta(ucak2,b2);
       if(tech1)ucak1.techPairId=ucak2.id;
       U.push(ucak2);
@@ -5257,13 +5321,17 @@ function ucakEkleVeAta(){
   }
 
   save();
+  /* FLIGHT WATCH'a yaz — ayar aciksa, kaydedilen UATR'lar icin */
+  omfwIsteyenEkle(b1?b1.fwIsteyen:'');
+  omfwKayitSonrasi([ucak1&&ucak1.uatr, (typeof ucak2!=='undefined'&&ucak2)?ucak2.uatr:null]
+                   .filter(Boolean));
   // 5 saniye sonra atama-sonuc mesajını temizle
   const sonucEl=document.getElementById('atama-sonuc');
   sonucEl.innerHTML=msg;
   clearTimeout(sonucEl._timer);
   sonucEl._timer=setTimeout(()=>{sonucEl.innerHTML='';},6000);
   // Formu temizle
-  ['u-no','u-reg','u-yer','u-saat','u-not','u-uatr','u-operator','u2-no','u2-reg','u2-yer','u2-saat','u2-not','u2-uatr','u2-operator'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
+  ['u-no','u-reg','u-yer','u-saat','u-not','u-uatr','u-operator','u-karsi','u2-no','u2-reg','u2-yer','u2-saat','u2-not','u2-uatr','u2-operator','u2-karsi'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
   ['u-sure','u-pax','u-ekip','u2-sure','u2-pax','u2-ekip'].forEach(id=>document.getElementById(id).value='');
   // 2. bacak manuel edit flag'lerini sıfırla
   ['u2-no','u2-reg','u2-havalimanı','u2-uatr','u2-operator'].forEach(id=>{const el=document.getElementById(id);if(el)el._manualEdit=false;});
@@ -5461,6 +5529,15 @@ function openUcakEdit(id){
   // u2 varsa "2. Bacak Ekle" butonunu gizle
   const existBtn=document.getElementById('ue-add-leg2-btn');
   if(existBtn) existBtn.style.display=u2?'none':'';
+  /* FLIGHT WATCH alanlari */
+  omfwIsteyenListeCiz();
+  const _fwSet=(id,v)=>{const el=document.getElementById(id); if(el) el.value=v||'';};
+  _fwSet('ue-karsi', u1.fwKarsi);
+  _fwSet('ue2-karsi', u2?u2.fwKarsi:'');
+  _fwSet('ue-fwisteyen', u1.fwIsteyen);
+  _fwSet('ue-fwref', u1.fwRef);
+  const _fwOd=document.getElementById('ue-fwodeme');
+  if(_fwOd) _fwOd.value = (u1.fwOdeme===undefined?'CR- CREDIT':u1.fwOdeme);
   openModal('ucak-edit-modal');
 }
 function ucakGuncellePfx(pfx, forceUpdate=false){
@@ -5741,6 +5818,17 @@ function ucakGuncelleHepsi(){
       delete u._guncellemeUyari;
     }
   });
+  /* FLIGHT WATCH alanlarini ucuslara isle */
+  try{
+    const _al=(id)=>(document.getElementById(id)?.value||'').trim();
+    const _isteyen=_al('ue-fwisteyen').toUpperCase();
+    const _ref=_al('ue-fwref');
+    const _odeme=document.getElementById('ue-fwodeme')?.value;
+    if(u1){ u1.fwKarsi=_al('ue-karsi'); u1.fwIsteyen=_isteyen; u1.fwRef=_ref; u1.fwOdeme=_odeme; }
+    if(u2Final){ u2Final.fwKarsi=_al('ue2-karsi'); u2Final.fwIsteyen=_isteyen;
+                 u2Final.fwRef=_ref; u2Final.fwOdeme=_odeme; }
+    omfwIsteyenEkle(_isteyen);
+  }catch(e){ console.error('FW alanlari:',e); }
   try{
     save();
   } catch(e){
@@ -6949,6 +7037,7 @@ document.addEventListener('keydown',function(e){
 document.addEventListener('mouseup',()=>{_multiDrag=false;});
 
 function renderAll(){
+  try{ omfwRozetTazele(); omfwIsteyenListeCiz(); }catch(e){}
   const savedPId=_lastPId, savedDs=_lastDs;
   const _renders=[
     ['renderDashboard',renderDashboard],
@@ -9408,11 +9497,9 @@ function tkUcluMetin(alanKod, itemAd, durum, ap){
   var d = tkUcluBul(durum);
   if(!d) return '';
   if(d.kod === 'ok') return asil + ' OK';            /* ikisinde de sade OK */
-  if(itemAd === 'REVIZE'){
-    return (alanKod === 'handling')
-           ? 'HANDLING REVIZE ' + d.ad               /* HANDLING REVIZE ATILACAK */
-           : 'REVIZE ' + d.ad;                       /* REVIZE ATILACAK          */
-  }
+  /* REVIZE kalemi de asil adi tasir: slot koordineli meydanda
+     "SLOT REVIZE ATILDI", digerlerinde "MEYDAN OLURU REVIZE ATILDI" */
+  if(itemAd === 'REVIZE') return asil + ' REVIZE ' + d.ad;
   return asil + ' ' + d.ad;                          /* SLOT ATILACAK            */
 }
 /* Alanin uclu ozeti ve rengi — en kotu durum rengi kazanir */
@@ -10910,6 +10997,349 @@ function trKayitRenk(tr){
 }
 /* Renk siralamasi — en "geri" olan hucreyi belirler */
 var TR_RENK_SIRA = { '#dc2626':4, '#ea7317':3, '#eab308':2, '#16a34a':1 };
+
+/* ═══════════════════════════════════════════════════════════════
+   OPS MANAGER → FLIGHT WATCH YAZMA
+   ---------------------------------------------------------------
+   OM'de ucus kaydedilince FW'ye yazilir. Arka uc: SlotReq
+   projesindeki FW_YAZ.gs; CoLetAPI'nin doPost'u "omfw" ile
+   baslayan islemleri oraya yonlendirir. Adres degismedi, OM yine
+   uatr_ayar/genel → appsScriptUrl kullaniyor.
+
+   FW her bacakta ucusun IKI ucunu da ister. OM Turkiye tarafini
+   bilir; karsi uc (geldigi yerden kalkis / gidecegi yere varis)
+   formdaki "karsi" alanindan gelir.
+   ═══════════════════════════════════════════════════════════════ */
+
+var OMFW_ACIK_ANAHTAR = 'v5_omfw_acik';      /* yazma acik mi */
+var OMFW_ISTEYEN_ANAHTAR = 'v5_omfw_isteyen'; /* gecmis REQUESTED BY degerleri */
+
+function omfwAcikMi(){
+  try{ return localStorage.getItem(OMFW_ACIK_ANAHTAR) === '1'; }catch(e){ return false; }
+}
+function omfwAcikAyarla(deger){
+  try{ localStorage.setItem(OMFW_ACIK_ANAHTAR, deger ? '1' : '0'); }catch(e){}
+}
+
+/* "20.12.2026 09:00" / "20.12.2026" / "0900" gibi girisleri duzeltir */
+function omfwKarsiNormal(el){
+  if(!el) return;
+  var ham = String(el.value || '').trim();
+  if(!ham){ el.value = ''; return; }
+  var p = ham.split(/\s+/);
+  var t = p[0] || '', sa = p[1] || '';
+  /* Tarih */
+  var m = t.match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})$/);
+  if(m){
+    var yil = m[3].length === 2 ? ('20' + m[3]) : m[3];
+    t = ('0'+m[1]).slice(-2) + '.' + ('0'+m[2]).slice(-2) + '.' + yil;
+  }
+  /* Saat */
+  if(sa){
+    var ms = sa.replace(/[^0-9]/g,'');
+    if(ms.length === 3) ms = '0' + ms;
+    if(ms.length === 4) sa = ms.slice(0,2) + ':' + ms.slice(2);
+  }
+  el.value = (t + (sa ? ' ' + sa : '')).trim();
+}
+/* "20.12.2026 09:00" -> { tarih:'2026-12-20', saat:'09:00' } */
+function omfwKarsiCoz(metin){
+  var ham = String(metin || '').trim();
+  if(!ham) return { tarih:'', saat:'' };
+  var p = ham.split(/\s+/);
+  var m = (p[0]||'').match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})$/);
+  var tarih = m ? (m[3] + '-' + ('0'+m[2]).slice(-2) + '-' + ('0'+m[1]).slice(-2)) : '';
+  var sa = (p[1]||'').match(/^(\d{1,2}):(\d{2})$/);
+  return { tarih: tarih, saat: sa ? (('0'+sa[1]).slice(-2) + ':' + sa[2]) : '' };
+}
+
+/* ---- Gecmis REQUESTED BY degerleri (datalist) ---- */
+function omfwIsteyenListe(){
+  try{ return JSON.parse(localStorage.getItem(OMFW_ISTEYEN_ANAHTAR) || '[]'); }
+  catch(e){ return []; }
+}
+function omfwIsteyenEkle(ad){
+  var a = String(ad||'').trim().toUpperCase();
+  if(!a) return;
+  var l = omfwIsteyenListe();
+  if(l.indexOf(a) >= 0) return;
+  l.unshift(a);
+  try{ localStorage.setItem(OMFW_ISTEYEN_ANAHTAR, JSON.stringify(l.slice(0,60))); }catch(e){}
+  omfwIsteyenListeCiz();
+}
+function omfwIsteyenListeCiz(){
+  var dl = document.getElementById('omfw-isteyen-liste');
+  if(!dl) return;
+  dl.innerHTML = omfwIsteyenListe().map(function(x){
+    return '<option value="' + String(x).replace(/"/g,'&quot;') + '">';
+  }).join('');
+}
+
+/* ---- OM ucuslarindan FW kaydi kur ----
+   uatr : UATR numarasi (rakam)
+   Donus: FW_YAZ.gs'in bekledigi nesne, ya da { hata:'...' }      */
+function omfwKayitKur(uatr){
+  var no = String(uatr||'').replace(/\D/g,'');
+  if(!no) return { hata:'UATR numarası yok.' };
+  var bacaklar = U.filter(function(u){ return String(u.uatr||'').replace(/\D/g,'') === no; });
+  if(!bacaklar.length) return { hata:'UATR ' + no + ' için OM\'de uçuş bulunamadı.' };
+
+  function isoTarih(t){
+    var m = String(t||'').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? m[0] : '';
+  }
+  function bacakKur(u){
+    if(!u) return null;
+    var gelis = (u.tip === 'inis' || u.tip === 'tech_in');
+    var k = omfwKarsiCoz(u.fwKarsi);
+    var tarih = isoTarih(u.tarih);
+    var saat  = String(u.saat || '');
+    if(gelis){
+      /* Gelis bacagi: karsi uc = geldigi yerden kalkis (DEP/STDz) */
+      return { depTarih:k.tarih || tarih, from:u._from || '', stdz:k.saat,
+               pax:(u.pax===0||u.pax)?u.pax:'', crw:(u.ekip===0||u.ekip)?u.ekip:'',
+               arrTarih:tarih, to:u._to || u.havalimanıICAO || '', staz:saat };
+    }
+    /* Kalkis bacagi: karsi uc = gidecegi yere varis (ARR/STAz) */
+    return { depTarih:tarih, from:u._from || u.havalimanıICAO || '', stdz:saat,
+             pax:(u.pax===0||u.pax)?u.pax:'', crw:(u.ekip===0||u.ekip)?u.ekip:'',
+             arrTarih:k.tarih || tarih, to:u._to || '', staz:k.saat };
+  }
+
+  var a = bacaklar.find(function(u){ return u.tip==='inis' || u.tip==='tech_in'; });
+  var b = bacaklar.find(function(u){ return u.tip==='kalkis' || u.tip==='tech_out'; });
+  var ilk = a || b || bacaklar[0];
+
+  /* Overflight: CHECKLIST'te overflight isaretliyse FW'de P kaydi olur */
+  var oflt = !!(typeof CHK !== 'undefined' && CHK[no] && CHK[no]._overflight);
+
+  var ortak = {
+    istekTarihi: (typeof todayStr === 'function' ? todayStr() : ''),
+    isteyen: String(ilk.fwIsteyen || '').trim().toUpperCase(),
+    odemeTipi: (ilk.fwOdeme === undefined ? 'CR- CREDIT' : ilk.fwOdeme),
+    refNo: String(ilk.fwRef || 'EMAIL').trim(),
+    tescil: String(ilk.reg || '').trim().toUpperCase(),
+    st: oflt ? 'P' : 'N',
+    ucusNo: String(ilk.ucusNo || ilk.reg || '').trim().toUpperCase()
+  };
+  if(!ortak.tescil) return { hata:'Tescil girilmemiş — FW REG sütunu boş kalamaz.' };
+
+  /* AC sayfasi icin ucak bilgisi — tescil AC'de yoksa oraya eklenir */
+  var ev = (typeof EVU !== 'undefined' && EVU) ? EVU[ortak.tescil] : null;
+  var ucakBilgi = {
+    reg: ortak.tescil,
+    operator: (ev && (ev.firmaAd || '')) || String(ilk.operator || '').trim(),
+    typ: 'EX',                              /* ambulans ucuslarda AB */
+    tip: (ev && (ev.icao || ev.tamTip || '')) || '',
+    mtow: ev ? ev.mtow : '',
+    koltuk: ev ? ev.koltuk : '',
+    msn: ev ? (ev.seri || '') : ''
+  };
+  /* Ambulans / medevac ucus ise TYP = AB */
+  var ambu = [ilk.not, ilk.ucusNo].join(' ').toUpperCase();
+  if(/\bAMB|MEDEVAC|\bAB\b|AMBULANS/.test(ambu)) ucakBilgi.typ = 'AB';
+
+  var kayit = { uatr:no, oflt:oflt, ortak:ortak, ucak:ucakBilgi,
+                a:bacakKur(a), b:bacakKur(b) };
+  if(oflt) kayit.a = bacakKur(a || b);
+  if(!kayit.a && !kayit.b) return { hata:'Bacak bilgisi çözülemedi.' };
+  if(!kayit.a) kayit.a = kayit.b;      /* yalniz kalkis varsa A bosa yazilmaz */
+
+  /* Eksik alan uyarisi — engel degil, bilgi */
+  var eksik = [];
+  if(!ortak.isteyen) eksik.push('Requested By');
+  ['a','b'].forEach(function(h){
+    var x = kayit[h]; if(!x) return;
+    if(!x.stdz) eksik.push((h==='a'?'1':'2') + '. bacak STDz');
+    if(!x.staz) eksik.push((h==='a'?'1':'2') + '. bacak STAz');
+    if(!x.from) eksik.push((h==='a'?'1':'2') + '. bacak FROM');
+    if(!x.to)   eksik.push((h==='a'?'1':'2') + '. bacak TO');
+  });
+  kayit._eksik = eksik;
+  return kayit;
+}
+
+/* ---- FW'ye gonder ---- */
+async function omfwGonder(uatr, onizleme){
+  var kayit = omfwKayitKur(uatr);
+  if(kayit.hata) return { ok:false, error:kayit.hata };
+  var eksik = kayit._eksik; delete kayit._eksik;
+  kayit.hoSenkron = true;          /* HO senkronu acik — Esleştir calisir */
+  var sonuc = await uatrApi(onizleme ? 'omfwOnizle' : 'omfwYaz', { kayit:kayit });
+  if(sonuc) sonuc._eksik = eksik;
+  return sonuc;
+}
+
+/* ---- UATR numarasi FW'de bos mu ---- */
+async function omfwUatrBosMu(uatr){
+  var no = String(uatr||'').replace(/\D/g,'');
+  if(!no) return { ok:false, error:'UATR numarası yok.' };
+  return await uatrApi('omfwUatrKontrol', { uatr:no });
+}
+
+/* ---- Kaydetme sonrasi: FW'ye yaz ve sonucu bildir ---- */
+async function omfwKayitSonrasi(uatrListesi){
+  if(!omfwAcikMi()) return;
+  var tekil = [];
+  (uatrListesi||[]).forEach(function(x){
+    var n = String(x||'').replace(/\D/g,'');
+    if(n && tekil.indexOf(n) < 0) tekil.push(n);
+  });
+  for(var i = 0; i < tekil.length; i++){
+    var no = tekil[i];
+    try{
+      var k = await omfwUatrBosMu(no);
+      if(k && k.ok && !k.bos){
+        toast('UATR ' + no + ' zaten FW\'de (' + (k.nerede||'') + ') — yazılmadı.', 'warning');
+        continue;
+      }
+      var s = await omfwGonder(no, false);
+      if(s && s.ok){
+        var ek = (s._eksik && s._eksik.length)
+                 ? ' · eksik: ' + s._eksik.join(', ') : '';
+        toast('FW\'ye yazıldı: ' + (s.adimlar||[]).map(function(a){
+                return a.yazilacak.split(' ')[0] + '→' + a.satir; }).join(', ') + ek,
+              ek ? 'warning' : 'success');
+      } else {
+        toast('FW yazılamadı (' + no + '): ' + ((s && s.error) || 'bilinmeyen hata'), 'danger');
+      }
+    }catch(e){
+      toast('FW yazılamadı (' + no + '): ' + (e.message || e), 'danger');
+    }
+  }
+}
+
+/* ---- VERI sekmesindeki FW karti ---- */
+function omfwAcikDegis(deger){
+  omfwAcikAyarla(deger);
+  omfwRozetTazele();
+  toast(deger ? 'FLIGHT WATCH\'a yazma açıldı' : 'FLIGHT WATCH\'a yazma kapatıldı',
+        deger ? 'success' : 'warning');
+}
+function omfwRozetTazele(){
+  var cb = document.getElementById('omfw-acik-cb');
+  if(cb) cb.checked = omfwAcikMi();
+  var r = document.getElementById('omfw-durum-rozet');
+  if(r) r.innerHTML = omfwAcikMi()
+    ? '<span style="color:var(--success);font-weight:700;">AÇIK</span> — kaydedilen uçuşlar FW\'ye yazılır'
+    : '<span style="color:var(--muted);">KAPALI</span> — OM\'de kalır, FW\'ye yazılmaz';
+}
+function omfwYaz_(h){
+  var el = document.getElementById('omfw-sonuc');
+  if(el) el.innerHTML = h;
+}
+function omfwKutu(renk, baslik, govde){
+  return '<div style="border:1px solid ' + renk + ';border-left:3px solid ' + renk +
+         ';border-radius:7px;padding:10px 12px;background:var(--surface2);">' +
+         '<b style="color:' + renk + ';">' + baslik + '</b>' +
+         (govde ? '<div style="margin-top:6px;line-height:1.6;">' + govde + '</div>' : '') +
+         '</div>';
+}
+function omfwAdimMetni(s){
+  return (s.adimlar||[]).map(function(a){
+    return '<div>satır <b>' + a.satir + '</b> → ' + tkEsc(a.yazilacak) + '</div>';
+  }).join('');
+}
+async function omfwElleOnizle(){
+  var no = (document.getElementById('omfw-elle-uatr')?.value||'').replace(/\D/g,'');
+  if(!no){ toast('UATR numarası gir','warning'); return; }
+  omfwYaz_('<span style="color:var(--muted);">Önizleniyor…</span>');
+  try{
+    var k = await omfwUatrBosMu(no);
+    if(k && k.ok && !k.bos){
+      omfwYaz_(omfwKutu('var(--danger)','UATR ' + no + ' zaten FW\'de',
+               'Bulunduğu yer: ' + tkEsc(k.nerede||'') + '<br>Yazma yapılmaz.'));
+      return;
+    }
+    var s = await omfwGonder(no, true);
+    if(!s || !s.ok){ omfwYaz_(omfwKutu('var(--danger)','Önizlenemedi', tkEsc((s&&s.error)||'?'))); return; }
+    var ek = (s._eksik && s._eksik.length)
+      ? '<div style="margin-top:7px;color:var(--warning);">Eksik alanlar: ' +
+        tkEsc(s._eksik.join(', ')) + '</div>' : '';
+    omfwYaz_(omfwKutu('var(--accent)','Önizleme — hiçbir şey yazılmadı',
+             omfwAdimMetni(s) + '<div style="margin-top:6px;color:var(--muted);">Ayraç satırı: ' +
+             s.ayracSatiri + ' · kalan tampon: ' + s.kalanTampon + '</div>' +
+             omfwAcMetni(s.ac) + ek));
+  }catch(e){ omfwYaz_(omfwKutu('var(--danger)','Hata', tkEsc(e.message||String(e)))); }
+}
+async function omfwElleGonder(){
+  var no = (document.getElementById('omfw-elle-uatr')?.value||'').replace(/\D/g,'');
+  if(!no){ toast('UATR numarası gir','warning'); return; }
+  omfwYaz_('<span style="color:var(--muted);">Yazılıyor…</span>');
+  try{
+    var k = await omfwUatrBosMu(no);
+    if(k && k.ok && !k.bos){
+      omfwYaz_(omfwKutu('var(--danger)','UATR ' + no + ' zaten FW\'de',
+               'Bulunduğu yer: ' + tkEsc(k.nerede||'') + '<br>Yazma yapılmadı.'));
+      return;
+    }
+    var s = await omfwGonder(no, false);
+    if(!s || !s.ok){ omfwYaz_(omfwKutu('var(--danger)','Yazılamadı', tkEsc((s&&s.error)||'?'))); return; }
+    var ho = s.hoSenkron || {};
+    var hoMetin = ho.calisti
+      ? 'Eşleştir çalıştı — CHECKLIST ve HANDLING ORDERS güncellendi.'
+      : 'Eşleştir çalışmadı: ' + tkEsc(ho.sebep || '?');
+    var ek = (s._eksik && s._eksik.length)
+      ? '<div style="margin-top:7px;color:var(--warning);">Eksik alanlar: ' +
+        tkEsc(s._eksik.join(', ')) + ' — FW\'de elle tamamla.</div>' : '';
+    var uz = (s.uzerineYazilan && s.uzerineYazilan.length)
+      ? '<div style="margin-top:6px;color:var(--muted);font-size:0.76rem;">Üzerine yazılan: ' +
+        tkEsc(s.uzerineYazilan.join(' · ')) + '</div>' : '';
+    var ac = omfwAcMetni(s.ac);
+    omfwYaz_(omfwKutu('var(--success)','FW\'ye yazıldı',
+             omfwAdimMetni(s) +
+             '<div style="margin-top:6px;color:var(--muted);">Eklenen satır: ' + s.eklenenSatir +
+             ' · kalan tampon: ' + s.kalanTampon + ' · ayraç: ' + s.ayracSatiri + '</div>' +
+             '<div style="margin-top:6px;">' + hoMetin + '</div>' + ac + ek + uz));
+  }catch(e){ omfwYaz_(omfwKutu('var(--danger)','Hata', tkEsc(e.message||String(e)))); }
+}
+/* AC sayfasi sonucunu okunur hale getir */
+function omfwAcMetni(ac){
+  if(!ac) return '';
+  if(ac.durum === 'vardi')
+    return '<div style="margin-top:6px;color:var(--muted);">AC sayfası: ' +
+           tkEsc(ac.reg) + ' zaten kayıtlı (satır ' + ac.satir + ').</div>';
+  if(ac.durum === 'eklenecek')
+    return '<div style="margin-top:6px;color:var(--warning);">AC sayfası: ' +
+           tkEsc(ac.reg) + ' kayıtlı değil — yazarken eklenecek' +
+           (ac.kat ? ' (kategori ' + tkEsc(ac.kat) + ')' : '') + '.</div>';
+  if(ac.durum === 'eklendi'){
+    var y = ac.yazilan || {};
+    var eksik = (ac.eksik && ac.eksik.length)
+      ? '<br><span style="color:var(--warning);">AC\'de eksik kalan: ' +
+        tkEsc(ac.eksik.join(', ')) + '</span>' : '';
+    return '<div style="margin-top:6px;">AC sayfasına eklendi — satır <b>' + ac.satir + '</b>: ' +
+           tkEsc([ac.reg, y.operator, y.typ, y.tip,
+                  (y.mtow!==''?y.mtow+' t':''), (y.koltuk!==''?y.koltuk+' koltuk':''),
+                  (y.kat?'CAT '+y.kat:'')].filter(Boolean).join(' · ')) + eksik +
+           '<br><span style="color:var(--muted);font-size:0.76rem;">Kategori koltuk ' +
+           'sayısından türetildi — yanlışsa AC sayfasında elle düzelt.</span></div>';
+  }
+  if(ac.durum === 'hata')
+    return '<div style="margin-top:6px;color:var(--danger);">AC sayfası hatası: ' +
+           tkEsc(ac.sebep||'') + '</div>';
+  return '';
+}
+
+async function omfwDurumGoster(){
+  omfwYaz_('<span style="color:var(--muted);">Okunuyor…</span>');
+  try{
+    var d = await uatrApi('omfwDurum', {});
+    if(!d || !d.ok){ omfwYaz_(omfwKutu('var(--danger)','Okunamadı', tkEsc((d&&d.error)||'?'))); return; }
+    omfwYaz_(omfwKutu('var(--accent)','FLIGHT WATCH durumu',
+      '<table style="font-size:0.8rem;border-collapse:collapse;">' +
+      '<tr><td style="padding:2px 14px 2px 0;color:var(--muted);">Handling bloğu</td><td>son satır <b>' +
+        d.handlingSonSatir + '</b> · ' + d.handlingUatrSayisi + ' UATR</td></tr>' +
+      '<tr><td style="padding:2px 14px 2px 0;color:var(--muted);">Boş tampon</td><td><b>' +
+        d.handlingBosSatir + '</b> satır (kural: en az ' + d.tamponKurali + ')</td></tr>' +
+      '<tr><td style="padding:2px 14px 2px 0;color:var(--muted);">OVF ayracı</td><td>satır ' +
+        d.ayracSatiri + '</td></tr>' +
+      '<tr><td style="padding:2px 14px 2px 0;color:var(--muted);">OFLT bloğu</td><td>son satır <b>' +
+        d.ofltSonSatir + '</b> · ' + d.ofltUatrSayisi + ' UATR</td></tr>' +
+      '<tr><td style="padding:2px 14px 2px 0;color:var(--muted);">En büyük UATR</td><td><b>' +
+        d.enBuyukUatr + '</b> → sıradaki ' + d.siradakiUatr + '</td></tr></table>'));
+  }catch(e){ omfwYaz_(omfwKutu('var(--danger)','Hata', tkEsc(e.message||String(e)))); }
+}
 
 /* ---- Hucre rengi kutucuklari — TRANSFER penceresi icin ---- */
 function trRenkKutulariHtml(alan){
@@ -14820,6 +15250,10 @@ function tkUcusHaritasi(){
 function tkKayitAl(uatr, ucus){
   if(!CHK[uatr]) CHK[uatr] = { status:'A', reg:'', operator:'', arr:'', dep:'', ap:'', alanlar:{} };
   var k = CHK[uatr];
+  /* Kayit kendi UATR numarasini tasisin: alanlar bagli olduklari
+     kaydi (ve meydanini) buradan bulur — SLOT / MEYDAN OLURU adi
+     ile gunu gecmis transfer ozeti buna dayanir.                  */
+  if(!k.uatr) k.uatr = String(uatr);
   if(!k.alanlar) k.alanlar = {};
   if(!k.status) k.status = 'A';
   if(k.remarks === undefined) k.remarks = '';
@@ -14849,7 +15283,8 @@ function tkKayitAl(uatr, ucus){
     }
 
     if(a.ucluSecim){
-      alan._uatr = k.uatr || '';      /* SLOT / MEYDAN OLURU adi icin kayit baglantisi */
+      alan._uatr = k.uatr || uatr || '';   /* SLOT / MEYDAN OLURU adi icin */
+      alan._ap   = k.ap || alan._ap || '';  /* kayit bulunamazsa yedek */
       /* ESKI KAYITLARDAN GECIS: onceki tek-secimli kalemler
          (SLOT ALINACAK / MEYDAN OLURU ATILDI / ATILACAK ...) yeni
          uc durumlu yapiya tasinir, sonra listeden atilir.           */
@@ -16917,7 +17352,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.4.2';
+const APP_SURUM = '9.5.1';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
