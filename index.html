@@ -1122,6 +1122,19 @@ tr.tk-vurgu > td{ animation:tkSatirYanip .75s ease-in-out 4 both; }
       <button class="btn btn-primary" onclick="omfwElleGonder()">📤 FW'ye Gönder</button>
       <button class="btn btn-outline" onclick="omfwDurumGoster()">📋 FW Durumu</button>
     </div>
+    <div style="margin-top:14px;padding-top:12px;border-top:1px dashed var(--border);">
+      <div style="font-size:0.84rem;margin-bottom:7px;">
+        <b>📦 Toplu yazma</b> — <span style="color:var(--muted)">yalnız son UATR'yi yaz.
+        OM, FW'deki son kayda bakar ve aradaki bütün uçuşları sırasıyla yerlerine yazar.
+        Önce önizleme gelir, onaylamadan hiçbir şey yazılmaz.</span>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <input type="text" id="omfw-aralik-uatr" placeholder="Son UATR (ör. 5900)"
+               style="width:170px;padding:7px 10px;border-radius:6px;border:1px solid var(--border);
+                      background:var(--surface2);color:var(--text);font-size:0.84rem;">
+        <button class="btn btn-outline" onclick="omfwAralikOnizle()">🔍 Aralığı Önizle</button>
+      </div>
+    </div>
     <div id="omfw-sonuc" style="margin-top:12px;font-size:0.82rem;"></div>
   </div>
 
@@ -11290,6 +11303,180 @@ function omfwKayitKur(uatr){
 }
 
 /* ---- FW'ye gonder ---- */
+/* ===== TOPLU YAZMA — FW'nin son kaydindan verilen UATR'ye kadar ===
+   Sen yalnizca son UATR'yi yazarsin. OM, FW'deki en buyuk numaraya
+   bakar ve aradaki butun ucuslari sirasiyla dogru yerlerine yazar.
+   Aralikteki butun numaralar FW'nin su anki en buyugunun ustunde
+   oldugu icin cakisma olamaz; yine de gonderimden hemen once FW
+   durumu tazelenir, baskasi araya yazmissa islem durur.           */
+var OMFW_ARALIK_UST_SINIR = 100;   /* tek seferde en fazla kayit */
+var OMFW_ARALIK_PLAN = null;       /* onizlenen plan — gonderim bunu kullanir */
+
+async function omfwAralikPlanla(hedef){
+  var son = String(hedef||'').replace(/\D/g,'');
+  if(!son) return { hata:'Son UATR numarasını yaz.' };
+  son = parseInt(son, 10);
+
+  var d = await uatrApi('omfwDurum', {});
+  if(!d || !d.ok) return { hata:'FW durumu okunamadı: ' + ((d && d.error) || 'bilinmeyen hata') };
+
+  var fwSon = parseInt(d.enBuyukUatr, 10) || 0;
+  var bas = fwSon + 1;
+  if(son < bas){
+    return { hata:'FW zaten ' + fwSon + " numarasına kadar dolu. " +
+                  son + ' bunun altında, yazılacak bir şey yok.' };
+  }
+  if(son - bas + 1 > OMFW_ARALIK_UST_SINIR){
+    return { hata:'Aralık çok geniş: ' + bas + '–' + son + ' (' + (son-bas+1) + ' kayıt). ' +
+                  'Tek seferde en fazla ' + OMFW_ARALIK_UST_SINIR + ' kayıt yazılır. ' +
+                  'Numarayı kontrol et.' };
+  }
+
+  var plan = [];
+  for(var no = bas; no <= son; no++){
+    var k = omfwKayitKur(String(no));
+    if(k.hata){
+      plan.push({ no:no, durum:'yok', not:'OM\'de bu numarayla uçuş yok' });
+      continue;
+    }
+    var ucusNo = (k.ortak && k.ortak.ucusNo) || '';
+    var tescil = (k.ortak && k.ortak.tescil) || '';
+    var bacak  = (k.a && k.b) ? 'ARR+DEP' : (k.a ? 'yalnız ARR' : (k.b ? 'yalnız DEP' : '—'));
+    plan.push({ no:no, durum:'yazilacak', ucusNo:ucusNo, tescil:tescil,
+                bacak:bacak, oflt:!!k.oflt, eksik:(k._eksik||[]).slice() });
+  }
+  return { ok:true, fwSon:fwSon, bas:bas, son:son, plan:plan };
+}
+
+function omfwAralikTablo(p, basliklar){
+  var yaz = p.plan.filter(function(x){ return x.durum==='yazilacak'; });
+  var yok = p.plan.filter(function(x){ return x.durum==='yok'; });
+  var eksikli = yaz.filter(function(x){ return x.eksik.length; });
+  var h = '<div style="margin-bottom:8px;"><b>' + basliklar + '</b></div>';
+  h += '<div style="font-size:0.8rem;color:var(--muted);margin-bottom:8px;">' +
+       "FW'nin son kaydı <b>" + p.fwSon + '</b> · aralık <b>' + p.bas + '–' + p.son + '</b> · ' +
+       '<b>' + yaz.length + '</b> yazılacak' +
+       (yok.length ? ' · <b style="color:var(--warning)">' + yok.length + '</b> atlanacak' : '') +
+       (eksikli.length ? ' · <b style="color:var(--warning)">' + eksikli.length + '</b> eksik bilgili' : '') +
+       '</div>';
+  h += '<table style="width:100%;border-collapse:collapse;font-size:0.78rem;">' +
+       '<tr style="color:var(--muted);text-align:left;">' +
+       '<th style="padding:3px 6px;">UATR</th><th style="padding:3px 6px;">UÇUŞ</th>' +
+       '<th style="padding:3px 6px;">TESCİL</th><th style="padding:3px 6px;">BACAK</th>' +
+       '<th style="padding:3px 6px;">DURUM</th></tr>';
+  p.plan.forEach(function(x){
+    var renk = x.durum==='yok' ? 'var(--muted)'
+             : (x.eksik.length ? 'var(--warning)' : 'var(--success,#2ecc71)');
+    var durum = x.durum==='yok' ? 'atlanacak — OM\'de yok'
+              : (x.oflt ? 'OFLT · ' : '') +
+                (x.eksik.length ? 'eksik: ' + x.eksik.join(', ') : 'hazır');
+    h += '<tr style="border-top:1px solid rgba(255,255,255,.06);">' +
+         '<td style="padding:3px 6px;font-weight:700;">' + x.no + '</td>' +
+         '<td style="padding:3px 6px;">' + (x.ucusNo||'—') + '</td>' +
+         '<td style="padding:3px 6px;">' + (x.tescil||'—') + '</td>' +
+         '<td style="padding:3px 6px;">' + (x.bacak||'—') + '</td>' +
+         '<td style="padding:3px 6px;color:' + renk + ';">' + durum + '</td></tr>';
+  });
+  return h + '</table>';
+}
+
+async function omfwAralikOnizle(){
+  var el = document.getElementById('omfw-sonuc');
+  var hedef = (document.getElementById('omfw-aralik-uatr')||{}).value || '';
+  el.innerHTML = '<span style="color:var(--muted)">FW durumu okunuyor…</span>';
+  OMFW_ARALIK_PLAN = null;
+  try{
+    var p = await omfwAralikPlanla(hedef);
+    if(p.hata){ el.innerHTML = '<span style="color:var(--danger)">⚠ ' + p.hata + '</span>'; return; }
+    OMFW_ARALIK_PLAN = p;
+    var yaz = p.plan.filter(function(x){ return x.durum==='yazilacak'; }).length;
+    el.innerHTML = omfwAralikTablo(p, '🔍 Önizleme — henüz hiçbir şey yazılmadı') +
+      (yaz ? '<div style="margin-top:10px;"><button class="btn btn-primary" ' +
+             'onclick="omfwAralikGonder()">📤 Bu ' + yaz + ' kaydı FW\'ye yaz</button></div>'
+           : '<div style="margin-top:10px;color:var(--warning)">Yazılacak kayıt yok.</div>');
+  }catch(e){
+    el.innerHTML = '<span style="color:var(--danger)">⚠ ' + (e.message||e) + '</span>';
+  }
+}
+
+async function omfwAralikGonder(){
+  var el = document.getElementById('omfw-sonuc');
+  if(!omfwAcikMi()){
+    el.innerHTML = '<span style="color:var(--danger)">⚠ Önce "FLIGHT WATCH\'a yazmayı aç" kutusunu işaretle.</span>';
+    return;
+  }
+  var p = OMFW_ARALIK_PLAN;
+  if(!p){ el.innerHTML = '<span style="color:var(--danger)">⚠ Önce önizle.</span>'; return; }
+
+  /* Onizlemeden sonra baskasi FW'ye yazmis olabilir — tazele ve kontrol et */
+  var d = await uatrApi('omfwDurum', {});
+  if(!d || !d.ok){
+    el.innerHTML = '<span style="color:var(--danger)">⚠ FW durumu doğrulanamadı, yazma yapılmadı.</span>';
+    return;
+  }
+  if((parseInt(d.enBuyukUatr,10)||0) !== p.fwSon){
+    el.innerHTML = '<span style="color:var(--danger)">⚠ Önizlemeden bu yana FW değişmiş ' +
+      '(son kayıt ' + p.fwSon + ' → ' + d.enBuyukUatr + '). Hiçbir şey yazılmadı — tekrar önizle.</span>';
+    OMFW_ARALIK_PLAN = null;
+    return;
+  }
+
+  var kuyruk = p.plan.filter(function(x){ return x.durum==='yazilacak'; });
+  var basarili = [], basarisiz = [];
+  for(var i = 0; i < kuyruk.length; i++){
+    var x = kuyruk[i];
+    el.innerHTML = '<span style="color:var(--muted)">Yazılıyor… ' + (i+1) + '/' + kuyruk.length +
+                   ' (UATR ' + x.no + ')</span>';
+    try{
+      var s = await omfwGonder(String(x.no), false);
+      if(s && s.ok){
+        basarili.push({ no:x.no, ucusNo:x.ucusNo, eksik:x.eksik,
+                        satirlar:(s.adimlar||[]).map(function(a){
+                          return a.yazilacak.split(' ')[0] + '→' + a.satir; }).join(', ') });
+      } else {
+        basarisiz.push({ no:x.no, sebep:(s && s.error) || 'bilinmeyen hata' });
+      }
+    }catch(e){
+      basarisiz.push({ no:x.no, sebep:(e.message||e) });
+    }
+  }
+  omfwAralikSonuc(el, basarili, basarisiz, p);
+  OMFW_ARALIK_PLAN = null;
+  try{ omfwDurumGoster(); }catch(e){}
+}
+
+function omfwAralikSonuc(el, basarili, basarisiz, p){
+  var atlanan = p.plan.filter(function(x){ return x.durum==='yok'; });
+  var eksikli = basarili.filter(function(x){ return x.eksik.length; });
+  var h = '<div style="margin-bottom:8px;"><b>📤 Toplu yazma bitti</b></div>';
+  h += '<div style="font-size:0.84rem;margin-bottom:10px;">' +
+       '<span style="color:var(--success,#2ecc71)">✔ ' + basarili.length + ' kayıt yazıldı</span>' +
+       (basarisiz.length ? ' · <span style="color:var(--danger)">✘ ' + basarisiz.length + ' yazılamadı</span>' : '') +
+       (atlanan.length ? ' · <span style="color:var(--muted)">⊘ ' + atlanan.length + ' atlandı</span>' : '') +
+       '</div>';
+  if(basarili.length){
+    h += '<div style="font-size:0.8rem;margin-bottom:8px;"><b>Yazılanlar</b><br>' +
+      basarili.map(function(x){
+        return '· <b>' + x.no + '</b> ' + (x.ucusNo||'') + ' <span style="color:var(--muted)">' +
+               x.satirlar + '</span>'; }).join('<br>') + '</div>';
+  }
+  if(eksikli.length){
+    h += '<div style="font-size:0.8rem;margin-bottom:8px;color:var(--warning)"><b>Eksik bilgiyle yazıldı — FW\'de tamamla</b><br>' +
+      eksikli.map(function(x){ return '· <b>' + x.no + '</b> ' + (x.ucusNo||'') +
+        ' — eksik: ' + x.eksik.join(', '); }).join('<br>') + '</div>';
+  }
+  if(atlanan.length){
+    h += '<div style="font-size:0.8rem;margin-bottom:8px;color:var(--muted)"><b>Atlananlar (OM\'de uçuş yok)</b><br>' +
+      atlanan.map(function(x){ return x.no; }).join(', ') +
+      '<br><span style="font-size:0.75rem;">Bu numaraları sonradan OM\'ye girersen, FW\'de doğru sıradaki yerlerine yerleştirilir.</span></div>';
+  }
+  if(basarisiz.length){
+    h += '<div style="font-size:0.8rem;color:var(--danger)"><b>Yazılamayanlar</b><br>' +
+      basarisiz.map(function(x){ return '· <b>' + x.no + '</b> — ' + x.sebep; }).join('<br>') + '</div>';
+  }
+  el.innerHTML = h;
+}
+
 async function omfwGonder(uatr, onizleme){
   var kayit = omfwKayitKur(uatr);
   if(kayit.hata) return { ok:false, error:kayit.hata };
@@ -17735,7 +17922,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.8.0';
+const APP_SURUM = '9.9.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;

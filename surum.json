@@ -1,13 +1,13 @@
 {
-  "surum": "9.8.0",
+  "surum": "9.9.0",
   "tarih": "15.12.2026",
   "degisiklikler": [
-    "FW B sütunu (REQUEST DATE) artık uçuşun OM'de açıldığı günü yazıyor, FW'ye yazıldığı günü değil",
-    "Otomatik tamamlama: 2 karakterden itibaren öneri listesi açılıyor. AVC yazınca AVCON JET kayıtları geliyor, eşleşen harfler sarı vurgulu",
-    "Öneri kutuları: Requested By, Operatör, Tescil, Geldiği/Gideceği Yer — hem uçuş girişinde hem düzenleme penceresinde",
-    "Öneriler yukarı/aşağı ok ve Enter ile seçiliyor, Esc kapatıyor. Liste her açılışta tazeleniyor, yeni uçak veya firma kendiliğinden giriyor",
-    "1. bacaktaki İNİŞ SAATİ ve 2. bacaktaki KALKIŞ SAATİ kutuları diğerleriyle aynı hizaya geldi (LT ipucu artık yüksekliği bozmuyor)",
-    "İŞLEM KAYDI: Firestore'a yazma başarısız olursa artık ekranda uyarı çıkıyor — eskiden sessizce yutuluyordu",
-    "İŞLEM KAYDI: her kayıt hangi sürüm tarafından yazıldığını da tutuyor"
+    "TOPLU YAZMA: VERİ sekmesinde yalnız son UATR'yi yazıyorsun. OM, FW'deki son kayda bakıp aradaki bütün uçuşları küçükten büyüğe sırayla yerlerine yazıyor",
+    "Önce önizleme geliyor — hangi numara yazılacak, hangisi atlanacak, hangisinde bilgi eksik, tek tek listeleniyor. Onaylamadan hiçbir şey yazılmıyor",
+    "OM'de olmayan numaralar atlanıyor ve raporda belirtiliyor; sonradan OM'ye girersen FW'de doğru sıradaki yerine yerleşiyor",
+    "Eksik bilgili uçuşlar yazılıyor, eksik alanlar sonunda tek tek bildiriliyor",
+    "Önizleme ile gönderim arasında FW değişirse işlem hiç başlamıyor — araya başkası yazmışsa uyarı veriyor",
+    "Tek seferde en fazla 100 kayıt — yanlış numara yazılırsa binlerce satır açılmasın diye",
+    "Yazma bitince özet: yazılanlar ve satır numaraları, eksik bilgiyle yazılanlar, atlananlar, yazılamayanlar ve sebepleri"
   ]
 }
