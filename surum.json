@@ -1,13 +1,13 @@
 {
-  "surum": "9.7.0",
+  "surum": "9.8.0",
   "tarih": "15.12.2026",
   "degisiklikler": [
-    "Uçuş girişinde tarih ve saat artık UTC — hem UÇUŞ TALEBİ GİR formunda hem UÇUŞ DÜZENLE penceresinde",
-    "Saat kutusunun altında lokal karşılığı görünüyor: 22:00 yazınca '01:00 LT'",
-    "Uçuş listesi, takvim, checklist ve roster lokal saat (UTC+3) göstermeye devam ediyor — değişmedi",
-    "Gece yarısını aşan uçuşlarda tarih kendiliğinden kayıyor: 29-DEC 22:00z girişi, OM'de 30 Aralık 01:00 olarak görünüyor",
-    "OM'den FW'ye yazarken saat tekrar UTC'ye çevriliyor — girdiğin saatin aynısı FW'ye düşüyor",
-    "Karşı uç saatleri (STDz / STAz) zaten UTC idi, değişmedi",
-    "Dönüşüm tek bir yerde toplandı (utcToLokal / lokalToUtc) — 24 saatin tamamı ileri geri test edildi"
+    "FW B sütunu (REQUEST DATE) artık uçuşun OM'de açıldığı günü yazıyor, FW'ye yazıldığı günü değil",
+    "Otomatik tamamlama: 2 karakterden itibaren öneri listesi açılıyor. AVC yazınca AVCON JET kayıtları geliyor, eşleşen harfler sarı vurgulu",
+    "Öneri kutuları: Requested By, Operatör, Tescil, Geldiği/Gideceği Yer — hem uçuş girişinde hem düzenleme penceresinde",
+    "Öneriler yukarı/aşağı ok ve Enter ile seçiliyor, Esc kapatıyor. Liste her açılışta tazeleniyor, yeni uçak veya firma kendiliğinden giriyor",
+    "1. bacaktaki İNİŞ SAATİ ve 2. bacaktaki KALKIŞ SAATİ kutuları diğerleriyle aynı hizaya geldi (LT ipucu artık yüksekliği bozmuyor)",
+    "İŞLEM KAYDI: Firestore'a yazma başarısız olursa artık ekranda uyarı çıkıyor — eskiden sessizce yutuluyordu",
+    "İŞLEM KAYDI: her kayıt hangi sürüm tarafından yazıldığını da tutuyor"
   ]
 }
