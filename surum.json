@@ -1,14 +1,13 @@
 {
-  "surum": "9.11.0",
+  "surum": "9.14.0",
   "tarih": "16.12.2026",
   "degisiklikler": [
-    "Overflight'lar artık UÇUŞLAR sekmesinde de görünüyor ve filtrelenebiliyor — eskiden yalnız CHECKLIST'e giriyorlardı",
-    "FW'deki bütün 2026 overflight'ları geliyor: permi gerektirmeyen tesciller de UÇUŞLAR'a giriyor (CHECKLIST'e yine yalnız permi gerektirenler giriyor)",
-    "Overflight'lar 60 günlük geçmiş penceresinden muaf — yılın tamamı geliyor",
-    "FW'den gelen her uçuşta geldiği/gittiği yer ve bütün kalkış/iniş tarih-saatleri (UTC) saklanıyor",
-    "DÜZELTME: FW'de iptal olan uçuşlar OM'den siliniyordu. Artık silinmiyor, CNX olarak kalıyor ve atılmış kalemleri İPTAL EDİLECEK'e geçiyor",
-    "DÜZELTME: FW'den yeni gelen uçuşlarda Requested By, Pay Type, Ref No ve karşı uç saati kayda geçmiyordu — artık geçiyor",
-    "FW'den gelen bilgi, OM'de elle yazdığın değerin üzerine yazmıyor; yalnız boş alanları dolduruyor",
-    "Hizmet tipi değiştirilen uçuş FW'de yazılıysa uyarı veriyor — FW satırının elle düzeltilmesi gerektiğini söylüyor"
+    "DÜZELTME: Overflight'lar normal uçuş gibi davranıyordu — takvimde, roster'da ve CHECKLIST'te görünüyor, personel atanmaya çalışılıyordu. Artık ayrı bir listede tutuluyorlar; takvim, roster, atama motoru ve çakışma hesabı onları hiç görmüyor. UÇUŞLAR sekmesinde ve DURUM filtresinde görünmeye devam ediyorlar",
+    "DÜZELTME: Sızıntıdan kalan boş üst uçuş satırları CHECKLIST'ten kendiliğinden temizleniyor. Üzerinde not, evrak ya da permi olan satırlara dokunulmuyor; permi gerektiren üst uçuşlar CHECKLIST'te kalıyor",
+    "DÜZELTME: Elle yapılan personel atamaları her içe aktarmada siliniyordu. 'Tüm uçuşlara yeniden ata' işlemi artık elle atanmış uçuşlara dokunmuyor; Google Sheets'ten elle aktarma da manuel değişiklikleri koruyor",
+    "Tüm Uçuşlara Yeniden Ata penceresinde iki seçenek var: 'elle atananlar korunsun' (varsayılan) ve 'hepsini yeniden ata'",
+    "A/C DOCS: bir evrakın süresi dolduysa hücre artık OK demiyor. Hangi evrakın yenileneceğini yazıyor ve aşamayı gösteriyor — YENİLENECEK (kırmızı), İSTENDİ (turuncu), GELDİ (sarı), BAŞVURULDU (mavi), ONAYLANDI (yeşil). Hepsi onaylanınca hücre OK'e dönüyor",
+    "A/C DOCS penceresine 'YENİLENECEK EVRAKLAR' bölümü eklendi — her evrakın bitiş tarihi ve aşama düğmeleri burada",
+    "Regresyon test takımı kuruldu: 8 dosya, 53 kontrol. Her teslimden önce çalıştırılıyor"
   ]
 }
