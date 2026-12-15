@@ -1,11 +1,7 @@
 {
-  "surum": "9.14.1",
+  "surum": "9.15.1",
   "tarih": "16.12.2026",
   "degisiklikler": [
-    "DÜZELTME: CHECKLIST'te kalan overflight satırları tanınmıyordu — sızan kayıtlarda overflight işareti yoktu, temizlik onları atlıyordu. Artık UATR'den tanınıp doğru işaretleniyorlar: üst uçuş gibi davranıyorlar (yalnız geçiş izni aşaması görünüyor, firma/handling zinciri işlemiyor). Üzerinde iş yapılmamış ve permi gerektirmeyenler kaldırılıyor",
-    "OMCL sol sütunları iyice daraltıldı: STATUS → ST (34px, hücrede tek harf, tıklayınca tüm seçenekler açılıyor), UATR 46px, REG 60px, ARR/DEP 74px, A/P 40px",
-    "Ünlem ve evrak ikonları tescilin altına indi — REG sütunu daha dar",
-    "Tarih, havalimanı ve süzgeç kutularının yazı boyutu küçültüldü",
-    "Toplamda sol tarafta 164px yer kazanıldı; uzun metinli hücrelere gitti"
+    "3rd PARTY INS. açıklaması netleştirildi: 'Operatör adı Türkçe formatta yazılmalı' yerine 'Operatör adı tam ve eksiksiz şekilde sigortada yazılmış olmalı'"
   ]
 }

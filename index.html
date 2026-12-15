@@ -14229,8 +14229,11 @@ var EVRAK_TANIM = {
              opsiyonel:true },
   REG:     { ad:'Registration Certificate', kisa:'Tescil sertifikası' },
   NOISE:   { ad:'Noise Certificate', kisa:'Gürültü sertifikası' },
-  INS:     { ad:'Insurance Certificate (Türk CAA formatı)',
-             kisa:'Operatör adı Türkçe formatta yazılmalı',
+  /* Anahtar 'INS' olarak KALIR — kayitli evrak durumlari bu anahtara
+     bagli. Degisen yalnizca ekranda gorunen kisaltma ve ad.        */
+  INS:     { etiket:'3rd PARTY INS.',
+             ad:'Üçüncü Şahıs Mali Mesuliyet Sigortası (Türk CAA formatı)',
+             kisa:'Uçağa aittir. Operatör adı tam ve eksiksiz şekilde sigortada yazılmış olmalı',
              dipnot:'INS' },
   LEASE:   { ad:'Lease / Management / Service / Operator Agreement',
              kisa:'Tescil sahibi ile operatör arasında',
@@ -14286,7 +14289,8 @@ var EVRAK_TANIM = {
   /* HMMS ile INS AYNI SEY DEGILDIR:
        HMMS -> Havayolu Mali Mesuliyet Sigortasi, FIRMAYA aittir
        INS  -> 3. Sahis Mali Mesuliyet Sigortasi, UCAGA aittir        */
-  HMMS:    { ad:'Havayolu Mali Mesuliyet Sigortası (HMMS) — firma sigortası',
+  HMMS:    { etiket:'HMMS',
+             ad:'Havayolu Mali Mesuliyet Sigortası — firma sigortası',
              kisa:'Firmaya aittir, uçağa değil. Air Taxi firmalarda zorunlu; PVT ' +
                   'firmalarda yalnızca daha önce HMMS kaydı girilmişse gerekli',
              dipnot:'HMMS' }
@@ -14327,14 +14331,29 @@ function tescilArcKurali(reg){
 function tescilArcVerirMi(reg){ return !tescilArcKurali(reg); }
 
 /* Dipnotlar — evrak satirinin altinda acilir */
+/* HMMS ile 3. sahis sigortasinin bicim kurallari AYNIDIR; iki poliçe
+   ayri ayri duzenlenir ama imza, kase, antet ve format sartlari ortak.
+   Bu yuzden ortak metin bir kez yazilir, iki dipnot da onu kullanir. */
+var SIGORTA_ORTAK_KURAL =
+  'Sigorta sertifikasında imzalayanın adı ve unvanı bulunmalı, her iki sayfası ' +
+  'imzalı ve kaşeli olmalı, sigortacının antetli kağıdına basılmalı. MTOW ' +
+  '(azami kalkış ağırlığı) kilogram cinsinden yazılmalı.\n\n' +
+  'Birleşik (combined) sigorta sertifikaları ARTIK GEÇERSİZ. Poliçeler ayrı ayrı ' +
+  'düzenlenmeli:\n' +
+  '  • NO:1 CERTIFICATE OF LIABILITY INSURANCE  → HMMS (firma sigortası)\n' +
+  '  • NO:2 CERTIFICATE OF THIRD PARTY LIABILITY INSURANCE  → 3rd Party Ins. (uçak sigortası)\n\n' +
+  'Sadece Türkiye AIP\'sinde belirtilen formatta hazırlanmış sertifikalar kabul edilir; ' +
+  'diğer formatlar SHGM tarafından reddedilir.';
+
 var EVRAK_DIPNOT = {
-  INS: 'Sigorta sertifikasında imzalayanın adı ve unvanı bulunmalı, her iki sayfası ' +
-       'imzalı ve kaşeli olmalı, sigortacının antetli kağıdına basılmalı. MTOW ' +
-       '(azami kalkış ağırlığı) kilogram cinsinden yazılmalı.\n\n' +
-       'Birleşik (combined) sigorta sertifikaları ARTIK GEÇERSİZ. Poliçeler ayrı ayrı ' +
-       'düzenlenmeli: "NO:1 CERTIFICATE OF LIABILITY INSURANCE" ve "NO:2 CERTIFICATE OF ' +
-       'THIRD PARTY LIABILITY INSURANCE". Sadece Türkiye AIP\'sinde belirtilen formatta ' +
-       'hazırlanmış sertifikalar kabul edilir; diğer formatlar SHGM tarafından reddedilir.',
+  INS: 'ÜÇÜNCÜ ŞAHIS MALİ MESULİYET SİGORTASI (3rd Party Liability) — UÇAĞA aittir.\n' +
+       'Sertifikada NO:2 CERTIFICATE OF THIRD PARTY LIABILITY INSURANCE ibaresi aranır.\n\n' +
+       SIGORTA_ORTAK_KURAL,
+  HMMS: 'HAVAYOLU MALİ MESULİYET SİGORTASI (HMMS) — FİRMAYA aittir, uçağa değil.\n' +
+        'Sertifikada NO:1 CERTIFICATE OF LIABILITY INSURANCE ibaresi aranır. ' +
+        'Air Taxi firmalarda zorunludur; PVT firmalarda yalnızca daha önce HMMS kaydı ' +
+        'girilmişse gerekir. Firma kaydı tamamlandıktan sonra işlenir.\n\n' +
+        SIGORTA_ORTAK_KURAL,
   LEASE: 'SHGM, uçağın tescil sahibi ile operatör arasında anlaşma ister. Tescil sahibi ile ' +
        'operatör arasında üçüncü taraf operatör veya şirketler varsa, onlarla yapılan ' +
        'anlaşmalar da gereklidir. Tescil (Registration) Sertifikasında belirtilen uçak ' +
@@ -14761,8 +14780,8 @@ var PERMI_EVRAK = [
   { kod:'ARC',      ad:'Airworthiness Review / Renewal Cert.', kapsam:'kuyruk', opsiyonel:true },
   { kod:'REG',      ad:'Registration Certificate',             kapsam:'kuyruk' },
   { kod:'NOISE',    ad:'Noise Certificate',                    kapsam:'kuyruk' },
-  { kod:'INS',      ad:'Insurance Cert. (TR formatı)',         kapsam:'kuyruk',
-    aciklama:'Operatör adı Türkçe formatta yazılmalı' },
+  { kod:'INS',      ad:'3rd Party Ins. (TR formatı)',         kapsam:'kuyruk',
+    aciklama:'Üçüncü Şahıs Mali Mesuliyet Sigortası — operatör adı tam ve eksiksiz şekilde sigortada yazılmış olmalı' },
   { kod:'LEASE',    ad:'Lease / Management / Service Agr.',    kapsam:'kuyruk' },
   { kod:'OPSPEC_AC',ad:'Operations Specifications (uçağa ait)',kapsam:'kuyruk',
     sadece:'airtaxi', aciklama:'Air taxi kuyruk kaydında istenir' },
@@ -15190,7 +15209,7 @@ function acModalCiz(uatr){
     var d = pm.evraklar[kod] || 'yok';
     h += '<tr style="border-bottom:1px solid var(--border);">'+
          '<td style="padding:7px 0;font-size:0.8rem;width:45%;vertical-align:top;">'+
-           '<b>'+kod+'</b> <span style="color:var(--muted);">'+ev.ad+'</span>'+
+           '<b>'+(ev.etiket||kod)+'</b> <span style="color:var(--muted);">'+ev.ad+'</span>'+
            (ev.opsiyonel ? ' <i style="font-size:0.68rem;color:var(--muted);">(varsa)</i>' : '')+
            (ev.kisa ? '<div style="font-size:0.67rem;color:var(--muted);margin-top:1px;">'+
                       ev.kisa+'</div>' : '')+
@@ -19510,7 +19529,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.14.1';
+const APP_SURUM = '9.15.1';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
