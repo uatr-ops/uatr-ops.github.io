@@ -1,13 +1,14 @@
 {
-  "surum": "9.9.0",
-  "tarih": "15.12.2026",
+  "surum": "9.11.0",
+  "tarih": "16.12.2026",
   "degisiklikler": [
-    "TOPLU YAZMA: VERİ sekmesinde yalnız son UATR'yi yazıyorsun. OM, FW'deki son kayda bakıp aradaki bütün uçuşları küçükten büyüğe sırayla yerlerine yazıyor",
-    "Önce önizleme geliyor — hangi numara yazılacak, hangisi atlanacak, hangisinde bilgi eksik, tek tek listeleniyor. Onaylamadan hiçbir şey yazılmıyor",
-    "OM'de olmayan numaralar atlanıyor ve raporda belirtiliyor; sonradan OM'ye girersen FW'de doğru sıradaki yerine yerleşiyor",
-    "Eksik bilgili uçuşlar yazılıyor, eksik alanlar sonunda tek tek bildiriliyor",
-    "Önizleme ile gönderim arasında FW değişirse işlem hiç başlamıyor — araya başkası yazmışsa uyarı veriyor",
-    "Tek seferde en fazla 100 kayıt — yanlış numara yazılırsa binlerce satır açılmasın diye",
-    "Yazma bitince özet: yazılanlar ve satır numaraları, eksik bilgiyle yazılanlar, atlananlar, yazılamayanlar ve sebepleri"
+    "Overflight'lar artık UÇUŞLAR sekmesinde de görünüyor ve filtrelenebiliyor — eskiden yalnız CHECKLIST'e giriyorlardı",
+    "FW'deki bütün 2026 overflight'ları geliyor: permi gerektirmeyen tesciller de UÇUŞLAR'a giriyor (CHECKLIST'e yine yalnız permi gerektirenler giriyor)",
+    "Overflight'lar 60 günlük geçmiş penceresinden muaf — yılın tamamı geliyor",
+    "FW'den gelen her uçuşta geldiği/gittiği yer ve bütün kalkış/iniş tarih-saatleri (UTC) saklanıyor",
+    "DÜZELTME: FW'de iptal olan uçuşlar OM'den siliniyordu. Artık silinmiyor, CNX olarak kalıyor ve atılmış kalemleri İPTAL EDİLECEK'e geçiyor",
+    "DÜZELTME: FW'den yeni gelen uçuşlarda Requested By, Pay Type, Ref No ve karşı uç saati kayda geçmiyordu — artık geçiyor",
+    "FW'den gelen bilgi, OM'de elle yazdığın değerin üzerine yazmıyor; yalnız boş alanları dolduruyor",
+    "Hizmet tipi değiştirilen uçuş FW'de yazılıysa uyarı veriyor — FW satırının elle düzeltilmesi gerektiğini söylüyor"
   ]
 }
