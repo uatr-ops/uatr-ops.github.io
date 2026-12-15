@@ -2168,6 +2168,25 @@ let UO=[];
    kaldirir; elle girilmis not, evrak ya da permi varsa dokunmaz. */
 function omSizintiTemizle(){
   if(typeof CHK === 'undefined' || !CHK) return 0;
+  /* Sizan satirlar omOverflightYaz'dan gecmedigi icin uzerlerinde
+     _overflight bayragi YOK; status'leri de 'A' kaldi. Bu yuzden once
+     UO listesindeki UATR'lerden tanilanip dogru sekilde isaretlenir —
+     boylece CL'de ust ucus gibi davranirlar (yalniz gecis izni asamasi
+     gorunur, handling/firma zinciri islemez).                        */
+  var ofltNo = {};
+  (typeof UO !== 'undefined' ? UO : []).forEach(function(u){
+    var n = String(u.uatr||'').replace(/\D/g,''); if(n) ofltNo[n] = u;
+  });
+  Object.keys(CHK).forEach(function(u){
+    var k = CHK[u]; if(!k) return;
+    var n = String(u).replace(/\D/g,'');
+    if(ofltNo[n] && !k._overflight){
+      k._overflight = true;
+      if(k.status === 'A') k.status = 'O';
+      if(!k.reg && ofltNo[n].reg) k.reg = ofltNo[n].reg;
+      if(!k.ap) k.ap = (ofltNo[n]._from||'') + (ofltNo[n]._to ? '→'+ofltNo[n]._to : '');
+    }
+  });
   var silinecek = [];
   Object.keys(CHK).forEach(function(u){
     var k = CHK[u];
@@ -17517,7 +17536,7 @@ function tkTarihHucresi(metin){
   var f = tkGunFarki(d.iso);
   var ipucu = (f === 0) ? 'Bugün' : (f < 0 ? Math.abs(f)+' gün önce' : f+' gün sonra');
   return '<td title="' + ipucu + '" style="white-space:nowrap;text-align:center;' +
-         'font-size:0.88rem;font-weight:700;letter-spacing:0.2px;padding:5px 8px;' +
+         'font-size:0.76rem;font-weight:700;letter-spacing:0;padding:4px 3px;' +
          'background:' + r.bg + ';color:' + r.fg + ';">' +
          tkEsc(d.gun) + (d.saat ? ' <span style="font-weight:800;">' + d.saat + '</span>' : '') +
          '</td>';
@@ -17557,12 +17576,14 @@ function tkSutunlar(){
   /* Sol taraftaki kimlik sutunlari daraltildi — icerik sigacak kadar.
      Kazanilan yer uzun metinli hucrelere (A/C DOCS, PERMISSION,
      SLOT, HANDLING, TRANSFER) verildi; boylece asagiya daha az sarkiyorlar. */
-  return [{ kod:'status', ad:'STATUS', g:52 },
-          { kod:'uatr',   ad:'UATR',   g:58 },
-          { kod:'reg',    ad:'REG',    g:72 },
-          { kod:'arr',    ad:'ARR',    g:94 },
-          { kod:'dep',    ad:'DEP',    g:94 },
-          { kod:'ap',     ad:'A/P',    g:46 }]
+  /* Sol kimlik sutunlari icerik kadar: ST tek harf, UATR 5 hane,
+     REG tescil + altinda ikonlar, ARR/DEP "17 Dec 16:30", A/P ICAO. */
+  return [{ kod:'status', ad:'ST',   g:34 },
+          { kod:'uatr',   ad:'UATR', g:46 },
+          { kod:'reg',    ad:'REG',  g:60 },
+          { kod:'arr',    ad:'ARR',  g:74 },
+          { kod:'dep',    ad:'DEP',  g:74 },
+          { kod:'ap',     ad:'A/P',  g:40 }]
     .concat(TK_ALANLAR.map(function(a){
       /* A/C DOCS ve PERMISSION metinleri uzun — genis olsunlar ki
          hucre asagiya dogru sarkmasin.                            */
@@ -17624,8 +17645,11 @@ function tkRender(sadeceGovde){
                 'background:' + (acik ? '#22c55e' : 'transparent') + ';' +
                 'color:' + (acik ? '#052e16' : 'var(--muted)') + ';">' + a.etiket + '</span>';
       }
+      var darMi = ['status','uatr','reg','arr','dep','ap'].indexOf(s.kod) >= 0;
       return '<th onclick="tkSirala(\'' + s.kod + '\')" title="Sıralamak için tıkla" ' +
-             'style="cursor:pointer;white-space:nowrap;font-size:0.82rem;min-width:' + s.g + 'px;">' +
+             'style="cursor:pointer;white-space:nowrap;font-size:' + (darMi?'0.72rem':'0.82rem') +
+             ';padding:' + (darMi?'4px 3px':'6px 8px') + ';min-width:' + s.g + 'px;width:' +
+             (darMi ? s.g + 'px' : 'auto') + ';">' +
              s.ad + ok + dugme + '</th>';
     }).join('') + '</tr>';
 
@@ -17635,16 +17659,16 @@ function tkRender(sadeceGovde){
           return '<option value="' + x.kod + '"' +
                  ((_tkSuzgec.status === x.kod) ? ' selected' : '') + '>' + x.kod + '</option>';
         }).join('');
-        return '<th style="padding:2px 3px;"><select onchange="tkSuzgecDegis(\'status\',this.value)" ' +
-               'style="width:100%;font-size:0.78rem;padding:5px;border-radius:4px;' +
+        return '<th style="padding:2px 2px;"><select onchange="tkSuzgecDegis(\'status\',this.value)" ' +
+               'style="width:100%;box-sizing:border-box;font-size:0.68rem;padding:4px 1px;border-radius:4px;' +
                'border:1px solid var(--border);background:var(--surface2);color:var(--text);">' +
                o + '</select></th>';
       }
-      var ipucu = (s.kod === 'arr' || s.kod === 'dep') ? '30 / 30.12' : 'süz…';
-      return '<th style="padding:2px 3px;"><input type="text" id="tk-suz-' + s.kod + '" value="' +
+      var ipucu = (s.kod === 'arr' || s.kod === 'dep') ? '30/30.12' : '…';
+      return '<th style="padding:2px 2px;"><input type="text" id="tk-suz-' + s.kod + '" value="' +
              tkEsc(_tkSuzgec[s.kod] || '') + '" placeholder="' + ipucu + '" ' +
              'oninput="tkSuzgecDegis(\'' + s.kod + '\',this.value,this)" ' +
-             'style="width:100%;font-size:0.78rem;padding:5px 7px;border-radius:4px;' +
+             'style="width:100%;box-sizing:border-box;font-size:0.70rem;padding:4px 3px;border-radius:4px;' +
              'border:1px solid var(--border);background:var(--surface2);color:var(--text);"></th>';
     }).join('') + '</tr>';
   /* Yalnizca govde tazeleniyorsa baslik satirina DOKUNMA; yoksa yazarken
@@ -17723,7 +17747,7 @@ function tkRender(sadeceGovde){
   tbody.innerHTML = liste.map(function(k){
     var u = k._uatr;
     var hucreler = S.map(function(s){
-      if(s.kod === 'status') return '<td style="padding:3px 4px;">' + tkStatusKutu(u, k.status) + '</td>';
+      if(s.kod === 'status') return '<td style="padding:3px 2px;text-align:center;">' + tkStatusKutu(u, k.status) + '</td>';
 
       if(s.kod === 'reg'){
         var d = (typeof evTescilDurum === 'function') ? evTescilDurum(k.reg) : {kod:'yok'};
@@ -17737,14 +17761,20 @@ function tkRender(sadeceGovde){
                        ? ' <span class="tk-unlem tk-unlem-sari" title="Evrak süresi yaklaşıyor">!</span>' : '';
         /* Bilgi (I) kaydinda ucak kunyesi yok — kaydin kendisi acilir */
         var regTik = (k.status === 'I') ? 'tkKayitFormu' : 'tkRegBilgi';
+        var dhmiIk = (k.status === 'I' || (typeof dhmiGerekli === 'function' && !dhmiGerekli(u))) ? '' :
+                 '<span onclick="event.stopPropagation();dhmiAc(\'' + tkEsc(u) + '\')" ' +
+                 'title="DHMİ LTBA Bilgi Formu" ' +
+                 'style="cursor:pointer;opacity:.45;font-size:0.76rem;text-decoration:none;">📄</span>';
+        /* Unlem ve evrak ikonu tescilin ALTINA iner — sutun daralsin */
+        var altSatir = (isaret || dhmiIk)
+          ? '<div style="line-height:1;margin-top:2px;text-decoration:none;">' + isaret + dhmiIk + '</div>'
+          : '';
         return '<td onclick="' + regTik + '(\'' + tkEsc(u) + '\')" ' +
                'title="' + (k.status === 'I' ? 'Tıkla: kaydı düzenle' : 'Uçak bilgisi') + '" ' +
-               'style="cursor:pointer;white-space:nowrap;font-weight:600;text-decoration:underline dotted;">' +
-               tkEsc(tescilYaz(k.reg) || '—') + isaret +
-               ((k.status === 'I' || (typeof dhmiGerekli === 'function' && !dhmiGerekli(u))) ? '' :
-                 ' <span onclick="event.stopPropagation();dhmiAc(\'' + tkEsc(u) + '\')" ' +
-                 'title="DHMİ LTBA Bilgi Formu" ' +
-                 'style="cursor:pointer;opacity:.45;font-size:0.78rem;text-decoration:none;">📄</span>') +
+               'style="cursor:pointer;white-space:nowrap;font-weight:600;font-size:0.80rem;' +
+               'padding:3px 4px;line-height:1.15;">' +
+               '<span style="text-decoration:underline dotted;">' +
+               tkEsc(tescilYaz(k.reg) || '—') + '</span>' + altSatir +
                '</td>';
       }
       if(s.kod === 'remarks'){
@@ -17811,17 +17841,18 @@ function tkRender(sadeceGovde){
         if(!apm || apm === '—')
           return '<td style="white-space:nowrap;font-size:0.72rem;opacity:.35;">—</td>';
         var apr = (typeof icaoRenk === 'function') ? icaoRenk(apm) : 'var(--accent)';
-        return '<td style="white-space:nowrap;text-align:center;padding:3px 6px;">' +
-               '<span style="display:inline-block;padding:2px 9px;border-radius:4px;' +
-               'font-family:\'Noto Sans Mono\',monospace;font-size:0.88rem;font-weight:700;' +
-               'letter-spacing:0.4px;background:' + apr + ';color:#0a0e1a;">' +
+        return '<td style="white-space:nowrap;text-align:center;padding:3px 2px;">' +
+               '<span style="display:inline-block;padding:2px 4px;border-radius:4px;' +
+               'font-family:\'Noto Sans Mono\',monospace;font-size:0.76rem;font-weight:700;' +
+               'letter-spacing:0;background:' + apr + ';color:#0a0e1a;">' +
                tkEsc(apm) + '</span></td>';
       }
       var metin = tkHucreMetni(k, s);
       if(s.kod === 'uatr'){
         return '<td onclick="tkKayitFormu(\'' + tkEsc(u) + '\')" title="Tıkla: kaydı düzenle" ' +
-               'style="white-space:nowrap;font-size:0.86rem;font-weight:700;cursor:pointer;' +
-               'text-decoration:underline dotted;">' + tkEsc(metin) + '</td>';
+               'style="white-space:nowrap;font-size:0.80rem;font-weight:700;cursor:pointer;' +
+               'padding:3px 2px;text-align:center;text-decoration:underline dotted;">' +
+               tkEsc(metin) + '</td>';
       }
       return '<td style="white-space:nowrap;font-size:0.86rem;">' + tkEsc(metin) + '</td>';
     }).join('');
@@ -17878,8 +17909,12 @@ function tkStatusKutu(uatr, mevcut){
   var o = TK_STATUS.map(function(x){
     return '<option value="' + x.kod + '"' + (x.kod === st ? ' selected' : '') + '>' + x.kod + '</option>';
   }).join('');
+  /* Hucrede yalniz harf durur; tiklayinca butun secenekler acilir.
+     Acilir liste oku gizlendigi icin sutun tek harf genisliginde. */
   return '<select onchange="tkStatusDegis(\'' + tkEsc(uatr) + '\',this.value,this)" ' +
-         'title="Durum değiştir" style="font-weight:700;font-size:0.88rem;padding:4px 7px;' +
+         'title="Durum değiştir — tıkla" style="font-weight:800;font-size:0.82rem;' +
+         'padding:3px 0 3px 5px;width:28px;text-align:center;text-align-last:center;' +
+         'appearance:none;-webkit-appearance:none;-moz-appearance:none;' +
          'border-radius:4px;border:1px solid var(--border);background:' + renk + ';color:#fff;' +
          'cursor:pointer;">' + o + '</select>';
 }
@@ -19475,7 +19510,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.14.0';
+const APP_SURUM = '9.14.1';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
