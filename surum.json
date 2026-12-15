@@ -1,13 +1,13 @@
 {
-  "surum": "9.5.1",
+  "surum": "9.7.0",
   "tarih": "15.12.2026",
   "degisiklikler": [
-    "AC SAYFASI: FW'ye yazmadan önce tescil AC sayfasında aranıyor; kayıtlı değilse OM'deki uçak kaydından ekleniyor",
-    "AC sütunları sırayla dolduruluyor: REG, OPERATOR, TYP (varsayılan EX, medevac/ambulans uçuşta AB), A/C TYPE, MTOW TON, LD CAP, CAT, MSN",
-    "MTOW kilogramdan tona çevrilip yukarı yuvarlanıyor (45360 kg → 46 t), AC'deki mevcut kayıtlarla aynı",
-    "CAT, AC sayfasının kendi kategori anahtar tablosundan koltuk sayısına göre türetiliyor (yolcu ve kargo için ayrı tablo)",
-    "Yeni satır uçak kayıtlarının sonuna ekleniyor, sayfa altındaki CAP anahtar tablosuna dokunulmuyor; biçim son uçak satırından kopyalanıyor",
-    "Önizlemede tescilin AC'de olup olmadığı ve hangi kategoriyle ekleneceği önceden gösteriliyor",
-    "Yazma sonucunda AC'ye eklenen satır ve eksik kalan alanlar bildiriliyor"
+    "Uçuş girişinde tarih ve saat artık UTC — hem UÇUŞ TALEBİ GİR formunda hem UÇUŞ DÜZENLE penceresinde",
+    "Saat kutusunun altında lokal karşılığı görünüyor: 22:00 yazınca '01:00 LT'",
+    "Uçuş listesi, takvim, checklist ve roster lokal saat (UTC+3) göstermeye devam ediyor — değişmedi",
+    "Gece yarısını aşan uçuşlarda tarih kendiliğinden kayıyor: 29-DEC 22:00z girişi, OM'de 30 Aralık 01:00 olarak görünüyor",
+    "OM'den FW'ye yazarken saat tekrar UTC'ye çevriliyor — girdiğin saatin aynısı FW'ye düşüyor",
+    "Karşı uç saatleri (STDz / STAz) zaten UTC idi, değişmedi",
+    "Dönüşüm tek bir yerde toplandı (utcToLokal / lokalToUtc) — 24 saatin tamamı ileri geri test edildi"
   ]
 }
