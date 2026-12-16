@@ -2012,7 +2012,7 @@ tr.tk-vurgu > td{
           <div class="form-group"><label>Tip</label><select id="ue-tip"><option value="inis">ARR (İniş)</option><option value="kalkis">DEP (Kalkış)</option><option value="tech_in">TECH Stop (İniş)</option><option value="tech_out">TECH Stop (Kalkış)</option></select></div>
           <div class="form-group" title="Bacak uçuş tarihi — UTC"><label>Tarih (UTC)</label><input type="text" placeholder="GG.AA.YYYY" id="ue-tarih" onblur="normalizeDateInput(this)"></div>
           <div class="form-group om-saat" title="Havalimanı saati — UTC"><label>Uçuş Saati (UTC)</label><input type="text" placeholder="SS:DD" id="ue-saat" oninput="omfwLtIpucu(this)" onblur="omfwSaatNormal(this);omfwLtIpucu(this)"><div class="om-lt" id="ue-saat-lt"></div></div>
-          <div class="form-group" title="FLIGHT WATCH DEP DATE / STDz — geldiği yerden kalkış"><label>Geldiği Yerden Kalkış (UTC)</label><input type="text" placeholder="GG.AA.YYYY SS:DD" id="ue-karsi" onblur="omfwKarsiNormal(this)"></div>
+          <div class="form-group om-saat" title="FLIGHT WATCH DEP DATE / STDz — geldiği yerden kalkış saati (UTC). Tarih bacağın kendi tarihinden alınır."><label>Geldiği Yerden Kalkış (UTC)</label><input type="text" placeholder="SS:DD" id="ue-karsi" oninput="omfwLtIpucu(this)" onblur="omfwSaatNormal(this);omfwLtIpucu(this)"><div class="om-lt" id="ue-karsi-lt"></div></div>
           <div class="form-group"><label>Operasyon Süresi (dk)</label><input type="number" id="ue-sure" min="10" max="600"></div>
           <div class="form-group"><label>PAX</label><input type="number" id="ue-pax" min="0"></div>
           <div class="form-group"><label>EKİP</label><input type="number" id="ue-ekip" min="0"></div>
@@ -2070,7 +2070,7 @@ tr.tk-vurgu > td{
           <div class="form-group"><label>Tip</label><select id="ue2-tip"><option value="inis">ARR (İniş)</option><option value="kalkis">DEP (Kalkış)</option><option value="tech_in">TECH Stop (İniş)</option><option value="tech_out">TECH Stop (Kalkış)</option></select></div>
           <div class="form-group" title="Bacak uçuş tarihi — UTC"><label>Tarih (UTC)</label><input type="text" placeholder="GG.AA.YYYY" id="ue2-tarih" onblur="normalizeDateInput(this)"></div>
           <div class="form-group om-saat" title="Havalimanı saati — UTC"><label>Uçuş Saati (UTC)</label><input type="text" placeholder="SS:DD" id="ue2-saat" oninput="omfwLtIpucu(this)" onblur="omfwSaatNormal(this);omfwLtIpucu(this)"><div class="om-lt" id="ue2-saat-lt"></div></div>
-          <div class="form-group" title="FLIGHT WATCH ARR DATE / STAz — gideceği yere varış"><label>Gideceği Yere Varış (UTC)</label><input type="text" placeholder="GG.AA.YYYY SS:DD" id="ue2-karsi" onblur="omfwKarsiNormal(this)"></div>
+          <div class="form-group om-saat" title="FLIGHT WATCH ARR DATE / STAz — gideceği yere varış saati (UTC). Tarih bacağın kendi tarihinden alınır."><label>Gideceği Yere Varış (UTC)</label><input type="text" placeholder="SS:DD" id="ue2-karsi" oninput="omfwLtIpucu(this)" onblur="omfwSaatNormal(this);omfwLtIpucu(this)"><div class="om-lt" id="ue2-karsi-lt"></div></div>
           <div class="form-group"><label>Operasyon Süresi (dk)</label><input type="number" id="ue2-sure" min="10" max="600"></div>
           <div class="form-group"><label>PAX</label><input type="number" id="ue2-pax" min="0"></div>
           <div class="form-group"><label>EKİP</label><input type="number" id="ue2-ekip" min="0"></div>
@@ -5970,7 +5970,8 @@ function openUcakEdit(id){
     // 2. bacak yok — "Tek Bacak" modunda aç, 2. bacak panelini gizle
     leg2Panel.style.display='none';
     dualWrap.style.gridTemplateColumns='1fr';
-    title.textContent='✈️ Uçuş Düzenle (Tek Bacak)';
+    title.textContent='✈️ Uçuş Düzenle' +
+      (u1.uatr ? ' — UATR: ' + u1.uatr : '') + ' (Tek Bacak)';
     // 2. bacak ekle butonu göster
     let addLeg2Btn=document.getElementById('ue-add-leg2-btn');
     if(!addLeg2Btn){
@@ -6028,8 +6029,11 @@ function openUcakEdit(id){
   omOnerileriBagla();
   try{ UE_DUZENLENEN = u; ueHizmetKur(u); ueIptalKur(u); }catch(e){}
   const _fwSet=(id,v)=>{const el=document.getElementById(id); if(el) el.value=v||'';};
-  _fwSet('ue-karsi', u1.fwKarsi);
-  _fwSet('ue2-karsi', u2?u2.fwKarsi:'');
+  /* Karsi uc kutusu artik YALNIZ SAAT tutar — tarih bacagin kendi
+     tarihinden gelir. Eski kayitlarda "03.08.2026 16:00" gibi birlesik
+     deger var; ekrana yalniz saat kismi yazilir.                     */
+  _fwSet('ue-karsi',  omfwKarsiSaat(u1.fwKarsi));
+  _fwSet('ue2-karsi', u2 ? omfwKarsiSaat(u2.fwKarsi) : '');
   _fwSet('ue-fwisteyen', u1.fwIsteyen);
   _fwSet('ue-fwref', u1.fwRef);
   const _fwOd=document.getElementById('ue-fwodeme');
@@ -6331,8 +6335,8 @@ function ucakGuncelleHepsi(){
     const _isteyen=_al('ue-fwisteyen').toUpperCase();
     const _ref=_al('ue-fwref');
     const _odeme=document.getElementById('ue-fwodeme')?.value;
-    if(u1){ u1.fwKarsi=_al('ue-karsi'); u1.fwIsteyen=_isteyen; u1.fwRef=_ref; u1.fwOdeme=_odeme; }
-    if(u2Final){ u2Final.fwKarsi=_al('ue2-karsi'); u2Final.fwIsteyen=_isteyen;
+    if(u1){ u1.fwKarsi=omfwKarsiBirlestir(_al('ue-karsi'), u1.tarih); u1.fwIsteyen=_isteyen; u1.fwRef=_ref; u1.fwOdeme=_odeme; }
+    if(u2Final){ u2Final.fwKarsi=omfwKarsiBirlestir(_al('ue2-karsi'), u2Final.tarih); u2Final.fwIsteyen=_isteyen;
                  u2Final.fwRef=_ref; u2Final.fwOdeme=_odeme; }
     omfwIsteyenEkle(_isteyen);
   }catch(e){ console.error('FW alanlari:',e); }
@@ -12570,6 +12574,20 @@ async function tkIptalKaldirSor(uatr){
   return ok;
 }
 
+/* Karsi uc degeri kayitta "GG.AA.YYYY SS:DD" olarak durur (FW'ye
+   oyle yazilir). Ekranda yalniz saat gosterilir, kaydederken bacagin
+   kendi tarihiyle yeniden birlestirilir.                           */
+function omfwKarsiSaat(deger){
+  var m = String(deger||'').trim().match(/(\d{1,2}:\d{2})\s*$/);
+  return m ? m[1] : '';
+}
+function omfwKarsiBirlestir(saat, bacakTarihIso){
+  var sa = (typeof normTime === 'function') ? (normTime(saat)||'') : String(saat||'').trim();
+  if(!sa) return '';
+  var g = (typeof isoToDisplay === 'function') ? (isoToDisplay(bacakTarihIso)||'') : '';
+  return (g ? g + ' ' : '') + sa;
+}
+
 /* ===== DUZENLEME PENCERESI — HIZMET TIPI VE IPTAL ==============
    Hizmet tipi degistirilince bilgiler eski ucustan gelir, elle
    degistirilebilir ve ancak GUNCELLE'ye basilinca uygulanir.
@@ -12632,9 +12650,9 @@ function ueOfltGorunum(ofltMu){
   if(vk) vk.style.display = ofltMu ? '' : 'none';
   if(pk) pk.style.display = ofltMu ? '' : 'none';
 
+  var u = (typeof UE_DUZENLENEN !== 'undefined' && UE_DUZENLENEN) ? UE_DUZENLENEN : null;
   if(ofltMu){
     /* Degerleri eski ucustan doldur — bos kalmasin */
-    var u = (typeof UE_DUZENLENEN !== 'undefined' && UE_DUZENLENEN) ? UE_DUZENLENEN : null;
     var vi = document.getElementById('ue-oflt-varis');
     var pi = document.getElementById('ue-oflt-permi');
     if(vi && !vi.value){
@@ -12648,6 +12666,54 @@ function ueOfltGorunum(ofltMu){
     /* Ust ucus tek bacaktir — 2. bacak paneli kapanir */
     var cb = document.getElementById('ue-leg2-disable-cb');
     if(cb && !cb.checked){ cb.checked = true; try{ ueLeg2DisableToggle(); }catch(e){} }
+  } else {
+    /* SPV/COORD'a donus: ucak yine Turkiye'ye inecek, yer hizmeti
+       verilecek. Tam normal ucus ekrani geri gelir — iki bacak,
+       uçuş tipi, meydan secimi ve personel alanlari.               */
+    var cb2 = document.getElementById('ue-leg2-disable-cb');
+    if(cb2 && cb2.checked){ cb2.checked = false; try{ ueLeg2DisableToggle(); }catch(e){} }
+    /* OFLT'ta tip bos kalmis olabilir — ARR'a dusur */
+    var tip1 = document.getElementById('ue-tip');
+    if(tip1 && (!tip1.value || tip1.value === 'oflt')) tip1.value = 'inis';
+    var tip2 = document.getElementById('ue2-tip');
+    if(tip2 && (!tip2.value || tip2.value === 'oflt')) tip2.value = 'kalkis';
+    /* Meydan secilmemisse uyar — ust ucusta bosaltilmisti */
+    var hv2 = document.getElementById('ue-havalimanı');
+    if(hv2 && !hv2.value){
+      hv2.style.borderColor = 'var(--warning)';
+      hv2.title = 'Üst uçuşta meydan yoktu — uçağın ineceği Türk meydanını seç';
+    }
+    /* Operasyon suresi bosaltilmisti, varsayilana dondur */
+    var sr = document.getElementById('ue-sure');
+    if(sr && !sr.value) sr.value = 90;
+    /* 1. bacak basligi OFLT'tan gelirken bos kalmis olabilir */
+    var lt1 = document.getElementById('ue-leg1-title');
+    if(lt1) lt1.textContent = '1. BACAK — İNİŞ (ARR)';
+    /* 2. bacak panelini ac — ucak Turkiye'ye inip kalkacak, kalkis
+       bacagini elle doldurmasi gerekiyor. Ust ucusta tek bacak vardi. */
+    var ekleBtn = document.getElementById('ue-add-leg2-btn');
+    var panel2  = document.getElementById('ue-leg2-panel');
+    if(panel2 && panel2.style.display === 'none' && ekleBtn &&
+       ekleBtn.style.display !== 'none' && typeof ekleBtn.onclick === 'function'){
+      try{ ekleBtn.onclick(); }catch(e){}
+    }
+    /* Ortak bilgiler 2. bacaga yansisin — elle yazdirmaya gerek yok */
+    [['ue-no','ue2-no'],['ue-reg','ue2-reg'],['ue-operator','ue2-operator'],
+     ['ue-tarih','ue2-tarih'],['ue-pax','ue2-pax'],['ue-ekip','ue2-ekip']]
+      .forEach(function(ik){
+        var a1 = document.getElementById(ik[0]), b1 = document.getElementById(ik[1]);
+        if(a1 && b1 && !b1.value) b1.value = a1.value;
+      });
+    /* Ust ucusun gittigi yer artik kalkis bacaginin varis meydani */
+    var gy = document.getElementById('ue2-yer');
+    if(gy && !gy.value) gy.value = (u && u._to) || '';
+    var sr2 = document.getElementById('ue2-sure');
+    if(sr2 && !sr2.value) sr2.value = 120;
+    /* Baslikta UATR kaybolmasin */
+    var bsl = document.getElementById('ue-modal-title');
+    var uatrD = (document.getElementById('ue-uatr')||{}).value || '';
+    if(bsl) bsl.textContent = '✈️ Uçuş Düzenle' + (uatrD ? ' — UATR: ' + uatrD : '') +
+                              ' — 2. bacak ekleniyor';
   }
 }
 var UE_DUZENLENEN = null;
@@ -19636,7 +19702,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.16.0';
+const APP_SURUM = '9.16.1';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
