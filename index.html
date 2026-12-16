@@ -1392,6 +1392,12 @@ tr.tk-vurgu > td{
                style="width:230px;padding:7px 10px;border-radius:6px;border:1px solid var(--border);
                       background:var(--surface2);color:var(--text);font-size:0.84rem;">
         <button class="btn btn-outline" onclick="omfwFarkTara()">🔍 Farkları Tara</button>
+        <button class="btn btn-outline" onclick="omIcTutarlilikTara()"
+                title="UÇUŞLAR ile CHECKLIST aynı şeyi mi söylüyor">🔗 OM içi tutarlılık</button>
+      </div>
+      <div style="font-size:0.74rem;color:var(--muted);margin-top:6px;">
+        Karşılaştırma <b id="omfw-okuma-dosya">FW</b> dosyasından okur, yazma ayrı dosyaya gider —
+        <b>FW Durumu</b> düğmesi hangisinin hangisi olduğunu gösterir.
       </div>
     </div>
     <div id="omfw-sonuc" style="margin-top:12px;font-size:0.82rem;"></div>
@@ -11816,7 +11822,12 @@ function omfwKayitKur(uatr){
     odemeTipi: (ilk.fwOdeme === undefined ? 'CR- CREDIT' : ilk.fwOdeme),
     refNo: String(ilk.fwRef || 'EMAIL').trim(),
     tescil: String(ilk.reg || '').trim().toUpperCase(),
-    st: oflt ? 'P' : 'N',
+    /* FW ST sutunu:  N normal · P ust ucus · C iptal · CR iptal-revize
+       Eskiden sabit 'N' yaziliyordu; iptal edilen bir ucus FW'ye yine
+       N olarak gidiyor, FW'deki C kodunu eziyordu.                  */
+    st: (ilk._iptal
+          ? ((ilk._cnxRev || String(ilk._iptalYerine||'').replace(/\D/g,'')) ? 'CR' : 'C')
+          : (oflt ? 'P' : 'N')),
     ucusNo: String(ilk.ucusNo || ilk.reg || '').trim().toUpperCase()
   };
   if(!ortak.tescil) return { hata:'Tescil girilmemiş — FW REG sütunu boş kalamaz.' };
@@ -11857,6 +11868,66 @@ function omfwKayitKur(uatr){
 }
 
 /* ---- FW'ye gonder ---- */
+/* ===== OM ICI TUTARLILIK — UCUSLAR <-> CHECKLIST ==============
+   Iptal bilgisi iki yerde tutulur. Biri elle degistirilip digeri
+   unutulursa iki ekran farkli sey soyler. Bu tarama farki bulur
+   ve tek tiklamada duzeltir.                                     */
+function omIcTutarlilikTara(){
+  var el = document.getElementById('omfw-sonuc');
+  var liste = omDurumTutarsizliklari();
+  if(!liste.length){
+    el.innerHTML = '<div style="color:var(--success,#2ecc71);font-size:0.86rem;">' +
+      '✔ UÇUŞLAR ile CHECKLIST aynı şeyi söylüyor — tutarsızlık yok.</div>';
+    return;
+  }
+  var h = '<div style="margin-bottom:9px;"><b>🔗 OM içi tutarlılık</b></div>' +
+    '<div style="font-size:0.8rem;color:var(--muted);margin-bottom:10px;">' +
+    '<b style="color:var(--warning)">' + liste.length + '</b> uçuşta UÇUŞLAR ile CHECKLIST ' +
+    'farklı şey söylüyor. Hangisinin doğru olduğunu seç.</div>';
+  h += '<table style="width:100%;border-collapse:collapse;font-size:0.78rem;">' +
+       '<tr style="color:var(--muted);text-align:left;"><th style="padding:4px 6px;">UATR</th>' +
+       '<th style="padding:4px 6px;">UÇUŞLAR</th><th style="padding:4px 6px;">CHECKLIST</th>' +
+       '<th style="padding:4px 6px;">DOĞRU OLAN</th></tr>';
+  liste.forEach(function(x, i){
+    h += '<tr style="border-top:1px solid rgba(255,255,255,.06);">' +
+         '<td style="padding:4px 6px;font-weight:700;">' + x.uatr + '</td>' +
+         '<td style="padding:4px 6px;color:var(--accent);">' + x.ucuslar + '</td>' +
+         '<td style="padding:4px 6px;color:var(--warning);">' + x.checklist + '</td>' +
+         '<td style="padding:4px 6px;white-space:nowrap;">' +
+           '<label style="margin-right:10px;cursor:pointer;"><input type="radio" name="ict_' + i +
+             '" value="ucuslar" checked> UÇUŞLAR</label>' +
+           '<label style="cursor:pointer;"><input type="radio" name="ict_' + i +
+             '" value="cl"> CHECKLIST</label></td></tr>';
+  });
+  h += '</table><div style="margin-top:11px;"><button class="btn btn-primary" ' +
+       'onclick="omIcTutarlilikUygula()">✔ Seçimleri uygula</button></div>';
+  el.innerHTML = h;
+  el._icListe = liste;
+}
+function omIcTutarlilikUygula(){
+  var el = document.getElementById('omfw-sonuc');
+  var liste = el._icListe || [];
+  var n = 0;
+  liste.forEach(function(x, i){
+    var sec = document.querySelector('input[name="ict_' + i + '"]:checked');
+    if(!sec) return;
+    if(sec.value === 'ucuslar'){
+      /* UCUSLAR dogru -> CHECKLIST'i ona cek */
+      omIptalDurumEslestir(x.uatr, x.ucuslar === 'CNX');
+      try{ tkIptalDurumu(x.uatr, x.ucuslar === 'CNX'); }catch(e){}
+    } else {
+      /* CHECKLIST dogru -> UCUSLAR'i ona cek */
+      omClDurumuUcuslaraYansit(x.uatr, x.checklist);
+    }
+    n++;
+  });
+  save();
+  try{ renderUcakTable(); tkRender(); }catch(e){}
+  el.innerHTML = '<div style="color:var(--success,#2ecc71);font-size:0.86rem;">' +
+    '✔ ' + n + ' uçuşun durumu eşitlendi.</div>';
+  el._icListe = null;
+}
+
 /* ===== OM <-> FW KARSILASTIRMA ===============================
    OM'de guncellenen ucuslari FW ile karsilastirir, fark varsa alan
    alan gosterir ve hangi tarafin guncel oldugunu SORAR. Cevaba gore
@@ -12490,6 +12561,12 @@ document.addEventListener('keydown', function(e){
    durumuna gecer; memur checklist'ten neyi iptal edecegini gorur.
    Hepsi IPTAL EDILDI isaretlenince satir OMCL'den kendiliginden
    duser. Iptal geri alinirsa kalemler eski durumlarina doner.     */
+/* Ucus iptal olunca iptal edilmesi gereken HIZMETLER.
+   A/C DOCS ve PERMISSION bu listede YOK: onlar evrak ve izin takibi,
+   saglayiciya iptal gecilen hizmetler degil.                       */
+var TK_IPTAL_EDILEN_ALANLAR =
+  ['slot','handling','transport','hotel','fuel','visa','gendec','catering','apis'];
+function tkIptalAlaniMi(kod){ return TK_IPTAL_EDILEN_ALANLAR.indexOf(kod) >= 0; }
 var TK_IPTAL_DURUM = {
   'iptal_edilecek': { ad:'İPTAL EDİLECEK', renk:'#e74c3c', yazi:'#fff5f5' },
   'iptal_edildi'  : { ad:'İPTAL EDİLDİ',   renk:'#6b7280', yazi:'#f3f4f6' }
@@ -12509,6 +12586,7 @@ function tkIptalDurumu(uatr, iptalMi, geriCevir){
   Object.keys(k.alanlar).forEach(function(kod){
     var alan = k.alanlar[kod];
     if(!alan || !alan.items) return;
+    if(iptalMi && !tkIptalAlaniMi(kod)) return;   /* evrak/izin alanlarina dokunma */
     alan.items.forEach(function(it){
       if(!it) return;
       if(iptalMi){
@@ -12593,29 +12671,41 @@ async function tkIptalGeriAlSor(uatr){
 async function tkIptalKaldirSor(uatr){
   var no = String(uatr||'').replace(/\D/g,'');
   var k = CHK[no]; if(!k || k._iptalKaldirildi) return false;
-  var adlar = [];
+  /* Hangi hizmetin hangi kalemi iptal edildi — tek tek yazilir ki
+     memur neyi onayladigini gorsun.                               */
+  var satirlar = [];
   Object.keys(k.alanlar||{}).forEach(function(kod){
     var alan = k.alanlar[kod];
     if(!alan || !alan.items) return;
-    if(alan.items.some(function(it){ return it && it.durum === 'iptal_edildi'; })){
-      var t = tkAlanBul(kod);
-      adlar.push(t ? t.ad : kod);
-    }
+    var kalem = alan.items
+      .filter(function(it){ return it && it.durum === 'iptal_edildi'; })
+      .map(function(it){ return it.ad || ''; })
+      .filter(Boolean);
+    if(!kalem.length) return;
+    var t = tkAlanBul(kod);
+    satirlar.push('· <b>' + (t ? t.ad : kod) + '</b> — ' + kalem.join(', '));
   });
+  var ucus = (k.reg ? k.reg : '') + (k.ap ? ' · ' + k.ap : '') +
+             (k.arr ? ' · ' + k.arr : '');
   var ok = await omOnay({
-    baslik: '🗑️ UATR ' + no + ' — iptal tamamlandı',
-    metin : 'UÇUŞA AİT TÜM İŞLEMLER İPTAL EDİLDİ' +
-            (adlar.length ? ' (' + adlar.join(', ') + ')' : '') +
-            '.<br>CHECKLIST\'ten kaldırılsın mı?',
-    ayrinti: 'Kaldırırsan satır OMCL\'de görünmez olur. Uçuş kaydı UÇUŞLAR ' +
-             'sekmesinde CNX olarak durmaya devam eder, hiçbir şey silinmez.',
-    evet: 'Kaldır', hayir: 'Listede kalsın'
+    baslik: '🗑️ UATR ' + no + ' — iptal işlemleri tamamlandı',
+    metin : 'Uçuş iptal oldu' + (ucus ? ' (' + tkEsc(ucus) + ')' : '') +
+            '. Aşağıdaki hizmetler iptal edildi:<br><br>' +
+            (satirlar.length ? satirlar.join('<br>')
+                             : '<i>iptal edilen hizmet kaydı yok</i>') +
+            '<br><br><b>CHECKLIST\'ten kaldırılsın mı?</b>',
+    ayrinti: 'Kaldırırsan satır takip listesinden çıkar, “🗄️ Pasif / iptal” ' +
+             'bölümünde durmaya devam eder. Uçuş kaydı UÇUŞLAR sekmesinde ' +
+             'CNX olarak kalır — hiçbir şey silinmez.',
+    evet: 'Evet, kaldır', hayir: 'Listede kalsın'
   });
   if(ok){
     k._iptalKaldirildi = true;
+    /* Iptal isi bitti — satir simdi arsive (Pasif / iptal) gider */
+    if(k.status !== 'C'){ k._statusOnce = k.status || 'A'; k.status = 'C'; }
     save();
-    try{ tkRender(); }catch(e){}
-    toast('UATR ' + no + ' CHECKLIST\'ten kaldırıldı', 'success');
+    try{ tkRender(); renderUcakTable(); }catch(e){}
+    toast('UATR ' + no + ' CHECKLIST\'ten kaldırıldı — “Pasif / iptal” bölümünde', 'success', 7000);
   }
   return ok;
 }
@@ -12987,6 +13077,71 @@ async function ueFwDonusumUyar(uatr, ofltHedef){
   }
 }
 
+/* ===== UCUSLAR ILE CHECKLIST DURUMUNU ESLE =====================
+   Iptal bilgisi iki yerde duruyordu: UCUSLAR'da u._iptal, CHECKLIST'te
+   k.status. Biri degisince digeri degismiyor, iki ekran farkli sey
+   soyluyordu. Artik ikisi birlikte hareket eder.                   */
+function omIptalDurumEslestir(uatr, iptalMi){
+  var no = String(uatr||'').replace(/\D/g,'');
+  if(!no || typeof CHK === 'undefined') return;
+  var k = CHK[no]; if(!k) return;
+  if(iptalMi){
+    /* DIKKAT: Burada status 'C' YAPILMAZ.
+       Ucus iptal olunca satir CHECKLIST'te AKTIF kalmali ki memur
+       atilmis hizmetleri (slot, handling, transfer, catering) tek tek
+       iptal edebilsin. Hepsi IPTAL EDILDI isaretlenince
+       tkIptalKaldirSor sorar, onaylanirsa satir o zaman arsive gider
+       (status = 'C'). Erken arsivlemek, iptal edilecek hizmetlerin
+       gozden kacmasina yol acar.                                   */
+    k._iptal = true;
+  } else {
+    /* Iptal geri alindi — arsivlendiyse geri cikar */
+    if(k.status === 'C'){
+      k.status = k._statusOnce || 'A';
+      delete k._statusOnce;
+    }
+    k._iptal = false;
+    k._iptalKaldirildi = false;
+  }
+}
+/* CHECKLIST'te C yapilinca UCUSLAR kaydi da CNX olur */
+function omClDurumuUcuslaraYansit(uatr, yeniStatus){
+  var no = String(uatr||'').replace(/\D/g,'');
+  if(!no) return 0;
+  var iptal = (yeniStatus === 'C');
+  var n = 0;
+  omTumUcuslar().forEach(function(u){
+    if(String(u.uatr||'').replace(/\D/g,'') !== no) return;
+    if(!!u._iptal === iptal) return;
+    u._iptal = iptal;
+    if(!iptal) u._iptalYerine = '';
+    n++;
+  });
+  return n;
+}
+/* Iki tarafin durumu uyusuyor mu — uyusmuyorsa listesini verir */
+function omDurumTutarsizliklari(){
+  var out = [];
+  if(typeof CHK === 'undefined') return out;
+  omTumUcuslar().forEach(function(u){
+    var no = String(u.uatr||'').replace(/\D/g,'');
+    if(!no) return;
+    var k = CHK[no]; if(!k) return;
+    var clIptal = (k.status === 'C');
+    if(!!u._iptal === clIptal) return;
+    /* ARA DURUM — tutarsizlik DEGIL:
+       ucus CNX ama CHECKLIST hala aktif, cunku atilmis hizmetlerin
+       iptali surüyor. Satir bilerek listede tutuluyor.             */
+    if(u._iptal && !clIptal && k._iptal && !k._iptalKaldirildi) return;
+    out.push({ uatr:no,
+               ucuslar:(u._iptal?'CNX':'aktif'),
+               checklist:(k.status||'A') });
+  });
+  /* Ayni UATR birden fazla bacakta olabilir — tekille */
+  var gor = {};
+  return out.filter(function(x){ if(gor[x.uatr]) return false; gor[x.uatr]=1; return true; });
+}
+
 /* ===== UCUS DURUMU (STATUS) ==================================
    Kaydin kendi alanlari:
      u._iptal        true ise ucus iptal (CNX)
@@ -13040,6 +13195,7 @@ function omUcusIptalDegis(id, iptalMi){
   /* CHECKLIST tarafi: iptal edilen ucusun atilmis kalemleri
      "iptal edilecek" haline gecer, satir OMCL'de kalir.        */
   try{ tkIptalDurumu(u.uatr, !!iptalMi); }catch(e){}
+  try{ omIptalDurumEslestir(u.uatr, !!iptalMi); }catch(e){}
   save();
   try{ render(); }catch(e){}
   try{ tkRender(); }catch(e){}
@@ -13558,6 +13714,10 @@ async function omfwDurumGoster(){
         d.handlingBosSatir + '</b> satır (kural: en az ' + d.tamponKurali + ')</td></tr>' +
       '<tr><td style="padding:2px 14px 2px 0;color:var(--muted);">OVF ayracı</td><td>satır ' +
         d.ayracSatiri + '</td></tr>' +
+      '<tr><td style="padding:2px 14px 2px 0;color:var(--muted);">Yazma dosyası</td><td><b>' +
+        (d.yazmaDosyasi||'?') + '</b></td></tr>' +
+      '<tr><td style="padding:2px 14px 2px 0;color:var(--muted);">Okuma dosyası</td><td><b>' +
+        (d.okumaDosyasi||'?') + '</b> <span style="color:var(--muted);font-size:0.74rem;">(karşılaştırma buradan okur)</span></td></tr>' +
       '<tr><td style="padding:2px 14px 2px 0;color:var(--muted);">OFLT bloğu</td><td>son satır <b>' +
         d.ofltSonSatir + '</b> · ' + d.ofltUatrSayisi + ' UATR</td></tr>' +
       '<tr><td style="padding:2px 14px 2px 0;color:var(--muted);">En büyük UATR</td><td><b>' +
@@ -18217,6 +18377,8 @@ function tkStatusDegis(uatr, yeni, el){
     k._degisim = new Date().toISOString().slice(0,10);
   }
   k.status = yeni;
+  /* UCUSLAR tarafi da ayni seyi soylesin — iki ekran ayrismasin */
+  try{ omClDurumuUcuslaraYansit(uatr, yeni); }catch(e){}
   if(typeof save === 'function') save();
   tkRender();
   if(TK_GIZLI.indexOf(yeni) < 0) tkSatirVurgula(uatr);   /* gizlenen satir vurgulanmaz */
@@ -18310,6 +18472,8 @@ function tkArsivCiz(){
 function tkArsivGeriAl(uatr, yeni){
   var k = tkKayitAl(uatr);
   k.status = yeni;
+  /* UCUSLAR tarafi da ayni seyi soylesin — iki ekran ayrismasin */
+  try{ omClDurumuUcuslaraYansit(uatr, yeni); }catch(e){}
   delete k._eskiStatus;
   if(typeof save === 'function') save();
   tkArsivCiz();
@@ -19769,7 +19933,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.17.0';
+const APP_SURUM = '9.19.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;

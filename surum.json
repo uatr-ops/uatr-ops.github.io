@@ -1,13 +1,12 @@
 {
-  "surum": "9.17.0",
+  "surum": "9.19.0",
   "tarih": "16.12.2026",
   "degisiklikler": [
-    "DÜZELTME: GÜNCELLE'ye basınca hiçbir şey olmaması — 2. bacak paneli açık ama boş bırakılınca güncelleme sessizce iptal oluyordu. Artık 1. bacak ve hizmet tipi değişikliği kaydediliyor, 2. bacak atlanıyor ve neden atlandığı söyleniyor",
-    "DÜZELTME: Düzenleme penceresi uçuşu yalnız normal uçuş listesinde arıyordu; OFLT'a çevrilen kayıt bulunamıyor, güncelleme yapılamıyordu",
-    "OM ↔ FW karşılaştırmasında GÜNCEL OLAN sütunu yeniden yapıldı: OM / FW / ATLA düğmeleri, seçili olan renkli. Altında ne anlama geldikleri yazıyor ve 'Hepsi OM' / 'Hepsi FW' kısayolları var",
-    "Düzenleme penceresinde GELDİĞİ YERDEN KALKIŞ ile UÇUŞ SAATİ yer değiştirdi — önce kalkış, sonra iniş",
-    "TİP listesine OFLT (Üst Uçuş) eklendi; OVERFLIGHT'a çevirince kendiliğinden seçiliyor",
-    "OFLT görünümünde PERMİ NO en alta indi. Sıra: Uçuş No, Tescil, Geldiği Yer, Gideceği Yer, Tip, Tarih, Kalkış Saati, İniş Saati, PAX, Ekip, UATR, Permi No",
-    "OFLT'ta saat etiketleri anlamına göre değişiyor: Kalkış Saati (ilk istasyon) ve İniş Saati (gideceği yer). Overflight talep formunda da aynı adlar kullanılıyor"
+    "DÜZELTME: 9.18.0'da eklenen durum eşlemesi, uçuş iptal olunca CHECKLIST satırını hemen arşive atıyordu — iptal edilecek hizmetler gözden kaçabilirdi. Artık satır aktif listede kalıyor",
+    "İptal akışı: uçuş CNX olunca atılmış hizmetler (slot, handling, transfer, catering, otel, yakıt, vize, gendec, APIS) İPTAL EDİLECEK durumuna geçiyor. Hepsi İPTAL EDİLDİ işaretlenince 'Uçuş iptal oldu, şu hizmetler iptal edildi: … CHECKLIST'ten kaldırılsın mı?' diye soruyor",
+    "Onay metni hangi hizmetin hangi kaleminin iptal edildiğini tek tek yazıyor",
+    "Onaylayınca satır aktif listeden düşüp 'Pasif / iptal' bölümüne gidiyor; uçuş kaydı UÇUŞLAR'da CNX olarak kalıyor",
+    "A/C DOCS ve PERMISSION iptal akışına girmiyor — onlar evrak ve izin takibi, sağlayıcıya iptal geçilen hizmet değil",
+    "OM içi tutarlılık taraması ara durumu (uçuş CNX, hizmet iptalleri sürüyor) hata saymıyor"
   ]
 }
