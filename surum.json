@@ -1,7 +1,19 @@
 {
-  "surum": "9.15.1",
+  "surum": "9.16.0",
   "tarih": "16.12.2026",
   "degisiklikler": [
-    "3rd PARTY INS. açıklaması netleştirildi: 'Operatör adı Türkçe formatta yazılmalı' yerine 'Operatör adı tam ve eksiksiz şekilde sigortada yazılmış olmalı'"
+    "DÜZELTME: OFLT'a çevrilen uçuşun DÜZENLE penceresi bir daha açılmıyordu — kayıt üst uçuş listesine taşınıyor ama pencere yalnız normal uçuş listesinde arıyordu",
+    "DÜZELTME (FW_YAZ.gs): OM↔FW karşılaştırması her saatte 1 saat 57 dakikalık sahte fark gösteriyordu. Saat hücreleri 1899 tarihli Date olarak geliyor, İstanbul o tarihlerde LMT (+01:56) kullanıyor; UTC ile biçimlendirmek saati kaydırıyordu",
+    "DÜZELTME (FW_YAZ.gs): Tescil, ST ve Uçuş No uçuşun ortak alanları, bacakta durmuyor. Bacakta arandığı için her uçuşta üç sahte fark çıkıyordu",
+    "OFLT'a dönüştürürken pencere değişiyor: Havalimanı seçimi yerine elle girilebilen GİDECEĞİ YER, Operasyon Süresi yerine PERMİ NO. Değerler eski uçuştan geliyor, 2. bacak kapanıyor",
+    "A/C DOCS seçenekleri yalnız İSTENDİ ve GELDİ (operatörden evrak isteme süreci)",
+    "PERMISSION seçenekleri yalnız BAŞVURULDU ve ONAYLANDI (SHGM otomasyon süreci)",
+    "UÇUŞLAR'da üst uçuşların HV. ve TİP sütunları OFLT yazıyor, gri renkte",
+    "OMCL'de üst uçuşun A/P hücresi iki ICAO yerine OFLT yazıyor",
+    "OMCL REG hücresi daraldı — uzun INFO metinleri alt satıra sarıyor, sütunu genişletmiyor",
+    "İptal (CNX) uçuşlar takvimde ve roster'da görünmüyor, personel atanmıyor",
+    "FW'nin ST sütunundaki CR kodu CNX-REV olarak tanınıyor",
+    "ÖZET ve UÇUŞLAR tablolarının başlıkları aşağı kaydırınca üstte sabit kalıyor",
+    "CHECKLIST satır vurgusu sadeleşti — dört kez yanıp sönmek yerine bir kez yumuşakça beliriyor"
   ]
 }
