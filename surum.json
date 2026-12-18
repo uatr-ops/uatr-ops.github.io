@@ -1,11 +1,8 @@
 {
-  "surum": "9.20.0",
-  "tarih": "17.12.2026",
+  "surum": "9.21.0",
+  "tarih": "18.12.2026",
   "degisiklikler": [
-    "GÜVENLİK: FW karşılaştırmasında varsayılan seçim artık ATLA. Önceden her satırda OM seçili geliyordu; hiçbir şeye dokunmadan 'Seçimleri uygula' denince OM'deki değer FW'ye yazılıyordu",
-    "OM tarafı boş olan satırda OM düğmesi kapalı ve üstü çizili. Boş değerin FW'deki gerçek veriyi silmesi artık mümkün değil",
-    "Zorlanarak seçilse bile boş değer FW'ye gönderilmiyor; raporda 'FW'ye yazılmadı — OM tarafı boş' başlığı altında listeleniyor",
-    "FW'ye yazmadan önce onay penceresi: hangi dosyaya, hangi UATR'ye, hangi alana ne yazılacağı tek tek gösteriliyor. Vazgeç denirse OM düzeltmeleri kalır, FW'ye hiçbir şey yazılmaz",
-    "'Hepsi OM' düğmesi kapalı satırları atlıyor"
+    "Üst sekme çubuğunun sağ ucuna CoLet-ApiX sekmesi eklendi; tıklayınca uatr-ops.github.io/colet-apix açılıyor",
+    "Yeni sekmede açılıyor — OM'deki açık pencere ve kaydedilmemiş iş kaybolmuyor. Tarayıcı açılır pencereyi engellerse aynı sekmede açıyor"
   ]
 }

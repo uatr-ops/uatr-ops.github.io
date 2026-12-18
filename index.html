@@ -465,6 +465,8 @@ tr.tk-vurgu > td{
     <button class="tab-btn" onclick="showPage('raporlar',this)">📊 Raporlar</button>
     <button class="tab-btn" onclick="showPage('log',this)">📜 İşlem Kaydı</button>
     <button class="tab-btn" onclick="showPage('ayarlar',this)">⚙️ Ayarlar</button>
+    <button class="tab-btn" onclick="coletApixAc()" title="CoLet-ApiX — yeni sekmede açılır"
+            style="margin-left:auto;">🔗 CoLet-ApiX <span style="font-size:0.7em;opacity:.6;">↗</span></button>
   </div>
   <div style="display:flex;align-items:center;gap:10px;margin-left:auto;">
     <span id="hosgeldin" class="hosgeldin"></span>
@@ -11959,6 +11961,16 @@ function omfwFarkKapsam(hedefMetin){
   return tek ? liste.filter(function(n){ return String(n) === tek; }) : liste;
 }
 /* Secili dugmeyi boya — OM mavi, FW turuncu, atla gri */
+/* ===== DIS BAGLANTI — COLET-APIX =====
+   Ayri bir uygulama, ayri adres. Yeni sekmede acilir ki OM'deki
+   acik pencere ve kaydedilmemis is kaybolmasin.                 */
+var COLET_APIX_ADRES = 'https://uatr-ops.github.io/colet-apix/index.html';
+function coletApixAc(){
+  try{
+    var w = window.open(COLET_APIX_ADRES, '_blank', 'noopener,noreferrer');
+    if(!w) location.href = COLET_APIX_ADRES;   /* acilir pencere engelliyse ayni sekmede */
+  }catch(e){ location.href = COLET_APIX_ADRES; }
+}
 function omfwSecimBoya(girdi){
   if(!girdi) return;
   var ad = girdi.name;
@@ -19992,7 +20004,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.20.0';
+const APP_SURUM = '9.21.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
