@@ -1396,6 +1396,8 @@ tr.tk-vurgu > td{
         <button class="btn btn-outline" onclick="omfwFarkTara()">🔍 Farkları Tara</button>
         <button class="btn btn-outline" onclick="omIcTutarlilikTara()"
                 title="UÇUŞLAR ile CHECKLIST aynı şeyi mi söylüyor">🔗 OM içi tutarlılık</button>
+        <button class="btn btn-outline" onclick="omfwSiraDenetim()"
+                title="FW'de sıra bozukluğu ve atlanmış UATR var mı — hiçbir şey yazılmaz">📑 Sıra ve eksik denetimi</button>
       </div>
       <div style="font-size:0.74rem;color:var(--muted);margin-top:6px;">
         Karşılaştırma <b id="omfw-okuma-dosya">FW</b> dosyasından okur, yazma ayrı dosyaya gider —
@@ -11961,6 +11963,159 @@ function omfwFarkKapsam(hedefMetin){
   return tek ? liste.filter(function(n){ return String(n) === tek; }) : liste;
 }
 /* Secili dugmeyi boya — OM mavi, FW turuncu, atla gri */
+/* ============================================================
+   SIRA VE EKSIK DENETIMI — SALT OKUNUR
+   FW'nin handling blogunu okur, sira bozuklugunu ve atlanmis
+   UATR numaralarini bulur, sonra her bosluk icin OM'de karsilik
+   var mi diye bakar. Hicbir hucreye yazmaz.
+   ============================================================ */
+var OMFW_DENETIM = null;
+async function omfwSiraDenetim(){
+  var el = document.getElementById('omfw-sonuc');
+  el.innerHTML = '<span style="color:var(--muted)">FW dosyaları okunuyor…</span>';
+  var s;
+  try{ s = await uatrApi('omfwSiraDenetim', {}); }
+  catch(e){ el.innerHTML = '<span style="color:var(--danger)">⚠ ' + (e.message||e) + '</span>'; return; }
+  if(!s || !s.ok){
+    el.innerHTML = '<span style="color:var(--danger)">⚠ ' + ((s&&s.error)||'FW okunamadı') + '</span>';
+    return;
+  }
+  OMFW_DENETIM = s;
+  var h = '<div style="margin-bottom:10px;"><b>📑 Sıra ve eksik denetimi</b></div>';
+  (s.dosyalar || []).forEach(function(d){ h += omfwDenetimBolum(d); });
+  h += '<div style="margin-top:10px;font-size:0.74rem;color:var(--muted);">' +
+       'Bu denetim hiçbir hücreye dokunmaz. Düzeltme ayrı bir adımdır.</div>';
+  el.innerHTML = h;
+}
+function omfwDenetimBolum(d){
+  var rol = (d.rol === 'okuma') ? 'OKUMA' : 'YAZMA';
+  var h = '<div style="border:1px solid var(--border);border-radius:7px;padding:10px 12px;margin-bottom:12px;">';
+  h += '<div style="font-weight:700;font-size:0.86rem;margin-bottom:6px;">' +
+       rol + ' — ' + (d.dosya || '?') + '</div>';
+  if(!d.ok){
+    return h + '<div style="color:var(--danger);font-size:0.8rem;">⚠ ' +
+           (d.hata || 'okunamadı') + '</div></div>';
+  }
+  h += '<div style="font-size:0.78rem;color:var(--muted);margin-bottom:9px;">' +
+       'Handling bloğu: <b>' + d.satirSayisi + '</b> satır · <b>' + d.uatrSayisi + '</b> UATR · ' +
+       d.enKucuk + '–' + d.enBuyuk + ' (satır ' + d.ilkSatir + '–' + d.sonSatir + ')</div>';
+
+  var omVar = [], omYok = [];
+  (d.bosluk || []).forEach(function(n){
+    var b = omUcusBul(String(n));
+    if(b && b.length) omVar.push({ uatr:n, bacak:b.length, oflt:!!b[0]._overflight,
+                                   tarih:b[0].tarih || '', reg:b[0].reg || '' });
+    else omYok.push(n);
+  });
+  function kutu(baslik, renk, ic){
+    return '<div style="margin-bottom:9px;"><div style="font-weight:700;color:' + renk +
+           ';font-size:0.8rem;margin-bottom:3px;">' + baslik + '</div>' +
+           '<div style="font-size:0.77rem;">' + ic + '</div></div>';
+  }
+  if((d.bozuk||[]).length){
+    h += kutu('⚠ Sıra bozukluğu — ' + d.bozuk.length + ' satır', 'var(--warning)',
+      d.bozuk.slice(0,40).map(function(x){
+        return '· satır <b>' + x.satir + '</b> = <b>' + x.bacak + x.uatr + '</b> — ' +
+               'kendinden önce ' + x.oncekiUatr + ' var (satır ' + x.oncekiSatir + ')';
+      }).join('<br>') + (d.bozuk.length > 40 ? '<br><span style="color:var(--muted)">… ve ' +
+        (d.bozuk.length-40) + ' tane daha</span>' : ''));
+    h += '<div style="margin:-4px 0 10px;"><button class="btn btn-outline" ' +
+         'style="font-size:0.76rem;padding:4px 10px;" ' +
+         'onclick="omfwSiraDuzeltAc(\'' + (d.rol||'yazma') + '\')">' +
+         '↕ Bu dosyada sırayı düzelt</button></div>';
+  }else{
+    h += kutu('✔ Sıra bozukluğu yok', 'var(--success,#2ecc71)',
+              '<span style="color:var(--muted)">Kayıtlar numerik sırada.</span>');
+  }
+  if(omVar.length){
+    h += kutu('📥 FW\'de yok, OM\'de var — ' + omVar.length + ' kayıt', 'var(--accent)',
+      omVar.slice(0,60).map(function(x){
+        return '· <b>' + x.uatr + '</b> — ' + (x.reg || '?') +
+               (x.tarih ? ' · ' + isoToDisplay(x.tarih) : '') +
+               (x.oflt ? ' · <span style="color:var(--muted)">OFLT</span>' : '') +
+               ' <span style="color:var(--muted)">(' + x.bacak + ' bacak)</span>';
+      }).join('<br>') + (omVar.length > 60 ? '<br><span style="color:var(--muted)">… ve ' +
+        (omVar.length-60) + ' tane daha</span>' : ''));
+  }
+  if(omYok.length){
+    h += kutu('○ İki tarafta da yok — ' + omYok.length + ' numara', 'var(--muted)',
+      '<span style="color:var(--muted)">' + omYok.slice(0,80).join(', ') +
+      (omYok.length > 80 ? ' …' : '') + '</span>');
+  }
+  if((d.eksikBacak||[]).length){
+    h += kutu('⚠ Tek bacaklı kayıt — ' + d.eksikBacak.length, 'var(--warning)',
+      d.eksikBacak.slice(0,40).map(function(x){
+        return '· UATR <b>' + x.uatr + '</b> — ' + x.yok + ' satırı yok';
+      }).join('<br>') + (d.eksikBacak.length > 40 ? '<br><span style="color:var(--muted)">…</span>' : ''));
+  }
+  return h + '</div>';
+}
+
+/* ===== SIRA DUZELTME — SATIR TASIYARAK =====
+   Once plan alinir ve tek tek gosterilir, onaydan sonra uygulanir.
+   Satir eklenmez/silinmez; sadece yeri yanlis olan UATR'ler yukari
+   cekilir.                                                        */
+async function omfwSiraDuzeltAc(rol){
+  var el = document.getElementById('omfw-sonuc');
+  var eski = el.innerHTML;
+  el.innerHTML = '<span style="color:var(--muted)">Taşıma planı hazırlanıyor…</span>';
+  var p;
+  try{ p = await uatrApi('omfwSiraPlan', { hangi:rol }); }
+  catch(e){ el.innerHTML = '<span style="color:var(--danger)">⚠ ' + (e.message||e) + '</span>'; return; }
+  if(!p || !p.ok){
+    el.innerHTML = '<span style="color:var(--danger)">⚠ ' + ((p&&p.error)||'Plan alınamadı') + '</span>';
+    return;
+  }
+  if(!(p.plan||[]).length){
+    el.innerHTML = '<div style="color:var(--success,#2ecc71)">✔ ' + (p.dosya||'FW') +
+                   ' — sıra zaten doğru, taşınacak satır yok.</div>';
+    return;
+  }
+  if((p.bitisikOlmayan||[]).length){
+    el.innerHTML = '<div style="color:var(--danger);font-size:0.82rem;">⚠ ' + (p.dosya||'FW') +
+      ' — şu UATR\'lerin satırları bitişik değil: <b>' + p.bitisikOlmayan.join(', ') + '</b>.<br>' +
+      'Araya başka kayıt girmiş. Taşıma çalıştırılmadı; bunlar önce elle düzeltilmeli.</div>';
+    return;
+  }
+
+  var dokum = p.plan.map(function(x){
+    return '<li>UATR <b>' + x.uatr + '</b> (' + x.adet + ' satır, şu an ' + x.kaynakSatir +
+           ') → <b>' + x.oncesindekiUatr + '</b> kaydının önüne (satır ' + x.hedefSatir + ')</li>';
+  }).join('');
+  var onay = await omOnay({
+    baslik: '↕ Sıra düzeltme — ' + (p.dosya || 'FW'),
+    metin : '<div style="margin-bottom:8px;">' + p.plan.length +
+            ' UATR yerine taşınacak. Satır eklenmez, silinmez; hücre içeriği değişmez.</div>' +
+            '<ul style="margin:0 0 8px 18px;padding:0;font-size:0.82rem;">' + dokum + '</ul>' +
+            (p.bitti ? '' : '<div style="color:var(--warning);font-size:0.8rem;">Üst sınıra takıldı — ' +
+                            'bittikten sonra bir kez daha çalıştır.</div>') +
+            '<div style="color:var(--warning);font-size:0.8rem;">Başlamadan önce dosyanın bir kopyasını al.</div>',
+    evet  : 'Evet, taşı', hayir : 'Vazgeç', tehlike:true
+  });
+  if(!onay){ el.innerHTML = eski; return; }
+
+  el.innerHTML = '<span style="color:var(--muted)">Satırlar taşınıyor…</span>';
+  var s;
+  try{ s = await uatrApi('omfwSiraDuzelt', { hangi:rol }); }
+  catch(e){ el.innerHTML = '<span style="color:var(--danger)">⚠ ' + (e.message||e) + '</span>'; return; }
+
+  var h = '<div style="margin-bottom:8px;"><b>↕ Sıra düzeltme — ' + (s.dosya||p.dosya) + '</b></div>';
+  if(!s.ok){
+    h += '<div style="color:var(--danger);font-size:0.82rem;margin-bottom:8px;">⚠ ' +
+         (s.error||'bilinmeyen hata') + '</div>';
+  }
+  var yap = s.yapilan || [];
+  h += '<div style="font-size:0.84rem;margin-bottom:8px;">Taşınan: <b>' + yap.length + '</b>' +
+       (s.kalan ? ' · <span style="color:var(--warning)">kalan: ' + s.kalan + '</span>' : '') + '</div>';
+  if(yap.length) h += '<div style="font-size:0.78rem;">· ' + yap.map(function(x){
+      return 'UATR <b>' + x.uatr + '</b> — satır ' + x.nereden + ' → ' + x.nereye +
+             ' (' + x.oncesindekiUatr + ' öncesine)';
+    }).join('<br>· ') + '</div>';
+  if(s.ok && !s.kalan) h += '<div style="color:var(--success,#2ecc71);margin-top:8px;font-size:0.82rem;">' +
+       '✔ Sıra düzeldi. Denetimi tekrar çalıştırıp doğrula.</div>';
+  el.innerHTML = h;
+}
+
 /* ===== DIS BAGLANTI — COLET-APIX =====
    Ayri bir uygulama, ayri adres. Yeni sekmede acilir ki OM'deki
    acik pencere ve kaydedilmemis is kaybolmasin.                 */
@@ -20004,7 +20159,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.21.0';
+const APP_SURUM = '9.23.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;

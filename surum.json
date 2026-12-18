@@ -1,8 +1,13 @@
 {
-  "surum": "9.21.0",
-  "tarih": "18.12.2026",
+  "surum": "9.23.0",
+  "tarih": "19.12.2026",
   "degisiklikler": [
-    "Üst sekme çubuğunun sağ ucuna CoLet-ApiX sekmesi eklendi; tıklayınca uatr-ops.github.io/colet-apix açılıyor",
-    "Yeni sekmede açılıyor — OM'deki açık pencere ve kaydedilmemiş iş kaybolmuyor. Tarayıcı açılır pencereyi engellerse aynı sekmede açıyor"
+    "YENİ: 'Sıra ve eksik denetimi' — FW'nin handling bloğunu okur, sıra bozukluğunu, atlanmış UATR'leri ve tek bacaklı kayıtları listeler. Hiçbir hücreye dokunmaz",
+    "Denetim hem YAZMA (YEDEK) hem OKUMA (orijinal) dosyasını ayrı ayrı raporluyor; her boşluk için OM'de karşılık var mı diye bakıyor",
+    "YENİ: 'Bu dosyada sırayı düzelt' — sırası bozuk UATR'leri satır taşıyarak yerine çeker. Satır eklemez, silmez, hücre içeriğini değiştirmez; satır sayısı sabit kalır, tampon ve OVF bloğu yerinde durur",
+    "Taşıma daima yukarı yöndedir ve bir UATR'nin A ile B satırı birlikte taşınır",
+    "Taşımadan önce plan tek tek gösteriliyor: hangi UATR, kaç satır, nereden nereye. Onaylamazsan hiçbir şey olmuyor",
+    "A ve B satırı bitişik olmayan UATR varsa taşıma hiç başlamıyor, o numaralar bildiriliyor",
+    "Her taşımadan sonra sayfa yeniden okunuyor — kaymış satır numarasıyla işlem yapılmıyor"
   ]
 }
