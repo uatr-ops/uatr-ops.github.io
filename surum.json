@@ -1,12 +1,11 @@
 {
-  "surum": "9.19.0",
-  "tarih": "16.12.2026",
+  "surum": "9.20.0",
+  "tarih": "17.12.2026",
   "degisiklikler": [
-    "DÜZELTME: 9.18.0'da eklenen durum eşlemesi, uçuş iptal olunca CHECKLIST satırını hemen arşive atıyordu — iptal edilecek hizmetler gözden kaçabilirdi. Artık satır aktif listede kalıyor",
-    "İptal akışı: uçuş CNX olunca atılmış hizmetler (slot, handling, transfer, catering, otel, yakıt, vize, gendec, APIS) İPTAL EDİLECEK durumuna geçiyor. Hepsi İPTAL EDİLDİ işaretlenince 'Uçuş iptal oldu, şu hizmetler iptal edildi: … CHECKLIST'ten kaldırılsın mı?' diye soruyor",
-    "Onay metni hangi hizmetin hangi kaleminin iptal edildiğini tek tek yazıyor",
-    "Onaylayınca satır aktif listeden düşüp 'Pasif / iptal' bölümüne gidiyor; uçuş kaydı UÇUŞLAR'da CNX olarak kalıyor",
-    "A/C DOCS ve PERMISSION iptal akışına girmiyor — onlar evrak ve izin takibi, sağlayıcıya iptal geçilen hizmet değil",
-    "OM içi tutarlılık taraması ara durumu (uçuş CNX, hizmet iptalleri sürüyor) hata saymıyor"
+    "GÜVENLİK: FW karşılaştırmasında varsayılan seçim artık ATLA. Önceden her satırda OM seçili geliyordu; hiçbir şeye dokunmadan 'Seçimleri uygula' denince OM'deki değer FW'ye yazılıyordu",
+    "OM tarafı boş olan satırda OM düğmesi kapalı ve üstü çizili. Boş değerin FW'deki gerçek veriyi silmesi artık mümkün değil",
+    "Zorlanarak seçilse bile boş değer FW'ye gönderilmiyor; raporda 'FW'ye yazılmadı — OM tarafı boş' başlığı altında listeleniyor",
+    "FW'ye yazmadan önce onay penceresi: hangi dosyaya, hangi UATR'ye, hangi alana ne yazılacağı tek tek gösteriliyor. Vazgeç denirse OM düzeltmeleri kalır, FW'ye hiçbir şey yazılmaz",
+    "'Hepsi OM' düğmesi kapalı satırları atlıyor"
   ]
 }

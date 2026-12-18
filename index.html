@@ -12033,15 +12033,23 @@ function omfwFarkCiz(el, bakilan){
       d.alanlar.forEach(function(a, ai){
         var ad = OMFW_FARK_ALAN_AD[a.alan] || a.alan;
         var isim = 'fark_' + di + '_' + ai;
+        var omBos = !String(a.om == null ? '' : a.om).trim();
         /* Secim radyo yerine ucuzlu dugme — hangi tarafin secili
-           oldugu uzaktan belli olsun, sutun da dar kalsin.        */
+           oldugu uzaktan belli olsun, sutun da dar kalsin.
+           VARSAYILAN 'atla': sen secmeden hicbir sey yazilmaz.
+           OM tarafi bos ise OM dugmesi KAPALI — bos deger FW'ye
+           yazilirsa oradaki gercek veri silinir.                  */
         function _sec(deg, etiket, renk){
-          return '<label style="cursor:pointer;">' +
+          var kapali = (deg === 'om' && omBos);
+          return '<label style="cursor:' + (kapali ? 'not-allowed' : 'pointer') + ';"' +
+                 (kapali ? ' title="OM\'de bu alan bos. Secilseydi FW\'deki veri silinirdi."' : '') + '>' +
                  '<input type="radio" name="' + isim + '" value="' + deg + '"' +
-                   (deg === 'om' ? ' checked' : '') +
+                   (deg === 'atla' ? ' checked' : '') +
+                   (kapali ? ' disabled' : '') +
                    ' onchange="omfwSecimBoya(this)" style="position:absolute;opacity:0;width:0;">' +
                  '<span style="display:inline-block;padding:3px 10px;margin-right:4px;border-radius:5px;' +
-                 'font-size:0.72rem;font-weight:700;border:1px solid var(--border);color:var(--muted);">' +
+                 'font-size:0.72rem;font-weight:700;border:1px solid var(--border);color:var(--muted);' +
+                 (kapali ? 'opacity:.3;text-decoration:line-through;' : '') + '">' +
                  etiket + '</span></label>';
         }
         h += '<tr style="border-top:1px solid rgba(255,255,255,.06);">' +
@@ -12076,7 +12084,7 @@ function omfwFarkCiz(el, bakilan){
 /* Butun satirlarda ayni tarafi sec */
 function omfwHepsiSec(yon){
   document.querySelectorAll('#omfw-sonuc input[type=radio][value="' + yon + '"]')
-    .forEach(function(r){ r.checked = true; omfwSecimBoya(r); });
+    .forEach(function(r){ if(r.disabled) return; r.checked = true; omfwSecimBoya(r); });
 }
 /* FW'den gelen degeri OM kaydina yaz — alanin karsiligini bulur */
 function omfwFwdenOMyeYaz(uatr, bacak, alan, deger){
@@ -12131,14 +12139,20 @@ async function omfwFarkUygula(){
   var f = (OMFW_FARK_SONUC || []).filter(function(x){ return x.durum === 'FARKLI'; });
   if(!f.length){ el.innerHTML = '<span style="color:var(--muted)">Uygulanacak fark yok.</span>'; return; }
 
-  var fwYazilacak = {}, omYazilan = [], atlanan = 0;
+  var fwYazilacak = {}, omYazilan = [], atlanan = 0, bosEngel = [];
   f.forEach(function(d, di){
     d.alanlar.forEach(function(a, ai){
       var sec = document.querySelector('input[name="fark_' + di + '_' + ai + '"]:checked');
       var yon = sec ? sec.value : 'atla';
       if(yon === 'atla'){ atlanan++; return; }
       if(yon === 'om'){
-        /* OM guncel -> FW duzeltilecek */
+        /* OM guncel -> FW duzeltilecek.
+           GUVENLIK: OM tarafi bos ise YAZILMAZ. Bos deger gonderilirse
+           FW'deki gercek saat/sayi silinir — veri kaybi olur.        */
+        if(!String(a.om == null ? '' : a.om).trim()){
+          bosEngel.push(d.uatr + ' ' + d.bacak + ' · ' + (OMFW_FARK_ALAN_AD[a.alan]||a.alan));
+          return;
+        }
         var anahtar = d.uatr + '|' + d.bacak;
         fwYazilacak[anahtar] = fwYazilacak[anahtar] || { uatr:d.uatr, bacak:d.bacak, alanlar:{} };
         fwYazilacak[anahtar].alanlar[a.alan] = a.om;
@@ -12152,6 +12166,46 @@ async function omfwFarkUygula(){
   if(omYazilan.length){ save(); try{ renderUcakTable(); tkRender(); }catch(e){} }
 
   var anahtarlar = Object.keys(fwYazilacak);
+
+  /* ---- FW'ye yazmadan once ONAY ----
+     Bu adim tabloyu degistirir ve geri alinamaz. Hangi dosyaya
+     yazilacagi da sorulurken gosterilir: yazma ve okuma dosyasi
+     farkli olabilir.                                              */
+  if(anahtarlar.length){
+    var hedefDosya = 'FW';
+    try{
+      var dz = await uatrApi('omfwDurum', {});
+      if(dz && dz.ok && dz.yazmaDosyasi) hedefDosya = dz.yazmaDosyasi;
+    }catch(e){}
+    var dokum = anahtarlar.map(function(x){
+      var k = fwYazilacak[x];
+      return '<li>UATR <b>' + k.uatr + ' ' + k.bacak + '</b> — ' +
+             Object.keys(k.alanlar).map(function(al){
+               return (OMFW_FARK_ALAN_AD[al]||al) + ' → <b>' + k.alanlar[al] + '</b>';
+             }).join(', ') + '</li>';
+    }).join('');
+    var onay = await omOnay({
+      baslik: '⚠️ FW tablosuna yazılacak',
+      metin : '<div style="margin-bottom:8px;">Yazılacak dosya: <b>' + hedefDosya + '</b></div>' +
+              '<div style="margin-bottom:8px;">' + anahtarlar.length +
+              ' kayıtta şu hücrelerin üzerine yazılacak:</div>' +
+              '<ul style="margin:0 0 8px 18px;padding:0;font-size:0.82rem;">' + dokum + '</ul>' +
+              '<div style="color:var(--warning);font-size:0.8rem;">' +
+              'Bu işlem geri alınamaz. OM tarafındaki düzeltmeler zaten uygulandı.</div>',
+      evet  : 'Evet, FW\'ye yaz',
+      hayir : 'Vazgeç',
+      tehlike: true
+    });
+    if(!onay){
+      var hv = '<div style="margin-bottom:8px;"><b>FW\'ye yazma iptal edildi.</b></div>';
+      if(omYazilan.length) hv += '<div style="font-size:0.78rem;"><b>OM\'de güncellenenler</b><br>· ' +
+                                 omYazilan.join('<br>· ') + '</div>';
+      el.innerHTML = hv;
+      OMFW_FARK_SONUC = null;
+      return;
+    }
+  }
+
   var fwOk = [], fwHata = [];
   for(var i = 0; i < anahtarlar.length; i++){
     var k = fwYazilacak[anahtarlar[i]];
@@ -12171,7 +12225,12 @@ async function omfwFarkUygula(){
        '<span style="color:var(--accent)">OM düzeltildi: ' + omYazilan.length + '</span>' +
        (atlanan ? ' · <span style="color:var(--muted)">atlanan: ' + atlanan + '</span>' : '') +
        (fwHata.length ? ' · <span style="color:var(--danger)">hata: ' + fwHata.length + '</span>' : '') +
+       (bosEngel.length ? ' · <span style="color:var(--danger)">engellenen: ' + bosEngel.length + '</span>' : '') +
        '</div>';
+  if(bosEngel.length) h += '<div style="font-size:0.78rem;color:var(--danger);margin-bottom:7px;">' +
+       '<b>FW\'ye yazılmadı — OM tarafı boş</b><br>' +
+       '<span style="color:var(--muted)">Boş değer yazılsaydı FW\'deki veri silinirdi.</span><br>· ' +
+       bosEngel.join('<br>· ') + '</div>';
   if(fwOk.length)      h += '<div style="font-size:0.78rem;margin-bottom:7px;"><b>FW\'de güncellenenler</b><br>· ' + fwOk.join('<br>· ') + '</div>';
   if(omYazilan.length) h += '<div style="font-size:0.78rem;margin-bottom:7px;"><b>OM\'de güncellenenler</b><br>· ' + omYazilan.join('<br>· ') + '</div>';
   if(fwHata.length)    h += '<div style="font-size:0.78rem;color:var(--danger)"><b>Yazılamayanlar</b><br>· ' + fwHata.join('<br>· ') + '</div>';
@@ -19933,7 +19992,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.19.0';
+const APP_SURUM = '9.20.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
