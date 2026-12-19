@@ -12362,6 +12362,8 @@ async function omfwUatrIncele(){
     el.innerHTML = '<span style="color:var(--danger)">⚠ ' + ((f&&f.error)||'okunamadı') + '</span>';
     return;
   }
+  var fh = f;                      /* ham cevap */
+  f = (f && f.kayit) ? f.kayit : f;   /* satirlar kayit icinde durur */
   var ALAN = ['uatr','istekTarihi','isteyen','odemeTipi','refNo','tescil','st','ucusNo',
               'depTarih','from','stdz','pax','crw','arrTarih','to','staz'];
   var AD = { uatr:'UATR', istekTarihi:'Request Date', isteyen:'Requested By',
@@ -12371,6 +12373,9 @@ async function omfwUatrIncele(){
 
   var h = '<div style="margin-bottom:9px;"><b>🔬 UATR ' + no + '</b> ' +
           '<span style="color:var(--muted);font-size:0.8rem;">· orijinal FW (okuma dosyası)</span></div>';
+  if(fh && fh.bulundu === false)
+    h += '<div style="color:var(--warning);font-size:0.82rem;margin-bottom:8px;">' +
+         '⚠ Bu UATR orijinal FW\'de bulunamadı.</div>';
   h += '<div style="overflow:auto;"><table style="font-size:0.76rem;border-collapse:collapse;">';
   h += '<tr><th style="text-align:left;padding:3px 10px 3px 0;color:var(--muted);">Alan</th>' +
        ['a','b','p'].map(function(k){
@@ -12437,10 +12442,18 @@ async function omfwFwdenTamamla(uatr){
   var bacaklar = omUcusBul(no);
   if(!bacaklar.length) return { ok:false, dolan:[] };
 
-  var f;
-  try{ f = await uatrApi('omfwOku', { uatr:no }); }
+  var ham;
+  try{ ham = await uatrApi('omfwOku', { uatr:no }); }
   catch(e){ return { ok:false, hata:(e && e.message) || String(e), dolan:[] }; }
-  if(!f || !f.ok) return { ok:false, hata:(f && f.error) || 'okunamadı', dolan:[] };
+  if(!ham || !ham.ok) return { ok:false, hata:(ham && ham.error) || 'okunamadı', dolan:[] };
+
+  /* DIKKAT: fwOku_ satirlari KAYIT ICINDE dondurur:
+     { ok, uatr, dosya, bulundu, kayit:{ a, b, p } }
+     Once dogrudan f.a / f.b / f.p okunuyordu; hepsi undefined
+     geliyor, hicbir alan dolmuyor ama islem basarili gorunuyordu. */
+  var f = ham.kayit || ham;
+  if(ham.bulundu === false)
+    return { ok:true, yok:true, dolan:[] };    /* FW'de bu UATR yok */
 
   var dolan = [];
   function koy(u, alan, deger, ad){
@@ -12538,7 +12551,7 @@ async function omfwEksikleriYaz(rol){
   var kalan  = liste.length - kuyruk.length;
 
   /* ---- 1. adim: OM'un bos alanlarini ORIJINAL FW'den tamamla ---- */
-  var tamamlanan = 0, tamamAlan = {}, tamamHata = [], tamamBos = [];
+  var tamamlanan = 0, tamamAlan = {}, tamamHata = [], tamamBos = [], tamamYok = [];
   for(var t = 0; t < kuyruk.length; t++){
     el.innerHTML = '<span style="color:var(--muted)">Orijinal FW\'den tamamlanıyor… ' +
                    (t + 1) + '/' + kuyruk.length + ' (UATR ' + kuyruk[t].uatr + ')</span>';
@@ -12547,12 +12560,13 @@ async function omfwEksikleriYaz(rol){
       if(!tm.ok){
         /* Okuma basarisiz — SESSIZCE GECILMEZ, raporda gorunur */
         tamamHata.push({ no:kuyruk[t].uatr, sebep:tm.hata || 'okunamadı' });
+      } else if(tm.yok){
+        tamamYok.push(kuyruk[t].uatr);          /* orijinal FW'de kayit yok */
       } else if(tm.dolan.length){
         tamamlanan++;
         tm.dolan.forEach(function(x){ tamamAlan[x] = (tamamAlan[x] || 0) + 1; });
       } else {
-        /* Okundu ama doldurulacak bir sey cikmadi */
-        tamamBos.push(kuyruk[t].uatr);
+        tamamBos.push(kuyruk[t].uatr);          /* okundu, doldurulacak alan yok */
       }
     }catch(e){
       tamamHata.push({ no:kuyruk[t].uatr, sebep:(e && e.message) || String(e) });
@@ -12611,8 +12625,14 @@ async function omfwEksikleriYaz(rol){
                  Object.keys(tamamAlan).map(function(k){
                    return k + ' (' + tamamAlan[k] + ')'; }).join(', ') + '<br>'
                : '') +
+             (tamamYok.length
+               ? '<span style="color:var(--warning)">· <b>' + tamamYok.length +
+                 '</b> kayıt <b>orijinal FW\'de bulunamadı</b> ' +
+                 '<span style="color:var(--muted)">(' + tamamYok.slice(0,14).join(', ') +
+                 (tamamYok.length > 14 ? '…' : '') + ')</span></span><br>'
+               : '') +
              (tamamBos.length
-               ? '· <b>' + tamamBos.length + '</b> kayıt okundu ama <b>FW tarafı da boştu</b> ' +
+               ? '· <b>' + tamamBos.length + '</b> kayıt okundu, <b>doldurulacak boş alan çıkmadı</b> ' +
                  '<span style="color:var(--muted)">(' + tamamBos.slice(0,14).join(', ') +
                  (tamamBos.length > 14 ? '…' : '') + ')</span><br>'
                : '') +
@@ -12622,7 +12642,7 @@ async function omfwEksikleriYaz(rol){
                    return x.no + ' (' + tkEsc(String(x.sebep)) + ')'; }).join(', ') +
                  (tamamHata.length > 6 ? '…' : '') + '</span><br>'
                : '') +
-             (!tamamlanan && !tamamBos.length && !tamamHata.length
+             (!tamamlanan && !tamamBos.length && !tamamHata.length && !tamamYok.length
                ? '<span style="color:var(--muted)">Tamamlama çalışmadı.</span>' : '') +
              '</div>' +
              '<div style="margin-bottom:8px;"><b>' + onPlan.length + '</b> kayıt yazılacak' +
@@ -21469,7 +21489,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.34.0';
+const APP_SURUM = '9.35.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;

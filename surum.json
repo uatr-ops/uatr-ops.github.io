@@ -1,9 +1,11 @@
 {
-  "surum": "9.34.0",
+  "surum": "9.35.0",
   "tarih": "19.12.2026",
   "degisiklikler": [
-    "Onay penceresindeki liste artık kısaltılmıyor — 40 kaydın hepsi görünüyor, kutu kaydırılabiliyor",
-    "Orijinal FW'den tamamlama adımının sonucu artık GÖRÜNÜR. Önceden hatalar sessizce yutuluyordu; kaç kaydın dolduğu, kaçında FW tarafının da boş olduğu, kaçının hiç okunamadığı ve sebebi yazılıyor",
-    "Bu üç sayı, Requested By'ın neden boş kaldığını söylüyor: FW'de de yok mu, yoksa okuma mı başarısız"
+    "DÜZELTME: Orijinal FW'den tamamlama hiçbir alanı doldurmuyordu. Sebep: fwOku_ satırları kayit içinde döndürüyor ({ok, uatr, dosya, bulundu, kayit:{a,b,p}}) ama kod doğrudan f.a / f.b / f.p okuyordu — hepsi undefined geliyor, okuma başarılı görünüyor, hiçbir şey dolmuyordu",
+    "Aynı hata 🔬 İncele ekranında da vardı, orada da düzeltildi",
+    "Tamamlama raporu artık üç durumu ayırıyor: dolduruldu · okundu ama doldurulacak boş alan çıkmadı · orijinal FW'de bulunamadı",
+    "İncele ekranı, UATR orijinal FW'de yoksa bunu açıkça yazıyor",
+    "Test düzeltildi: önceki test fwOku_'nun gerçek cevap biçimi yerine hatalı varsayımı taklit ediyordu, bu yüzden çalışmayan kodu geçirmişti. Artık gerçek biçime birebir uyuyor"
   ]
 }
