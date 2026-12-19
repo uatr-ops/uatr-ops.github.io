@@ -12538,17 +12538,25 @@ async function omfwEksikleriYaz(rol){
   var kalan  = liste.length - kuyruk.length;
 
   /* ---- 1. adim: OM'un bos alanlarini ORIJINAL FW'den tamamla ---- */
-  var tamamlanan = 0, tamamAlan = {};
+  var tamamlanan = 0, tamamAlan = {}, tamamHata = [], tamamBos = [];
   for(var t = 0; t < kuyruk.length; t++){
     el.innerHTML = '<span style="color:var(--muted)">Orijinal FW\'den tamamlanıyor… ' +
                    (t + 1) + '/' + kuyruk.length + ' (UATR ' + kuyruk[t].uatr + ')</span>';
     try{
       var tm = await omfwFwdenTamamla(kuyruk[t].uatr);
-      if(tm.ok && tm.dolan.length){
+      if(!tm.ok){
+        /* Okuma basarisiz — SESSIZCE GECILMEZ, raporda gorunur */
+        tamamHata.push({ no:kuyruk[t].uatr, sebep:tm.hata || 'okunamadı' });
+      } else if(tm.dolan.length){
         tamamlanan++;
         tm.dolan.forEach(function(x){ tamamAlan[x] = (tamamAlan[x] || 0) + 1; });
+      } else {
+        /* Okundu ama doldurulacak bir sey cikmadi */
+        tamamBos.push(kuyruk[t].uatr);
       }
-    }catch(e){}
+    }catch(e){
+      tamamHata.push({ no:kuyruk[t].uatr, sebep:(e && e.message) || String(e) });
+    }
   }
   if(tamamlanan){ try{ await save(); }catch(e){} }
 
@@ -12583,7 +12591,7 @@ async function omfwEksikleriYaz(rol){
     if(x.araSatir) kay += 2;        /* her handling kaydi iki satir acar */
   });
 
-  var dokum = onPlan.slice(0, 25).map(function(x){
+  var dokum = onPlan.map(function(x){
     return '<li>UATR <b>' + x.no + '</b>' + (x.oflt ? ' <i>(OFLT)</i>' : '') + ' — ' +
            (x.yerlesim === 'sirali'
               ? 'satır <b>' + x.gosterSatir + '</b> açılarak araya'
@@ -12595,22 +12603,34 @@ async function omfwEksikleriYaz(rol){
 
   var onay = await omOnay({
     baslik : '↧ Eksik kayıtları sıraya göre yaz — ' + (d.dosya || 'FW'),
-    metin  : (tamamlanan
-               ? '<div style="margin-bottom:8px;padding:7px 10px;border-radius:5px;' +
-                 'background:rgba(10,132,255,.10);border-left:3px solid var(--accent);font-size:0.8rem;">' +
-                 '<b>' + tamamlanan + '</b> kaydın eksik bilgisi orijinal FW\'den tamamlandı: ' +
+    metin  : '<div style="margin-bottom:9px;padding:7px 10px;border-radius:5px;' +
+             'background:rgba(10,132,255,.10);border-left:3px solid var(--accent);font-size:0.79rem;">' +
+             '<b>Orijinal FW\'den tamamlama</b><br>' +
+             (tamamlanan
+               ? '· <b>' + tamamlanan + '</b> kayıt dolduruldu: ' +
                  Object.keys(tamamAlan).map(function(k){
-                   return k + ' (' + tamamAlan[k] + ')'; }).join(', ') +
-                 '<br><span style="color:var(--muted)">Yalnızca boş alanlar dolduruldu, ' +
-                 'dolu alanlara dokunulmadı.</span></div>'
+                   return k + ' (' + tamamAlan[k] + ')'; }).join(', ') + '<br>'
                : '') +
+             (tamamBos.length
+               ? '· <b>' + tamamBos.length + '</b> kayıt okundu ama <b>FW tarafı da boştu</b> ' +
+                 '<span style="color:var(--muted)">(' + tamamBos.slice(0,14).join(', ') +
+                 (tamamBos.length > 14 ? '…' : '') + ')</span><br>'
+               : '') +
+             (tamamHata.length
+               ? '<span style="color:var(--danger)">· <b>' + tamamHata.length +
+                 '</b> kayıt okunamadı: ' + tamamHata.slice(0,6).map(function(x){
+                   return x.no + ' (' + tkEsc(String(x.sebep)) + ')'; }).join(', ') +
+                 (tamamHata.length > 6 ? '…' : '') + '</span><br>'
+               : '') +
+             (!tamamlanan && !tamamBos.length && !tamamHata.length
+               ? '<span style="color:var(--muted)">Tamamlama çalışmadı.</span>' : '') +
+             '</div>' +
              '<div style="margin-bottom:8px;"><b>' + onPlan.length + '</b> kayıt yazılacak' +
              (kalan ? ' · <span style="color:var(--warning)">' + kalan +
                       ' kayıt bu turda dışarıda kaldı, bitince tekrar çalıştır</span>' : '') +
              '.</div>' +
              '<ul style="margin:0 0 8px 18px;padding:0;font-size:0.8rem;max-height:260px;overflow:auto;">' +
-             dokum + (onPlan.length > 25 ? '<li>… ve ' + (onPlan.length - 25) + ' tane daha</li>' : '') +
-             '</ul>' +
+             dokum + '</ul>' +
              (onHata.length ? (function(){
                /* Sebebe gore grupla — 22 numara yan yana yazmak bir sey anlatmiyor */
                var grup = {};
@@ -21449,7 +21469,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.33.0';
+const APP_SURUM = '9.34.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;

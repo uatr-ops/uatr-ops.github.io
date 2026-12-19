@@ -1,10 +1,9 @@
 {
-  "surum": "9.33.0",
+  "surum": "9.34.0",
   "tarih": "19.12.2026",
   "degisiklikler": [
-    "2. bacağın UÇUŞ NO alanı artık elle değiştirilebiliyor. Önceden salt okunur ve sekmeyle erişilemezdi; çağrı işaretleri farklı olduğunda düzeltme imkânı yoktu",
-    "Belgeden okuma iki bacağa da AYNI uçuş numarasını yazıyor (1. bacaktan). Çağrı işaretleri gerçekten farklıysa 2. bacağı elle değiştirirsin",
-    "Elle değiştirilen uçuş numarası korunuyor — 1. bacak sonradan değişse bile üzerine yazılmıyor. Havalimanı ve tescil alanlarındaki yerleşik davranışın aynısı",
-    "9.32.0'daki düzeltmeler korundu: overflight bacak çözümlemesi, orijinal FW'den tamamlama, firma adı denkliği, fatura adresi sorusu"
+    "Onay penceresindeki liste artık kısaltılmıyor — 40 kaydın hepsi görünüyor, kutu kaydırılabiliyor",
+    "Orijinal FW'den tamamlama adımının sonucu artık GÖRÜNÜR. Önceden hatalar sessizce yutuluyordu; kaç kaydın dolduğu, kaçında FW tarafının da boş olduğu, kaçının hiç okunamadığı ve sebebi yazılıyor",
+    "Bu üç sayı, Requested By'ın neden boş kaldığını söylüyor: FW'de de yok mu, yoksa okuma mı başarısız"
   ]
 }
