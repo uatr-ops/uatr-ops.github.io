@@ -1436,6 +1436,12 @@ tr.tk-vurgu > td{
                 title="UÇUŞLAR ile CHECKLIST aynı şeyi mi söylüyor">🔗 OM içi tutarlılık</button>
         <button class="btn btn-outline" onclick="omfwSiraDenetim()"
                 title="FW'de sıra bozukluğu ve atlanmış UATR var mı — hiçbir şey yazılmaz">📑 Sıra ve eksik denetimi</button>
+        <input type="text" id="omfw-incele-uatr" placeholder="UATR" maxlength="6"
+               style="width:72px;padding:6px 8px;border-radius:6px;border:1px solid var(--border);
+                      background:var(--surface2);color:var(--text);font-size:0.82rem;">
+        <button class="btn btn-outline" onclick="omfwUatrIncele()"
+                title="Bu UATR orijinal FW'de ne tutuyor, OM'de ne var — yan yana"
+                style="font-size:0.76rem;padding:5px 10px;">🔬 İncele</button>
         <span style="font-size:0.78rem;color:var(--muted);">alt sınır</span>
         <input type="number" id="omfw-alt-sinir" value="5117" min="0" step="1"
                title="Bu numaranın altındaki boşluklar listelenmez — önceki yılların uçuşları"
@@ -11964,10 +11970,17 @@ function omfwKayitKur(uatr){
 
   var a = bacaklar.find(function(u){ return u.tip==='inis' || u.tip==='tech_in'; });
   var b = bacaklar.find(function(u){ return u.tip==='kalkis' || u.tip==='tech_out'; });
-  var ilk = a || b || bacaklar[0];
 
-  /* Overflight: CHECKLIST'te overflight isaretliyse FW'de P kaydi olur */
-  var oflt = !!(typeof CHK !== 'undefined' && CHK[no] && CHK[no]._overflight);
+  /* Overflight: kaydin KENDI isaretine bakilir. Eskiden yalniz
+     CHECKLIST'e bakiliyordu; overflight'lar CL'de tutulmadigi icin
+     oflt=false kaliyor, tip'i 'oflt' oldugundan a ve b de
+     bulunamiyor ve kayit "Bacak bilgisi cozulemedi" diye duyuyordu. */
+  var oflt = bacaklar.some(function(u){ return !!u._overflight; }) ||
+             !!(typeof CHK !== 'undefined' && CHK[no] && CHK[no]._overflight);
+  /* tip 'oflt' tek bacaktir — gelis/kalkis ayrimi yoktur */
+  if(!a && !b) a = bacaklar[0];
+
+  var ilk = a || b || bacaklar[0];
 
   var ortak = {
     /* FW B sutunu (REQUEST DATE) = ucusun OM'de acildigi gun.
@@ -12221,6 +12234,184 @@ function omfwDenetimBolum(d){
 }
 
 /* ============================================================
+   FIRMA ADI DENKLIGI
+   ------------------------------------------------------------
+   Ayni firma elle farkli yazilabiliyor ve CL'de ayri firmalarmis
+   gibi gorunup eslesmeyi bozuyor:
+     Sardinian Sky Services
+     Sardinian Sky Services srl
+     Sardinian Sky Services SRL
+     Sardinian Sky Services S.R.L
+     Sardinian Sky Services S.R.L.
+     Sardinian Sky Services Srl.
+   Hepsi ayni firmadir. Cozum: adi SADELESTIRIP karsilastirmak —
+   noktalama atilir, sirket turu eki (SRL, LTD, GMBH…) atilir,
+   bosluklar tekillenir. Sadelestirilmis hali AYNI ise ayni firma
+   sayilir. Gosterilen ad HIC DEGISTIRILMEZ; yalniz karsilastirma
+   ve eslestirme bu sade hal uzerinden yapilir.
+   ============================================================ */
+
+/* Sirket turu ekleri — sonda ya da basta gecerse atilir */
+var FIRMA_TUR_EKI = [
+  'SRL','SARL','SPA','SPZOO','SP','SA','SAS','SASU','AG','GMBH','MBH','UG','KG','GMBHCOKG',
+  'LTD','LIMITED','LLC','LLP','LP','PLC','INC','INCORPORATED','CORP','CORPORATION',
+  'CO','COMPANY','INTL','INTERNATIONAL','BV','NV','AB','AS','ASA','OY','OYJ','APS','APSS',
+  'PTY','PTE','PVT','PRIVATE','KFT','ZRT','DOO','DD','AD','EOOD','OOD','SRO','SPOLSRO',
+  'AVIATION','AVIATIONS','AIRCRAFT','CHARTER','JET','JETS','AIR','AIRLINES','AIRLINE',
+  'AIRWAYS','AVIA','SERVICES','SERVICE','GROUP','HOLDING','HOLDINGS','TRADING',
+  'MANAGEMENT','EXECUTIVE','BUSINESS','OPERATIONS','OPS','TRANSPORT','TRANSPORTATION',
+  'ANONIM','SIRKETI','SIRKET','AS','LTDSTI','STI','TICARET','SANAYI','VE','VELTD'
+];
+var FIRMA_TUR_KUME = (function(){
+  var k = {}; FIRMA_TUR_EKI.forEach(function(x){ k[x] = true; }); return k;
+})();
+
+/* Turkce harfleri sadelestir, noktalama ve bosluklari at */
+function firmaHarfSade(ad){
+  var t = String(ad == null ? '' : ad).toUpperCase();
+  var ceviri = { 'Ç':'C','Ğ':'G','İ':'I','I':'I','Ö':'O','Ş':'S','Ü':'U','Â':'A','Î':'I','Û':'U' };
+  t = t.replace(/[ÇĞİIÖŞÜÂÎÛ]/g, function(h){ return ceviri[h] || h; });
+  return t;
+}
+
+/* Firma adinin karsilastirma icin sade hali.
+   "Sardinian Sky Services S.R.L." -> "SARDINIANSKY"            */
+function firmaSade(ad){
+  var t = firmaHarfSade(ad);
+  /* S.R.L. gibi noktali kisaltmalari once birlestir: S.R.L -> SRL */
+  t = t.replace(/\b([A-Z])\.(?=[A-Z]\.?)/g, '$1');
+  t = t.replace(/[^A-Z0-9 ]+/g, ' ');            /* noktalama -> bosluk */
+  var kelimeler = t.split(/\s+/).filter(function(x){ return x.length; });
+  /* Sirket turu eklerini at — ama her seyi atip bos birakma */
+  var kalan = kelimeler.filter(function(x){ return !FIRMA_TUR_KUME[x]; });
+  if(!kalan.length) kalan = kelimeler;            /* adin tamami ekten ibaretse */
+  return kalan.join('');
+}
+
+/* Iki ad ayni firmayi mi anlatiyor */
+function firmaAyniMi(a, b){
+  var x = firmaSade(a), y = firmaSade(b);
+  if(!x || !y) return false;
+  if(x === y) return true;
+  /* Biri digerinin basligi ise ayni sayilir:
+     "SARDINIANSKY" ~ "SARDINIANSKYSERVICE" gibi kisaltilmis yazimlar */
+  var kisa = x.length < y.length ? x : y, uzun = (kisa === x) ? y : x;
+  return kisa.length >= 6 && uzun.indexOf(kisa) === 0;
+}
+
+/* Verilen ad icin daha once kullanilmis YAZIMI bulur.
+   Bulursa onu dondurur — boylece CL'de tek yazim kalir.          */
+function firmaBilinenYazim(ad, liste){
+  var hedef = String(ad || '').trim();
+  if(!hedef) return '';
+  var kaynak = liste;
+  if(!kaynak){
+    kaynak = [];
+    if(typeof EVF !== 'undefined' && EVF)
+      Object.keys(EVF).forEach(function(k){ if(EVF[k] && EVF[k].ad) kaynak.push(EVF[k].ad); });
+    if(typeof EVU !== 'undefined' && EVU)
+      Object.keys(EVU).forEach(function(k){ if(EVU[k] && EVU[k].firmaAd) kaynak.push(EVU[k].firmaAd); });
+    omTumUcuslar().forEach(function(u){ if(u.operator) kaynak.push(u.operator); });
+  }
+  var sadeHedef = firmaSade(hedef);
+  if(!sadeHedef) return hedef;
+  /* Birebir sade esitlik once; yoksa baslik esitligi */
+  var tam = null, kismi = null;
+  kaynak.forEach(function(x){
+    var ad2 = String(x || '').trim();
+    if(!ad2) return;
+    var s2 = firmaSade(ad2);
+    if(s2 === sadeHedef){ if(!tam || ad2.length > tam.length) tam = ad2; }
+    else if(!kismi && firmaAyniMi(ad2, hedef)) kismi = ad2;
+  });
+  return tam || kismi || hedef;
+}
+
+/* Ayni firmanin kac farkli yazimi var — raporlamak icin */
+function firmaYazimFarklari(){
+  var sayac = {};
+  omTumUcuslar().forEach(function(u){
+    var ad = String(u.operator || '').trim();
+    if(!ad) return;
+    var s = firmaSade(ad);
+    if(!s) return;
+    (sayac[s] = sayac[s] || {})[ad] = (sayac[s][ad] || 0) + 1;
+  });
+  var cikti = [];
+  Object.keys(sayac).forEach(function(s){
+    var yazimlar = Object.keys(sayac[s]);
+    if(yazimlar.length > 1)
+      cikti.push({ sade:s, yazimlar:yazimlar.map(function(y){
+        return { ad:y, adet:sayac[s][y] }; }).sort(function(a,b){ return b.adet - a.adet; }) });
+  });
+  return cikti.sort(function(a,b){ return b.yazimlar.length - a.yazimlar.length; });
+}
+
+/* ===== TEK UATR INCELEME — orijinal FW ile OM yan yana =====
+   Bir kaydin neden eksik gorundugunu tahmin etmek yerine gostermek
+   icin. Hicbir sey yazmaz.                                        */
+async function omfwUatrIncele(){
+  var el = document.getElementById('omfw-sonuc');
+  var no = String((document.getElementById('omfw-incele-uatr')||{}).value || '').replace(/\D/g,'');
+  if(!no){ el.innerHTML = '<span style="color:var(--danger)">⚠ UATR numarası yaz.</span>'; return; }
+  el.innerHTML = '<span style="color:var(--muted)">Okunuyor…</span>';
+  var f;
+  try{ f = await uatrApi('omfwOku', { uatr:no }); }
+  catch(e){ el.innerHTML = '<span style="color:var(--danger)">⚠ ' + (e.message||e) + '</span>'; return; }
+  if(!f || !f.ok){
+    el.innerHTML = '<span style="color:var(--danger)">⚠ ' + ((f&&f.error)||'okunamadı') + '</span>';
+    return;
+  }
+  var ALAN = ['uatr','istekTarihi','isteyen','odemeTipi','refNo','tescil','st','ucusNo',
+              'depTarih','from','stdz','pax','crw','arrTarih','to','staz'];
+  var AD = { uatr:'UATR', istekTarihi:'Request Date', isteyen:'Requested By',
+             odemeTipi:'Pay Type', refNo:'Ref No', tescil:'REG', st:'ST', ucusNo:'FLT',
+             depTarih:'Dep Date', from:'FROM', stdz:'STDz', pax:'PAX', crw:'CRW',
+             arrTarih:'Arr Date', to:'TO', staz:'STAz' };
+
+  var h = '<div style="margin-bottom:9px;"><b>🔬 UATR ' + no + '</b> ' +
+          '<span style="color:var(--muted);font-size:0.8rem;">· orijinal FW (okuma dosyası)</span></div>';
+  h += '<div style="overflow:auto;"><table style="font-size:0.76rem;border-collapse:collapse;">';
+  h += '<tr><th style="text-align:left;padding:3px 10px 3px 0;color:var(--muted);">Alan</th>' +
+       ['a','b','p'].map(function(k){
+         return '<th style="text-align:left;padding:3px 12px 3px 0;color:var(--muted);">' +
+                k.toUpperCase() + no + (f[k] ? ' <span style="opacity:.6">(satır ' +
+                f[k]._satir + ')</span>' : ' <i>yok</i>') + '</th>'; }).join('') + '</tr>';
+  ALAN.forEach(function(al){
+    h += '<tr><td style="padding:2px 10px 2px 0;color:var(--muted);white-space:nowrap;">' +
+         (AD[al]||al) + '</td>';
+    ['a','b','p'].forEach(function(k){
+      var v = f[k] ? f[k][al] : null;
+      var bos = (v === null || v === undefined || String(v).trim() === '');
+      h += '<td style="padding:2px 12px 2px 0;' + (bos ? 'color:var(--muted);' : 'font-weight:600;') +
+           'white-space:nowrap;">' + (bos ? '·' : tkEsc(String(v))) + '</td>';
+    });
+    h += '</tr>';
+  });
+  h += '</table></div>';
+
+  /* OM tarafi */
+  var om = omUcusBul(no);
+  h += '<div style="margin-top:12px;"><b>OM\'de</b> ' +
+       '<span style="color:var(--muted);font-size:0.8rem;">· ' + om.length + ' bacak</span></div>';
+  if(!om.length){
+    h += '<div style="color:var(--muted);font-size:0.78rem;">Kayıt yok.</div>';
+  } else {
+    h += '<div style="font-size:0.76rem;margin-top:4px;">' + om.map(function(u){
+      return '· <b>' + (u.tip||'?') + '</b> · ' + (u.tarih||'?') + ' ' + (u.saat||'?') +
+             ' · REG ' + (u.reg||'<i>boş</i>') +
+             ' · ReqBy ' + (u.fwIsteyen||'<i>boş</i>') +
+             ' · karşı uç ' + (u.fwKarsi||'<i>boş</i>') +
+             ' · ' + (u._from||'?') + '→' + (u._to||'?') +
+             (u._overflight ? ' · <span style="color:var(--muted)">OFLT</span>' : '');
+    }).join('<br>') + '</div>';
+  }
+  h += '<div style="margin-top:10px;font-size:0.74rem;color:var(--muted);">' +
+       'Bu ekran hiçbir şey yazmaz. Soldaki sütunlar orijinal FW\'nin o satırda ne tuttuğunu gösterir.</div>';
+  el.innerHTML = h;
+}
+
+/* ============================================================
    EKSIK KAYITLARI SIRAYA GORE FW'YE YAZMA
    ------------------------------------------------------------
    Denetimde cikan "FW'de yok, OM'de var" kayitlarini, numaralarinin
@@ -12263,7 +12454,20 @@ async function omfwFwdenTamamla(uatr){
   bacaklar.forEach(function(u){
     var gelis = (u.tip === 'inis' || u.tip === 'tech_in');
     var sat = u._overflight ? (f.p || f.a) : (gelis ? f.a : f.b);
-    var her = f.a || f.b || f.p;             /* ortak alanlar icin herhangi biri */
+    /* Ortak alanlar icin DOLU satir secilir. Overflight'ta A ve B
+       yalniz yer tutucudur ('*' ve 'P'); gercek bilgi P satirindadir.
+       Eskiden f.a once geldigi icin bos yer tutucudan okunuyor ve
+       hicbir alan dolmuyordu.                                       */
+    var aday = u._overflight ? [f.p, f.a, f.b] : [f.a, f.b, f.p];
+    var her = null;
+    for(var q = 0; q < aday.length; q++){
+      var x = aday[q];
+      if(x && (!omfwBosMu(x.isteyen) || !omfwBosMu(x.tescil) || !omfwBosMu(x.ucusNo))){
+        her = x; break;
+      }
+    }
+    if(!her) her = f.p || f.a || f.b;
+    if(!sat) sat = her;
     if(!sat && !her) return;
 
     /* --- Ortak alanlar --- */
@@ -12277,8 +12481,10 @@ async function omfwFwdenTamamla(uatr){
     if(!sat) return;
 
     /* --- Karsi uc saati: gelis bacaginda STDz, kalkis bacaginda STAz --- */
-    var karsiSaat  = gelis ? sat.stdz : sat.staz;
-    var karsiTarih = gelis ? sat.depTarih : sat.arrTarih;
+    /* Overflight'ta tek satir vardir: cikis = stdz, varis = staz.
+       OM'un fwKarsi alani gidecegi yere varisi tutar.               */
+    var karsiSaat  = u._overflight ? sat.staz : (gelis ? sat.stdz : sat.staz);
+    var karsiTarih = u._overflight ? sat.arrTarih : (gelis ? sat.depTarih : sat.arrTarih);
     if(omfwBosMu(u.fwKarsi) && !omfwBosMu(karsiSaat)){
       var iso = '';
       var m = String(karsiTarih || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -12578,6 +12784,22 @@ function bgTarih(p){
   return '';
 }
 
+/* Satirdaki TUM tarihler, sirayla */
+function bgTarihTumu(p){
+  var out = [], kalan = p, kayma = 0, g;
+  while(kalan){
+    g = bgTarih(kalan);
+    if(!g) break;
+    out.push(g);
+    /* Bulunan tarihi atla — ayni tarihi sonsuz dongude bulmamak icin */
+    var m = kalan.match(/\b\d{1,2}\s*[-\/. ]?\s*(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*\s*[-\/. ]?\s*\d{2,4}\b|\b20\d{2}-\d{1,2}-\d{1,2}\b|\b\d{1,2}[.\/-]\d{1,2}[.\/-](?:20\d{2}|\d{2})\b/);
+    if(!m) break;
+    kalan = kalan.slice(m.index + m[0].length);
+    if(out.length > 6) break;
+  }
+  return out;
+}
+
 /* ---------- SAAT ---------- */
 /* 1030Z · 10:30 · 1030 UTC · 10.30 */
 function bgSaatTumu(p){
@@ -12629,11 +12851,27 @@ function bgTescil(p){
 }
 
 /* ---------- ICAO ---------- */
-function bgIcaoTumu(p){
+function bgIcaoTumu(p, tescil){
+  /* Tescil satirda geciyorsa once cikarilir: "I-CABD" icindeki CABD
+     dort harfli oldugu icin havalimani sanilirdi ve rotayi bozardi. */
+  var metin = p;
+  if(tescil){
+    var h = tescil.replace(/[^A-Z0-9]/g, '');
+    if(h.length >= 4){
+      /* I-CABD · ICABD · I - CABD — hepsini yakala */
+      for(var k = 1; k <= 2 && k < h.length - 2; k++){
+        var on = h.slice(0, k), kalan = h.slice(k);
+        metin = metin.replace(new RegExp('\\b' + on + '\\s*-?\\s*' + kalan + '\\b', 'g'),
+                              ' '.repeat(Math.max(4, on.length + kalan.length + 1)));
+      }
+    }
+  }
   var out = [], re = /\b([A-Z]{4})\b/g, m;
-  while((m = re.exec(p))){
+  while((m = re.exec(metin))){
     if(ICAO_DEGIL.indexOf(m[1]) >= 0) continue;
-    if(!/^[A-Z]{4}$/.test(m[1])) continue;
+    /* "X-ABCD" bicimindeki tescil kalintisi: onunde 1-2 karakter + tire */
+    var onek = metin.slice(Math.max(0, m.index - 4), m.index);
+    if(/(^|[^A-Z0-9])[A-Z0-9]{1,2}-$/.test(onek)) continue;
     out.push({ kod: m[1], yer: m.index });
   }
   return out;
@@ -12655,8 +12893,8 @@ function bgSayi(p, etiketler){
     m = p.match(new RegExp('\\b' + e + '\\b[ \\t]*[:=#]?[ \\t]*(\\d{1,3})\\b([ \\t]*(?:' +
                            BG_SAYAC_ETIKET + ')\\b)?'));
     if(m && !m[2]) return +m[1];
-    /* 2) ETIKET oncesi sayi (ayni satirda) */
-    m = p.match(new RegExp('(\\d{1,3})[ \\t]*\\b' + e + '\\b'));
+    /* 2) ETIKET oncesi sayi — "5 PAX SEATS" koltuk sayisidir, yolcu degil */
+    m = p.match(new RegExp('(\\d{1,3})[ \\t]*\\b' + e + '\\b(?![ \\t]*(?:SEAT|KOLTUK))'));
     if(m) return +m[1];
     /* 3) Etiket sonrasi sayi, ardinda etiket olsa bile — son care */
     if(m === null){
@@ -12686,6 +12924,34 @@ function bgOperator(p){
   return '';
 }
 
+/* ---------- FATURA ADRESI (DEBTOR) ----------
+   "Invoicing address" / "Bill to" gibi bir baslik gorulurse altindaki
+   ilk anlamli satir firma adidir. Operator ile AYNI OLABILIR ama
+   olmayabilir de — bu yuzden kendiliginden operator yazilmaz, kullaniciya
+   SORULUR.                                                            */
+var BG_FATURA_BASLIK =
+  /\b(INVOICING\s+ADDRESS|INVOICE\s+ADDRESS|INVOICE\s+TO|BILL\s+TO|BILLING\s+TO|BILLING\s+ADDRESS|DEBTOR|FATURA\s+ADRES[IİG]?|FATURA\s+BILGILERI)\b/;
+function bgFaturaFirma(satirlar){
+  for(var i = 0; i < satirlar.length; i++){
+    if(!BG_FATURA_BASLIK.test(satirlar[i])) continue;
+    /* Basligin kendi satirinda ad olabilir: "Bill to: X SRL" */
+    var ayni = satirlar[i].split(/[:\-]\s*/).slice(1).join(' ').trim();
+    if(ayni && ayni.length > 3 && !/^\d/.test(ayni)) return ayni;
+    /* Yoksa sonraki anlamli satir */
+    for(var j = i + 1; j < Math.min(i + 4, satirlar.length); j++){
+      var t = satirlar[j].trim();
+      if(!t) continue;
+      if(/^(VAT|SDI|TEL|PHONE|FAX|E-?MAIL|IBAN|VIA|STREET|ADDRESS)\b/.test(t)) continue;
+      if(/@/.test(t)) continue;
+      if(/^\+?\d/.test(t)) continue;
+      if(t.length < 3) continue;
+      return t;
+    }
+    return '';
+  }
+  return '';
+}
+
 /* ============================================================
    ANA COZUMLEYICI
    ============================================================ */
@@ -12694,9 +12960,12 @@ function ucBelgeCoz(ham){
   var satirlar = p.split(/\r?\n/).map(function(s){ return s.trim(); })
                   .filter(function(s){ return s.length; });
 
+  var faturaFirma = bgFaturaFirma(satirlar);
+
   var ortak = {
     reg      : bgTescil(p),
     operator : bgOperator(p),
+    faturaFirma : faturaFirma,
     ucusNo   : bgUcusNo(p),
     pax      : bgSayi(p, ['PAX','PASSENGERS','PSGR','YOLCU']),
     ekip     : bgSayi(p, ['CREW','CRW','MURETTEBAT','COCKPIT\\+CABIN'])
@@ -12707,10 +12976,16 @@ function ucBelgeCoz(ham){
      tarih bulunan satirdir.                                      */
   var bacaklar = [];
   satirlar.forEach(function(s){
-    var icaolar = bgIcaoTumu(s);
+    var icaolar = bgIcaoTumu(s, ortak.reg);
     if(!icaolar.length) return;
-    var tarih = bgTarih(s);
+    var tarihler = bgTarihTumu(s);
+    var tarih = tarihler[0] || '';
     if(icaolar.length < 2 && !tarih) return;
+
+    /* "I-CABD / SSR22YI / LIEO ..." — ikinci alan cagri isaretidir */
+    var cagri = '';
+    var cg = s.match(/^[A-Z0-9]{1,2}\s*-?\s*[A-Z0-9]{3,5}\s*\/\s*([A-Z0-9]{3,8})\s*\//);
+    if(cg) cagri = cg[1];
 
     var from = icaolar.length >= 2 ? icaolar[0].kod : '';
     var to   = icaolar.length >= 2 ? icaolar[1].kod : icaolar[0].kod;
@@ -12721,7 +12996,10 @@ function ucBelgeCoz(ham){
       if(saatler.length >= 2){ etd = saatler[0].saat; eta = saatler[1].saat; }
       else                   { eta = saatler[0].saat; }
     }
-    bacaklar.push({ ham:s, tarih:tarih, from:from, to:to, kalkis:etd, inis:eta,
+    bacaklar.push({ ham:s, tarih:tarih,
+                    tarihKalkis:(tarihler[0] || ''),
+                    tarihVaris:(tarihler[1] || tarihler[0] || ''),
+                    cagri:cagri, from:from, to:to, kalkis:etd, inis:eta,
                     pax:bgSayi(s,['PAX','YOLCU']), ekip:bgSayi(s,['CREW','CRW']) });
   });
 
@@ -12729,27 +13007,41 @@ function ucBelgeCoz(ham){
   var sonuc = { ortak:ortak, bacak1:null, bacak2:null, bacaklar:bacaklar, meydan:'' };
   bacaklar.forEach(function(b){
     if(bgTrMi(b.to) && !bgTrMi(b.from) && !sonuc.bacak1){
-      sonuc.bacak1 = { tip:'inis', tarih:b.tarih, yer:b.from, meydan:b.to,
-                       karsiSaat:b.kalkis, saat:b.inis, pax:b.pax, ekip:b.ekip };
+      /* Gelis: OM'un tarihi TURK MEYDANINA inis tarihidir */
+      sonuc.bacak1 = { tip:'inis', tarih:(b.tarihVaris || b.tarih), yer:b.from, meydan:b.to,
+                       karsiTarih:(b.tarihKalkis || b.tarih),
+                       karsiSaat:b.kalkis, saat:b.inis, pax:b.pax, ekip:b.ekip,
+                       ucusNo:b.cagri || '' };
       sonuc.meydan = b.to;
     } else if(bgTrMi(b.from) && !bgTrMi(b.to) && !sonuc.bacak2){
-      sonuc.bacak2 = { tip:'kalkis', tarih:b.tarih, yer:b.to, meydan:b.from,
-                       karsiSaat:b.inis, saat:b.kalkis, pax:b.pax, ekip:b.ekip };
+      /* Kalkis: OM'un tarihi TURK MEYDANINDAN kalkis tarihidir */
+      sonuc.bacak2 = { tip:'kalkis', tarih:(b.tarihKalkis || b.tarih), yer:b.to, meydan:b.from,
+                       karsiTarih:(b.tarihVaris || b.tarih),
+                       karsiSaat:b.inis, saat:b.kalkis, pax:b.pax, ekip:b.ekip,
+                       ucusNo:b.cagri || '' };
       if(!sonuc.meydan) sonuc.meydan = b.from;
     }
   });
   /* Her iki bacak da Turk meydani ise (ic hat) sirayla ata */
   if(!sonuc.bacak1 && !sonuc.bacak2 && bacaklar.length){
     var b0 = bacaklar[0];
-    sonuc.bacak1 = { tip:'inis', tarih:b0.tarih, yer:b0.from, meydan:b0.to,
-                     karsiSaat:b0.kalkis, saat:b0.inis, pax:b0.pax, ekip:b0.ekip };
+    sonuc.bacak1 = { tip:'inis', tarih:(b0.tarihVaris || b0.tarih), yer:b0.from, meydan:b0.to,
+                     karsiTarih:(b0.tarihKalkis || b0.tarih),
+                     karsiSaat:b0.kalkis, saat:b0.inis, pax:b0.pax, ekip:b0.ekip,
+                     ucusNo:b0.cagri || '' };
     sonuc.meydan = b0.to;
     if(bacaklar[1]){
       var b1 = bacaklar[1];
-      sonuc.bacak2 = { tip:'kalkis', tarih:b1.tarih, yer:b1.to, meydan:b1.from,
-                       karsiSaat:b1.inis, saat:b1.kalkis, pax:b1.pax, ekip:b1.ekip };
+      sonuc.bacak2 = { tip:'kalkis', tarih:(b1.tarihKalkis || b1.tarih), yer:b1.to, meydan:b1.from,
+                       karsiTarih:(b1.tarihVaris || b1.tarih),
+                       karsiSaat:b1.inis, saat:b1.kalkis, pax:b1.pax, ekip:b1.ekip,
+                       ucusNo:b1.cagri || '' };
     }
   }
+  /* Etiketli ucus numarasi yoksa bacaklarin cagri isaretinden al */
+  if(!ortak.ucusNo)
+    ortak.ucusNo = (sonuc.bacak1 && sonuc.bacak1.ucusNo) ||
+                   (sonuc.bacak2 && sonuc.bacak2.ucusNo) || '';
   return sonuc;
 }
 
@@ -12897,11 +13189,62 @@ function bgCozVeGoster(){
          sat(x[3], b.karsiSaat) + sat(x[4], b.saat) + '</table></div>';
   });
   h += '</div>';
+  /* Fatura adresi bulunduysa SOR — debtor ile operator ayni olmayabilir */
+  if(r.ortak.faturaFirma){
+    var bilinen = (typeof firmaBilinenYazim === 'function')
+                    ? firmaBilinenYazim(r.ortak.faturaFirma) : r.ortak.faturaFirma;
+    var uyarli = (bilinen && bilinen !== r.ortak.faturaFirma);
+    h += '<div style="margin-top:11px;padding:9px 11px;border-radius:6px;' +
+         'background:rgba(255,159,10,.10);border-left:3px solid var(--warning);font-size:0.8rem;">' +
+         '<b>Fatura adresi bulundu:</b> ' + tkEsc(r.ortak.faturaFirma) +
+         (uyarli ? '<br><span style="color:var(--muted);">Kayıtlarında bu firma şöyle yazılı: <b>' +
+                   tkEsc(bilinen) + '</b></span>' : '') +
+         '<br><span style="color:var(--muted);">Operatör ile aynı firma mı? ' +
+         (r.ortak.operator ? 'Operatör olarak <b>' + tkEsc(r.ortak.operator) +
+                             '</b> okundu.' : 'Operatör okunamadı.') + '</span>' +
+         '<div style="margin-top:7px;display:flex;gap:7px;flex-wrap:wrap;">' +
+         '<button class="btn btn-outline" style="font-size:0.75rem;padding:3px 9px;" ' +
+         'onclick="bgFaturaOperator(true)">Aynı — operatör olarak kullan</button>' +
+         '<button class="btn btn-outline" style="font-size:0.75rem;padding:3px 9px;" ' +
+         'onclick="bgFaturaOperator(false)">Farklı — dokunma</button></div></div>';
+  }
+
   h += '<div style="margin-top:10px;font-size:0.76rem;color:var(--muted);">' +
        '<b>' + bulundu + '</b> alan bulundu. Boş kalanları formda elle doldurursun. ' +
        'Aktarma formdaki dolu alanların üzerine yazar.</div>';
   el.innerHTML = h;
   btn.disabled = !bulundu;
+}
+
+/* Fatura adresindeki firma operator mu — kullanici karar verir */
+function bgFaturaOperator(ayniMi){
+  if(!BG_SONUC || !BG_SONUC.ortak) return;
+  if(ayniMi){
+    var ad = BG_SONUC.ortak.faturaFirma || '';
+    /* Bu firma daha once baska yazimla kaydedilmisse O yazim kullanilir —
+       CL'de ayni firma iki ayri isimle gorunmesin.                      */
+    if(typeof firmaBilinenYazim === 'function') ad = firmaBilinenYazim(ad) || ad;
+    BG_SONUC.ortak.operator = ad;
+    if(typeof toast === 'function') toast('Operatör: ' + ad, 'ok');
+  } else {
+    BG_SONUC.ortak.faturaFirma = '';
+    if(typeof toast === 'function') toast('Fatura adresi operatör olarak kullanılmayacak.', 'ok');
+  }
+  bgCozVeGosterKoru();
+}
+/* Yeniden cizer ama kullanicinin verdigi karari korur */
+function bgCozVeGosterKoru(){
+  var saklanan = BG_SONUC;
+  bgCozVeGoster();
+  if(saklanan && BG_SONUC){
+    BG_SONUC.ortak.operator    = saklanan.ortak.operator;
+    BG_SONUC.ortak.faturaFirma = saklanan.ortak.faturaFirma;
+  }
+  /* Operator alanini guncelle */
+  var el = document.getElementById('bg-sonuc');
+  if(el && BG_SONUC && BG_SONUC.ortak.operator){
+    /* basit: ozet tablosunu tazelemek yerine kullaniciya toast verildi */
+  }
 }
 
 /* ---- Forma aktar ---- */
@@ -12931,11 +13274,16 @@ function bgFormaAktar(){
   if(!r) return;
   var o = r.ortak;
 
+  /* Firma adi daha once baska yazimla kayitliysa O yazim kullanilir */
+  var opAd = o.operator;
+  if(opAd && typeof firmaBilinenYazim === 'function') opAd = firmaBilinenYazim(opAd) || opAd;
   ['u','u2'].forEach(function(on){
     bgYaz(on + '-reg', o.reg);
-    bgYaz(on + '-operator', o.operator);
-    bgYaz(on + '-no', o.ucusNo);
+    bgYaz(on + '-operator', opAd);
   });
+  /* Ucus numarasi bacak basina degisebilir (SSR22YI / SSR22IB) */
+  bgYaz('u-no',  (r.bacak1 && r.bacak1.ucusNo) || o.ucusNo);
+  bgYaz('u2-no', (r.bacak2 && r.bacak2.ucusNo) || o.ucusNo);
 
   if(r.bacak1){
     var b = r.bacak1;
@@ -21100,7 +21448,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.30.0';
+const APP_SURUM = '9.32.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;

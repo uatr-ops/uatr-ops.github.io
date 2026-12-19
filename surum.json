@@ -1,12 +1,12 @@
 {
-  "surum": "9.30.0",
+  "surum": "9.32.0",
   "tarih": "19.12.2026",
   "degisiklikler": [
-    "DÜZELTME: Eksik kayıtları yazmadan önce OM'un boş alanları ORİJİNAL FW'den tamamlanıyor — Requested By, karşı uç saatleri (STDz / STAz), tescil, uçuş no, meydanlar, PAX ve ekip",
-    "Yalnızca BOŞ alan doldurluyor. OM'da dolu olan hiçbir alanın üzerine yazılmıyor; elle girilmiş bilgi korunuyor",
-    "Onay penceresi kaç kaydın tamamlandığını ve hangi alanların dolduğunu yazıyor",
-    "DÜZELTME: Önizlemedeki satır numaraları artık birikimli kaymayı gösteriyor. Önceden her kayıt aynı satırı (1356) gösteriyordu; gerçekte her yazma altındakileri iki satır aşağı kaydırıyor",
-    "Yazılamayan kayıtlar artık SEBEBE göre gruplanıyor. Önceden sadece numaralar listeleniyordu; şimdi hangi eksiklik yüzünden atlandıkları görünüyor",
-    "Tescili orijinal FW'den tamamlanan kayıtların bir kısmı artık yazılabilir duruma geliyor"
+    "DÜZELTME: 'Bacak bilgisi çözülemedi' — overflight kayıtlarının tipi 'oflt', omfwKayitKur ise yalnız inis/kalkis arıyordu. Üstelik overflight işareti sadece CHECKLIST'ten okunuyordu ama overflight'lar CHECKLIST'te tutulmuyor. Artık kaydın kendi işaretine bakılıyor",
+    "DÜZELTME: Orijinal FW'den tamamlama overflight'ta yer tutucu A satırını okuyordu. Overflight'ta A ve B yalnız yer tutucudur ('*' ve 'P'), gerçek bilgi P satırındadır — artık dolu satır seçiliyor",
+    "YENİ: '🔬 İncele' — bir UATR'nin orijinal FW'de ne tuttuğunu (A, B ve P satırı, her alan ayrı) ve OM'de ne olduğunu yan yana gösteriyor. Hiçbir şey yazmıyor",
+    "YENİ: Firma adı denkliği. 'Sardinian Sky Services', 'srl', 'SRL', 'S.R.L', 'S.R.L.', 'Srl.' — hepsi aynı firma sayılıyor. Noktalama ve şirket türü ekleri atılarak karşılaştırılıyor; gösterilen ad değiştirilmiyor",
+    "Belgeden okunan operatör adı, kayıtlarda başka yazımla varsa O yazımla forma giriyor — CHECKLIST'te aynı firma iki ayrı isimle görünmesin",
+    "YENİ: 'Invoicing address', 'Bill to', 'Billing to', 'Debtor', 'Fatura adresi' başlıkları okunuyor ve 'operatör ile aynı firma mı?' diye soruluyor. Aynı denirse operatör olarak kullanılıyor, kendiliğinden yazılmıyor"
   ]
 }
