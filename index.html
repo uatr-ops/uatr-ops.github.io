@@ -10620,7 +10620,7 @@ var FUEL_DURUMLAR = [
   { kod:'konfirmeYok',    ad:'Konfirme yok',              renk:'#f97316', yazi:'#2b0d02' },
   { kod:'konfirmeYokYaz', ad:'Konfirme yok · yazdırıldı', renk:'#eab308', yazi:'#2b1a00', saat:true },
   { kod:'konfirme',       ad:'Konfirme',                  renk:'#16a34a', yazi:'#f0fdf4' },
-  { kod:'yazdirildi',     ad:'Yakıt yazdırıldı',          renk:'#16a34a', yazi:'#f0fdf4', saat:true }
+  { kod:'yazdirildi',     ad:'Konfirme · yakıt yazdırıldı', renk:'#16a34a', yazi:'#f0fdf4', saat:true }
 ];
 function fuelDurum(kod){
   for(var i = 0; i < FUEL_DURUMLAR.length; i++)
@@ -10638,7 +10638,7 @@ function fuelMetin(kod, saat){
     case 'konfirmeYok':    return 'KONFIRME YOK';
     case 'konfirmeYokYaz': return 'KONFIRME YOK AMA ' + (sa ? '[' + sa + '] ' : '') + 'YAKIT YAZDIRILDI';
     case 'konfirme':       return 'KONFIRME';
-    case 'yazdirildi':     return (sa ? '[' + sa + '] ' : '') + 'YAKIT YAZDIRILDI';
+    case 'yazdirildi':     return 'YAKIT KONFIRME ' + (sa ? '[' + sa + '] ' : '') + 'YAZDIRILDI';
     default:               return '';
   }
 }
@@ -15879,9 +15879,44 @@ function tkElleRenk(alan){
   return r ? { bg:r.bg, fg:r.fg } : null;
 }
 
+/* FUEL hucre rengi — kendi durum takimindan gelir.
+   Genel mantik 'geldi'yi yesil sayiyordu; yakitta GELDI sari olmali.  */
+function fuelRenk(alan){
+  var SIRA = ['istendi','konfirmeYok','geldi','konfirmeYokYaz','konfirme','yazdirildi'];
+  var RENK = {
+    istendi:        { bg:'rgba(249,115,22,.20)', fg:'#fdba74' },
+    konfirmeYok:    { bg:'rgba(249,115,22,.20)', fg:'#fdba74' },
+    geldi:          { bg:'rgba(234,179,8,.20)',  fg:'#fde047' },
+    konfirmeYokYaz: { bg:'rgba(234,179,8,.20)',  fg:'#fde047' },
+    konfirme:       { bg:'rgba(22,163,74,.18)',  fg:'#86efac' },
+    yazdirildi:     { bg:'rgba(22,163,74,.18)',  fg:'#86efac' }
+  };
+  /* En "geride" olan kalem hucrenin rengini belirler — bir kalem hala
+     istendi ise hucre yesil gorunmemeli.                              */
+  var enGeri = -1;
+  (alan && alan.items || []).forEach(function(it){
+    var i = SIRA.indexOf(it && it.durum);
+    if(i >= 0 && (enGeri < 0 || i < enGeri)) enGeri = i;
+  });
+  if(enGeri < 0) return { bg:'transparent', fg:'var(--muted)' };
+  return RENK[SIRA[enGeri]];
+}
+
+/* HOTEL: icine bir sey yazildiysa LILA */
+function hotelRenk(alan){
+  var doluMu = !!String((alan && alan.not) || '').trim() ||
+               (alan && alan.items || []).some(function(it){
+                 return it && it.durum && it.durum !== 'yok';
+               });
+  return doluMu ? { bg:'rgba(168,85,247,.20)', fg:'#d8b4fe' }
+                : { bg:'transparent', fg:'var(--muted)' };
+}
+
 function tkHucreRenk(alan, kod){
   var elleR = tkElleRenk(alan);
   if(elleR) return elleR;
+  if(kod === 'fuel')  return fuelRenk(alan);
+  if(kod === 'hotel') return hotelRenk(alan);
   var a0 = kod ? tkAlanBul(kod) : null;
   if(kod === 'acdocs' && alan && alan._uatr){
     var ynR = acYenilemeOzeti(alan._uatr, alan);
@@ -15993,12 +16028,46 @@ function tkModalAc(uatr, alanKod){
   document.getElementById('tk-modal-not').oninput = tkModalOzetGuncelle;
 }
 
+/* ===== SERBEST SAAT GIRISI =====
+   24 saat esasina gore okur. Kullanicinin yazdigi her bicimi anlar:
+     1045 · 10:45 · 10.45 · 10,45   -> 10:45
+     13   · 13:00                   -> 13:00
+     191                            -> 19:10   (1:91 gecersiz oldugu icin)
+     930                            -> 09:30   (9:30 gecerli)
+   AM/PM kullanilmaz; tarayicinin saat kutusu yerine duz metin kutusu
+   oldugu icin kes-kopyala-yapistir da calisir.                       */
+function omSaatCoz(metin){
+  var t = String(metin == null ? '' : metin).trim();
+  if(!t) return '';
+  function yap(sa, dk){
+    if(!(sa >= 0 && sa <= 23 && dk >= 0 && dk <= 59)) return null;
+    return ('0' + sa).slice(-2) + ':' + ('0' + dk).slice(-2);
+  }
+  var m = t.match(/^(\d{1,2})\s*[:.,\-]\s*(\d{1,2})$/);
+  if(m) return yap(+m[1], +m[2]) || '';
+
+  var r = t.replace(/\D/g, '');
+  if(!r) return '';
+  if(r.length === 1) return yap(+r, 0) || '';
+  if(r.length === 2) return yap(+r, 0) || '';
+  if(r.length === 3){
+    /* Once H MM (930 -> 09:30); dakika gecersizse HH M (191 -> 19:10) */
+    var a1 = yap(+r[0], +r.slice(1));
+    if(a1) return a1;
+    var a2 = yap(+r.slice(0, 2), (+r[2]) * 10);
+    return a2 || '';
+  }
+  if(r.length >= 4) return yap(+r.slice(0, 2), +r.slice(2, 4)) || '';
+  return '';
+}
+
 /* Yakit yazdirma saatini kaleme yazar */
 function tkFuelSaat(idx, deger){
   var k = tkKayitAl(_tkAcik.uatr);
   var alan = k.alanlar[_tkAcik.alanKod];
   if(!alan || !alan.items[idx]) return;
-  alan.items[idx].saat = String(deger || '').trim();
+  /* Serbest yazim kabul edilir, 24 saatlik bicime cevrilir */
+  alan.items[idx].saat = omSaatCoz(deger);
   tkModalItemleriCiz();
   tkModalOzetGuncelle();
 }
@@ -16072,10 +16141,13 @@ function tkModalItemleriCiz(){
     });
     /* Saat isteyen durumlarda yaninda kucuk bir saat kutusu cikar */
     if(_tkAcik.alanKod === 'fuel' && typeof fuelSaatli === 'function' && fuelSaatli(it.durum)){
-      h += '<input type="time" value="'+tkEsc(it.saat||'')+'" '+
-           'onchange="tkFuelSaat('+idx+',this.value)" '+
-           'title="Yakıt yazdırma saati" '+
-           'style="margin-left:6px;padding:3px 6px;border-radius:5px;'+
+      h += '<input type="text" value="'+tkEsc(it.saat||'')+'" '+
+           'inputmode="numeric" maxlength="5" placeholder="SS:DD" '+
+           'onblur="tkFuelSaat('+idx+',this.value)" '+
+           'onkeydown="if(event.key===\'Enter\'){event.preventDefault();this.blur();}" '+
+           'title="Yakıt yazdırma saati — 1045, 13, 191 gibi yazabilirsin" '+
+           'style="margin-left:6px;width:62px;padding:3px 6px;border-radius:5px;'+
+           'text-align:center;letter-spacing:.5px;'+
            'border:1px solid var(--border);background:var(--surface2);'+
            'color:var(--text);font-size:0.75rem;">';
     }
@@ -19947,7 +20019,10 @@ function tkRender(sadeceGovde){
           hucreIpucu = (typeof trIpucu === 'function') ? trIpucu(alan) : '';
         } else if(s.kod === 'permi' && !bilgiKaydi){
           var kr = pmPermiHucresi(u, alan);
-          ozet = kr.yazi; renk = kr.renk;
+          ozet = kr.yazi;
+          /* Elle secilen renk KORUNUR. Eskiden kosulsuz eziliyordu ve
+             PERMISSION hucresinde renk secmek hicbir ise yaramiyordu. */
+          renk = tkElleRenk(alan) || kr.renk;
           hucreIpucu = kr.ipucu || '';      /* uzerine gelince gerekce gorunur */
         }
         /* Bilgi (I) kaydinda uçak evrakı takibi yapilmaz: bu iki sutun
@@ -21657,7 +21732,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.39.0';
+const APP_SURUM = '9.40.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;

@@ -1,11 +1,12 @@
 {
-  "surum": "9.39.0",
+  "surum": "9.40.0",
   "tarih": "20.12.2026",
   "degisiklikler": [
-    "TRANSFER hücresi artık HER ZAMAN EKİP mi PAX mı olduğunu yazıyor. Önceden yalnız iki bölüm birden açıkken yazıyordu, tek bölümde transferin kim için olduğu görünmüyordu",
-    "TRANSFER hücresinde not (otel adı, açıklama) artık SONA geliyor: 'EKIP – TRAVIS – TALEP MAILI ATILDI – ROX HOTEL'. Önceden başa geliyordu ve önce otel, sonra firma okunuyordu",
-    "FUEL kendi durum takımına kavuştu: İstendi (turuncu) · Geldi (sarı) · Konfirme yok (turuncu) · Konfirme yok ama yazdırıldı (sarı) · Konfirme (yeşil) · Yakıt yazdırıldı (yeşil)",
-    "Yazdırma durumlarında yanında saat kutusu çıkıyor; hücrede '[14:30] YAKIT YAZDIRILDI' ve 'KONFIRME YOK AMA [14:30] YAKIT YAZDIRILDI' şeklinde görünüyor",
-    "FUEL hücresi artık evrak durumlarını (Başvuruldu/Onaylandı) göstermiyor — yakıt süreci evrak süreci değil"
+    "DÜZELTME: FUEL hücresi kendi renklerini kullanıyor. GELDİ artık sarı — genel mantık onu 'geldi' sayıp yeşile çekiyordu. İstendi ve Konfirme yok turuncu, Konfirme ve yazdırıldı yeşil",
+    "FUEL hücresinde en geride olan kalem rengi belirliyor; bir kalem hâlâ istendi ise hücre yeşil görünmüyor",
+    "DÜZELTME: PERMISSION hücresinde elle seçilen renk koşulsuz eziliyordu — orada renk seçmek hiçbir işe yaramıyordu. Artık korunuyor",
+    "HOTEL hücresi dolu olduğunda lila renkte",
+    "Saat girişi artık serbest: 1045 · 10:45 · 10.45 · 13 · 191 · 930 hepsi anlaşılıyor (sırasıyla 10:45, 10:45, 10:45, 13:00, 19:10, 09:30). 24 saat esası, AM/PM yok; düz metin kutusu olduğu için kes-kopyala-yapıştır çalışıyor",
+    "Son FUEL durumunun adı 'Konfirme · yakıt yazdırıldı' oldu, hücrede 'YAKIT KONFIRME [14:30] YAZDIRILDI' yazıyor"
   ]
 }
