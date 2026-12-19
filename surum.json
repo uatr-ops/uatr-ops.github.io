@@ -1,11 +1,14 @@
 {
-  "surum": "9.35.0",
+  "surum": "9.36.0",
   "tarih": "19.12.2026",
   "degisiklikler": [
-    "DÜZELTME: Orijinal FW'den tamamlama hiçbir alanı doldurmuyordu. Sebep: fwOku_ satırları kayit içinde döndürüyor ({ok, uatr, dosya, bulundu, kayit:{a,b,p}}) ama kod doğrudan f.a / f.b / f.p okuyordu — hepsi undefined geliyor, okuma başarılı görünüyor, hiçbir şey dolmuyordu",
-    "Aynı hata 🔬 İncele ekranında da vardı, orada da düzeltildi",
-    "Tamamlama raporu artık üç durumu ayırıyor: dolduruldu · okundu ama doldurulacak boş alan çıkmadı · orijinal FW'de bulunamadı",
-    "İncele ekranı, UATR orijinal FW'de yoksa bunu açıkça yazıyor",
-    "Test düzeltildi: önceki test fwOku_'nun gerçek cevap biçimi yerine hatalı varsayımı taklit ediyordu, bu yüzden çalışmayan kodu geçirmişti. Artık gerçek biçime birebir uyuyor"
+    "Günü geçmiş uçuşlar artık uyarı üretmiyor — yapılacak bir şey kalmamış uçuş için uyarı anlamsızdı",
+    "Overflight uçuşlar personel uyarısı üretmiyor; overflight'a personel atanmaz",
+    "İptal edilmiş uçuşlar da uyarı üretmiyor",
+    "UÇUŞLAR tablosunda ATANAN sütunu overflight için gri 'OVERFLIGHT' yazıyor, kırmızı 'Atanmadı' değil",
+    "Aktarma önizlemesinin ÜST satırına 'Onayla ve Ekle' ve 'İptal' düğmeleri eklendi — listeyi sonuna kadar indirmeye gerek yok, alttaki düğmeler de duruyor",
+    "YANILTICI METİN DÜZELTİLDİ: 'iptal kaydı silindi' deniyordu ama hiçbir kayıt silinmiyor. Artık 'uçuş CNX olarak işaretlendi' yazıyor",
+    "YANILTICI METİN DÜZELTİLDİ: 'üst uçuş CHECKLIST'e yazıldı' deniyordu ama overflight CHECKLIST'e yazılmıyor, ayrı listede tutuluyor. Artık 'overflight kaydedildi' yazıyor",
+    "Aktarma öncesi mesaj da düzeltildi: 'iptal kaydı tespit edildi, onayda silinecek' yerine 'iptal edilmiş uçuş bulundu — CNX olarak işaretlenecek'"
   ]
 }

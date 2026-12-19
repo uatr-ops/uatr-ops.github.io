@@ -6753,7 +6753,9 @@ function renderUcakTable(){
       <td style="font-family:'Noto Sans Mono',monospace;font-size:0.88rem;font-weight:700">${u.saat==='TBA'||!u.saat?'<span style="background:rgba(255,184,0,0.2);color:var(--warning);border-radius:4px;padding:1px 6px;font-size:0.78rem;font-weight:700;">TBA</span>':u.saat}</td>
       <td style="font-family:'Noto Sans Mono',monospace;font-size:0.88rem;font-weight:700;color:var(--accent)">${bas<0?'—':m2s(bas)+'–'+m2s(bit)}</td>
       <td style="font-size:0.88rem;font-weight:700">${(()=>{const px=u.pax!=null?'👤'+u.pax:'TBA';const ek=u.ekip!=null?'✈'+u.ekip:'TBA';return px+' / '+ek;})()} </td>
-      <td>${u._ltfmTamponIhlali?`<span style="color:var(--danger)">⚠️ Atanmamış <small style="color:var(--warning)">(LTFM tamponu)</small></span>`:(atananAdlar(u).length?atananAdlar(u).join(' + '):'<span style="color:var(--danger)">⚠️ Atanmadı</span>')} ${conflictBadge}${u._koordine?'<span style="font-size:0.70rem;background:rgba(0,198,255,0.15);color:var(--accent);border:1px solid rgba(0,198,255,0.3);border-radius:4px;padding:1px 6px;margin-left:4px;">🔗 KRD</span>':''}</td>
+      <td>${u._overflight
+            ? '<span style="color:var(--muted);font-size:0.78rem;letter-spacing:.3px;">OVERFLIGHT</span>'
+            : (u._ltfmTamponIhlali?`<span style="color:var(--danger)">⚠️ Atanmamış <small style="color:var(--warning)">(LTFM tamponu)</small></span>`:(atananAdlar(u).length?atananAdlar(u).join(' + '):'<span style="color:var(--danger)">⚠️ Atanmadı</span>'))} ${conflictBadge}${u._koordine?'<span style="font-size:0.70rem;background:rgba(0,198,255,0.15);color:var(--accent);border:1px solid rgba(0,198,255,0.3);border-radius:4px;padding:1px 6px;margin-left:4px;">🔗 KRD</span>':''}</td>
       <td style="color:var(--fg);font-size:0.80rem">${u.not||'-'}</td>
       <td style="white-space:nowrap"><button class="btn btn-edit btn-sm" onclick="openUcakEdit('${u.id}')">✏️ Düzenle</button> <button class="btn btn-outline btn-sm" title="Personeli yeniden ata" onclick="ucakYenile('${u.id}')">🔄</button>${(u.uatr&&u.havalimanıICAO==='LTBA')?` <button class="btn btn-outline btn-sm" title="DHMİ LTBA Bilgi Formu" onclick="dhmiAc('${u.uatr}')">📄</button>`:''} <button class="btn btn-danger btn-sm" onclick="ucakDirektSil('${u.id}')">🗑️ Sil</button></td>
     </tr>`;
@@ -6839,7 +6841,12 @@ function renderUcusUyarilar(listParam){
   const bugunFlt=todayStr();
   const sonDsFlt=dateAddDays(bugunFlt, _UYARI_FILTRELER[_uyariFiltrIdx].gun);
   const list=(listParam||U).filter(u=>{
+    /* Overflight'a personel atanmaz, vardiya gerekmez — uyari uretmez.
+       Iptal edilen ucus de uyari uretmez.                            */
+    if(u._overflight) return false;
+    if(u._iptal) return false;
     if(!u.tarih||u.tarih==='TBA') return true;
+    /* GUNU GECMIS ucus uyari uretmez — yapilacak bir sey kalmamistir */
     return u.tarih>=bugunFlt&&u.tarih<=sonDsFlt;
   });
   const uyarilar=[];
@@ -8847,7 +8854,9 @@ function gsSyncBaslat(){
       _gsOnizlemeListe=ucuslar; // gsUygula için hepsini tut (iptal olanlar silinecek)
       gsOnizlemeGoster(normalUcuslar);
       let msg=`✅ ${normalUcuslar.length} uçuş okundu. Kontrol edip onaylayın.`;
-      if(iptalSayisi>0) msg+=` (${iptalSayisi} iptal kaydı tespit edildi, onayda silinecek)`;
+      /* Bu kayitlar SILINMEZ — OM'de CNX olarak isaretlenir ve durur.
+         Eski metin "silinecek" diyordu, dogru degildi.               */
+      if(iptalSayisi>0) msg+=` (${iptalSayisi} iptal edilmiş uçuş bulundu — CNX olarak işaretlenecek)`;
       if(_fwOkumaKaynagi) msg+=`  ·  kaynak: ${_fwOkumaKaynagi}`;
       durum.textContent=msg;
       durum.style.color='var(--success)';
@@ -9344,6 +9353,11 @@ function gsOnizlemeGoster(liste){
       <span style="color:#4ade80;font-weight:700;">${say.yeni} yeni eklenecek</span>
       <span style="color:#fbbf24;font-weight:700;">${say.degisti} güncellenecek</span>
       <span style="color:var(--muted);">${say.ayni} uçuşta değişiklik yok — dokunulmayacak</span>
+      <span style="flex:1;"></span>
+      <button class="btn btn-primary" onclick="gsOnaylaVeEkle()"
+              style="font-size:0.76rem;padding:4px 12px;white-space:nowrap;">✅ Onayla ve Ekle</button>
+      <button class="btn btn-outline" onclick="gsIptal()"
+              style="font-size:0.76rem;padding:4px 10px;white-space:nowrap;">İptal</button>
     </div>`;
   el.innerHTML=ozet+liste.map((u,i)=>`
     <div style="display:flex;align-items:center;gap:6px;padding:4px 8px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;margin-bottom:3px;font-size:0.78rem;${durumlar[i]==='ayni'?'opacity:0.55;':''}">
@@ -9386,8 +9400,11 @@ function gsOnaylaVeEkle(){
   var _par = [];
   if(_ozetYeni)   _par.push(_ozetYeni + ' yeni uçuş eklendi');
   if(_ozetGuncel) _par.push(_ozetGuncel + ' uçuş güncellendi');
-  if(_ozetUst)    _par.push(_ozetUst + ' üst uçuş CHECKLIST\'e yazıldı');
-  if(iptalUcuslar.length) _par.push(iptalUcuslar.length + ' iptal kaydı silindi');
+  /* Overflight CHECKLIST'e YAZILMAZ, ayri listede tutulur.
+     Iptal kaydi SILINMEZ, CNX olarak isaretlenir. Iki metin de
+     eski davranistan kalmaydi ve yanlis anlasiliyordu.            */
+  if(_ozetUst)    _par.push(_ozetUst + ' overflight kaydedildi');
+  if(iptalUcuslar.length) _par.push(iptalUcuslar.length + ' uçuş CNX olarak işaretlendi');
   toast(_par.length ? ('✅ ' + _par.join(' · ')) : 'Değişiklik yok — hiçbir uçuşa dokunulmadı',
         _par.length ? 'success' : 'warning', 7000);
 }
@@ -21489,7 +21506,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.35.0';
+const APP_SURUM = '9.36.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
