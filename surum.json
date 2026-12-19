@@ -1,13 +1,13 @@
 {
-  "surum": "9.27.0",
+  "surum": "9.28.0",
   "tarih": "19.12.2026",
   "degisiklikler": [
-    "A/C DOCS artık PERMISSION'ın özetini kopyalamıyor. Firma, kuyruk ve sigorta onay süreci yalnızca PERMISSION'da izleniyor; A/C DOCS sadece evrakları anlatıyor",
-    "A/C DOCS hücre özeti yeniden yazıldı: evrakların çoğu geldiyse EKSİK olanlar, azı geldiyse yalnızca GELENLER yazılıyor. İki kalem 'A VE B', fazlası 'A, B, C' biçiminde. Hepsi geldiyse yine OK",
-    "DÜZELTME: Uçağın operatörü değişmişse eski firmanın onayı artık geçerli sayılmıyor. PERMISSION 'OPERATOR DEGISMIS: UCAK KAYDINDA <eski>, UCUSTA <yeni>' diyor ve zincir kırmızıda duruyor",
-    "VH (Avustralya) tescil: CAAINQ kaldırıldı. CASA ARC düzenlemiyor, CoA süreli değil — ARC yerine son bakım kaydı (Maintenance Logbook) isteniyor",
-    "VH tescil: GAAC (General Aviation Approval / Private Flight Ops Approval) listeden çıkarıldı, Avustralya'da böyle bir onay yok",
-    "VH tescil için evrak listesinin üstünde kural notu: Maintenance Logbook + AC 21-02 belgesi yüklenir ve kuyruk başvurusu açıklamasına 'ARC düzenlenmediği bilgisi AC 21-02 v2.1 (Mayıs 2020) sayfa 20, bölüm 10'da yer almaktadır' notu yazılır",
-    "Diğer ülkelerin ARC kuralları değişmedi — Kanada ve Meksika hâlâ CAA sorgusu istiyor"
+    "YENİ: 'BELGEDEN OKU' — uçuş talebi sekmelerinin yanında. E-posta gövdesi, mesaj, PDF ya da ekran görüntüsünden uçuş bilgilerini okuyup forma aktarıyor",
+    "Yapıştırma (Ctrl+V), dosya sürükleme ve dosya seçme destekleniyor. Ekran görüntüsü yazı tanıma (OCR) ile, PDF metin katmanından okunuyor; metni olmayan PDF otomatik olarak OCR'a düşüyor",
+    "Tamamı tarayıcı içinde çalışıyor — hiçbir veri dışarı gitmiyor, ücretli servis kullanılmıyor. OCR ve PDF kütüphaneleri yalnızca bu özellik kullanıldığında indiriliyor, normal açılış yavaşlamıyor",
+    "Aktarmadan önce önizleme: hangi alan bulundu, hangisi bulunamadı tek tek gösteriliyor. Bulunamayan alan BOŞ bırakılıyor, tahmin edilmiyor",
+    "Aktarılan alanların hepsi elle değiştirilebilir durumda kalıyor",
+    "Tanıdığı biçimler: 19DEC26 / 19.12.2026 / 2026-12-19 tarihler; 1030Z / 10:30 / 1030 saatler; ETA, ETD, STA, STD etiketleri; LOWW/LTBA, LOWW-LTBA, LOWW > LTBA rotalar; 9H-GKM, N421AL, VH-AVL tesciller; 'PAX 4 CREW 3' ve 'PAX: 4' sayımlar",
+    "Yanlış okumaya karşı korumalar: 'Best regards' içindeki REG tescil sanılmıyor, yıl saat sanılmıyor, NOTE/CREW gibi dört harfli kelimeler ICAO kodu sanılmıyor, '4 PAX 3 CREW' doğru ayrıştırılıyor"
   ]
 }
