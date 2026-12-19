@@ -1,9 +1,11 @@
 {
-  "surum": "9.38.0",
+  "surum": "9.39.0",
   "tarih": "20.12.2026",
   "degisiklikler": [
-    "DÜZELTME: Saat başı otomatik senkronizasyon artık soru sormuyor ve elle yapılmış atamaları ASLA bozmuyor. Önceden bir pencere açıp soruyordu; sen başında olmadığın için cevapsız kalıyor ve manuel atamalar siliniyordu — günler sonra fark ediliyordu",
-    "YENİ KURAL: Aynı gün iki farklı şehir olmaz. Koordine edilmemiş bir uçuşta memur fiilen oradadır; aynı gün başka bir meydandaki uçuşa atanamıyor. Koordine seçiliyse engel yok",
-    "Elle atanan uçuş otomatik atamada hiç ele alınmıyor — bu davranış korundu ve testle kilitlendi"
+    "TRANSFER hücresi artık HER ZAMAN EKİP mi PAX mı olduğunu yazıyor. Önceden yalnız iki bölüm birden açıkken yazıyordu, tek bölümde transferin kim için olduğu görünmüyordu",
+    "TRANSFER hücresinde not (otel adı, açıklama) artık SONA geliyor: 'EKIP – TRAVIS – TALEP MAILI ATILDI – ROX HOTEL'. Önceden başa geliyordu ve önce otel, sonra firma okunuyordu",
+    "FUEL kendi durum takımına kavuştu: İstendi (turuncu) · Geldi (sarı) · Konfirme yok (turuncu) · Konfirme yok ama yazdırıldı (sarı) · Konfirme (yeşil) · Yakıt yazdırıldı (yeşil)",
+    "Yazdırma durumlarında yanında saat kutusu çıkıyor; hücrede '[14:30] YAKIT YAZDIRILDI' ve 'KONFIRME YOK AMA [14:30] YAKIT YAZDIRILDI' şeklinde görünüyor",
+    "FUEL hücresi artık evrak durumlarını (Başvuruldu/Onaylandı) göstermiyor — yakıt süreci evrak süreci değil"
   ]
 }

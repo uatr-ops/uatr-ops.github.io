@@ -10608,7 +10608,43 @@ var TK_DURUMLAR = [
      PERMISSION -> evragin SHGM otomasyonuna yuklenmesi ve onaylanmasi
    Bu yuzden A/C DOCS'ta BASVURULDU/ONAYLANDI, PERMISSION'da
    ISTENDI/GELDI gosterilmez.                                        */
+/* ===== FUEL KENDI DURUM TAKIMI =====
+   Yakit surecinin asamalari evrak surecine benzemiyor: konfirme
+   gelmeden de yakit yazdirilabiliyor. Yazdirma saati durumla birlikte
+   tutulur ve hucrede "[14:30] YAKIT YAZDIRILDI" diye gosterilir.
+   Renk mantigi: turuncu = beklemede · sari = kismen · yesil = tamam. */
+var FUEL_DURUMLAR = [
+  { kod:'yok',            ad:'—',                         renk:'var(--muted)', yazi:'var(--muted)' },
+  { kod:'istendi',        ad:'İstendi',                   renk:'#f97316', yazi:'#2b0d02' },
+  { kod:'geldi',          ad:'Geldi',                     renk:'#eab308', yazi:'#2b1a00' },
+  { kod:'konfirmeYok',    ad:'Konfirme yok',              renk:'#f97316', yazi:'#2b0d02' },
+  { kod:'konfirmeYokYaz', ad:'Konfirme yok · yazdırıldı', renk:'#eab308', yazi:'#2b1a00', saat:true },
+  { kod:'konfirme',       ad:'Konfirme',                  renk:'#16a34a', yazi:'#f0fdf4' },
+  { kod:'yazdirildi',     ad:'Yakıt yazdırıldı',          renk:'#16a34a', yazi:'#f0fdf4', saat:true }
+];
+function fuelDurum(kod){
+  for(var i = 0; i < FUEL_DURUMLAR.length; i++)
+    if(FUEL_DURUMLAR[i].kod === kod) return FUEL_DURUMLAR[i];
+  return FUEL_DURUMLAR[0];
+}
+/* Bu durum saat ister mi */
+function fuelSaatli(kod){ return !!fuelDurum(kod).saat; }
+/* Hucrede gorunecek metin */
+function fuelMetin(kod, saat){
+  var sa = String(saat || '').trim();
+  switch(kod){
+    case 'istendi':        return 'ISTENDI';
+    case 'geldi':          return 'GELDI';
+    case 'konfirmeYok':    return 'KONFIRME YOK';
+    case 'konfirmeYokYaz': return 'KONFIRME YOK AMA ' + (sa ? '[' + sa + '] ' : '') + 'YAKIT YAZDIRILDI';
+    case 'konfirme':       return 'KONFIRME';
+    case 'yazdirildi':     return (sa ? '[' + sa + '] ' : '') + 'YAKIT YAZDIRILDI';
+    default:               return '';
+  }
+}
+
 function tkDurumSecenek(nerede){
+  if(nerede === 'fuel') return FUEL_DURUMLAR;
   var istenen = (nerede === 'permi')
     ? ['yok','basvuruldu','onaylandi']
     : ['yok','istendi','geldi'];
@@ -10702,10 +10738,31 @@ function acDocsOzet(alan){
   return acAdListe(geldi) + ' GELDİ';
 }
 
+/* ===== FUEL HUCRE OZETI =====
+   Her kalemin kendi asamasi ve varsa yazdirma saati yazilir.       */
+function fuelOzet(alan){
+  var items = (alan && alan.items) || [];
+  var p = [];
+  items.forEach(function(it){
+    if(!it || !it.ad) return;
+    var m = fuelMetin(it.durum, it.saat);
+    if(!m) return;
+    /* Tek kalem varsa adini tekrarlamaya gerek yok */
+    p.push(items.length > 1 ? (it.ad + ': ' + m) : m);
+  });
+  return p.join(' · ');
+}
+
 function tkOzetUret(alan, kod){
   var a0 = kod ? tkAlanBul(kod) : null;
   /* A/C DOCS: once suresi dolan evrak kontrol edilir, sonra evrak ozeti.
      Her iki durumda da yalnizca EVRAKTAN soz edilir.                 */
+  if(kod === 'fuel'){
+    var elleF = (alan.not||'').trim();
+    var ozF = fuelOzet(alan);
+    if(elleF && ozF) return elleF + ' / ' + ozF;
+    return elleF || ozF;
+  }
   if(kod === 'acdocs'){
     var elleA = (alan.not||'').trim();
     if(alan && alan._uatr){
@@ -11806,14 +11863,21 @@ function trKayitMetni(tr, ikiBolum){
   var KIM = trKimAd(tr.kim);
   /* EKIP ve PAX bolumleri birlikte acikken her satir hangi bolume ait
      oldugunu yazar; tek bolum acikken yazmaz, hucre uzamasin.       */
-  var ON = ikiBolum ? KIM + ' – ' : '';
+  /* EKIP mi PAX mi HER ZAMAN yazilir. Eskiden yalniz iki bolum birden
+     acikken yaziliyordu; tek bolum acikken hucreye bakan kisi transferin
+     kim icin oldugunu goremiyordu.                                     */
+  var ON = KIM + ' – ';
+  /* Not (otel adi, ozel aciklama) SONA eklenir — eskiden basa geliyor ve
+     "ROX HOTEL – TRAVIS – TALEP MAILI ATILDI" gibi, once otel sonra firma
+     okunuyordu. Alisilmis dizilim: KIM – FIRMA – ASAMA – NOT.          */
+  var SON = n ? ' – ' + n : '';
   var p = [];
 
   if(tr.tip === 'ek'){
-    if(!tr.asama) return ON + (n ? (n + (f ? ' – ' + f + 'TAN AYARLA' : '')) : (f ? f + 'TAN AYARLA' : 'EK TRANSFER'));
-    if(tr.asama === 'talep')    return ON + (n ? n + ' – ' : '') + f + ' – TALEP MAILI ATILDI';
-    if(tr.asama === 'konfirme') return ON + (n ? n + ' – ' : '') + f + ' – KONFIRME';
-    return ON + (n ? n + ' – ' : '') + f + ' – ' + (String(tr.aracNot||'').trim() || 'ARAC DETAYI GELDI');
+    if(!tr.asama) return ON + (f ? f + 'TAN AYARLA' : 'EK TRANSFER') + SON;
+    if(tr.asama === 'talep')    return ON + f + ' – TALEP MAILI ATILDI' + SON;
+    if(tr.asama === 'konfirme') return ON + f + ' – KONFIRME' + SON;
+    return ON + f + ' – ' + (String(tr.aracNot||'').trim() || 'ARAC DETAYI GELDI') + SON;
   }
 
   /* --- Ana transfer (GELIS / ARR bacagi) ---
@@ -11827,14 +11891,14 @@ function trKayitMetni(tr, ikiBolum){
     var ayar = KIM + ' TRANSFER AYARLANACAK' + (f ? ' – ' + f : '');
     p.push(n ? n + ' – ' + ayar : ayar);
   } else if(tr.asama === 'talep'){
-    p.push(ON + (n ? n + ' – ' : '') + f + ' - ' + ARR + 'TALEP MAILI ATILDI');
+    p.push(ON + f + ' - ' + ARR + 'TALEP MAILI ATILDI' + SON);
   } else if(tr.asama === 'konfirme'){
-    p.push(ON + (n ? n + ' – ' : '') + f + ' – ' + ARR + 'KONFIRME');
+    p.push(ON + f + ' – ' + ARR + 'KONFIRME' + SON);
   } else {
     var aracM = String(tr.aracNot||'').trim();
-    p.push(ON + (n ? n + ' – ' : '') + f + ' – ' +
+    p.push(ON + f + ' – ' +
            (aracM ? ARR + 'ARAC DETAYI: ' + aracM : ARR + 'ARAC DETAYI GELDI') +
-           (trBildirimVar(tr.tip) && tr.bildirildi ? ' – EKIBE/OPERATORE BILDIRILDI' : ''));
+           (trBildirimVar(tr.tip) && tr.bildirildi ? ' – EKIBE/OPERATORE BILDIRILDI' : '') + SON);
   }
 
   /* --- PICK UP / KALKIS ISLEMLERI --- */
@@ -15929,6 +15993,16 @@ function tkModalAc(uatr, alanKod){
   document.getElementById('tk-modal-not').oninput = tkModalOzetGuncelle;
 }
 
+/* Yakit yazdirma saatini kaleme yazar */
+function tkFuelSaat(idx, deger){
+  var k = tkKayitAl(_tkAcik.uatr);
+  var alan = k.alanlar[_tkAcik.alanKod];
+  if(!alan || !alan.items[idx]) return;
+  alan.items[idx].saat = String(deger || '').trim();
+  tkModalItemleriCiz();
+  tkModalOzetGuncelle();
+}
+
 function tkModalItemleriCiz(){
   var k = tkKayitAl(_tkAcik.uatr);
   var alan = k.alanlar[_tkAcik.alanKod];
@@ -15984,15 +16058,27 @@ function tkModalItemleriCiz(){
       h += '</td></tr>';
       return;
     }
-    TK_DURUMLAR.forEach(function(d){
+    /* FUEL kendi durum takimini kullanir — yakit sureci evrak surecine
+       benzemiyor, konfirme gelmeden de yazdirilabiliyor.            */
+    var takim = (_tkAcik.alanKod === 'fuel') ? tkDurumSecenek('fuel') : TK_DURUMLAR;
+    takim.forEach(function(d){
       var aktif = (it.durum===d.kod);
       h += '<button onclick="tkDurumSec('+idx+',\''+d.kod+'\')" '+
-           'style="margin-right:5px;padding:4px 11px;border-radius:5px;cursor:pointer;'+
+           'style="margin-right:5px;margin-bottom:4px;padding:4px 11px;border-radius:5px;cursor:pointer;'+
            'font-size:0.75rem;border:1px solid '+(aktif?d.renk:'var(--border)')+';'+
            'background:'+(aktif?d.renk:'transparent')+';'+
            'color:'+(aktif?'#0a0a0a':'var(--muted)')+';font-weight:'+(aktif?'700':'400')+';">'+
            d.ad+'</button>';
     });
+    /* Saat isteyen durumlarda yaninda kucuk bir saat kutusu cikar */
+    if(_tkAcik.alanKod === 'fuel' && typeof fuelSaatli === 'function' && fuelSaatli(it.durum)){
+      h += '<input type="time" value="'+tkEsc(it.saat||'')+'" '+
+           'onchange="tkFuelSaat('+idx+',this.value)" '+
+           'title="Yakıt yazdırma saati" '+
+           'style="margin-left:6px;padding:3px 6px;border-radius:5px;'+
+           'border:1px solid var(--border);background:var(--surface2);'+
+           'color:var(--text);font-size:0.75rem;">';
+    }
     h += '</td></tr>';
   });
   h += '</table>';
@@ -21571,7 +21657,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.38.0';
+const APP_SURUM = '9.39.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
