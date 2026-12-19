@@ -1,13 +1,15 @@
 {
-  "surum": "9.28.0",
+  "surum": "9.29.0",
   "tarih": "19.12.2026",
   "degisiklikler": [
-    "YENİ: 'BELGEDEN OKU' — uçuş talebi sekmelerinin yanında. E-posta gövdesi, mesaj, PDF ya da ekran görüntüsünden uçuş bilgilerini okuyup forma aktarıyor",
-    "Yapıştırma (Ctrl+V), dosya sürükleme ve dosya seçme destekleniyor. Ekran görüntüsü yazı tanıma (OCR) ile, PDF metin katmanından okunuyor; metni olmayan PDF otomatik olarak OCR'a düşüyor",
-    "Tamamı tarayıcı içinde çalışıyor — hiçbir veri dışarı gitmiyor, ücretli servis kullanılmıyor. OCR ve PDF kütüphaneleri yalnızca bu özellik kullanıldığında indiriliyor, normal açılış yavaşlamıyor",
-    "Aktarmadan önce önizleme: hangi alan bulundu, hangisi bulunamadı tek tek gösteriliyor. Bulunamayan alan BOŞ bırakılıyor, tahmin edilmiyor",
-    "Aktarılan alanların hepsi elle değiştirilebilir durumda kalıyor",
-    "Tanıdığı biçimler: 19DEC26 / 19.12.2026 / 2026-12-19 tarihler; 1030Z / 10:30 / 1030 saatler; ETA, ETD, STA, STD etiketleri; LOWW/LTBA, LOWW-LTBA, LOWW > LTBA rotalar; 9H-GKM, N421AL, VH-AVL tesciller; 'PAX 4 CREW 3' ve 'PAX: 4' sayımlar",
-    "Yanlış okumaya karşı korumalar: 'Best regards' içindeki REG tescil sanılmıyor, yıl saat sanılmıyor, NOTE/CREW gibi dört harfli kelimeler ICAO kodu sanılmıyor, '4 PAX 3 CREW' doğru ayrıştırılıyor"
+    "YENİ: 'Eksikleri sıraya göre FW'ye yaz' — denetimde çıkan 'FW'de yok, OM'de var' kayıtlarını numaralarının ait olduğu yere SATIR AÇARAK yazıyor, sona eklemiyor",
+    "Overflight kayıtlarında P satırı da OFLT bloğunda kendi sırasına açılıyor",
+    "Satır eklemek tampondan satır harcamıyor; 10 satırlık boşluk ve OVF ayracı olduğu gibi kalıyor, sadece aşağı kayıyor",
+    "Açılan satırın biçimi, açılır listeleri ve koşullu biçimlendirmesi komşu satırdan kopyalanıyor — tampon satırı açma yöntemiyle aynı, o yöntem daha önce denendi",
+    "Önce tüm kayıtlar için önizleme alınıyor: hangi UATR, hangi satıra, araya mı sona mı. Onaylamazsan hiçbir şey yazılmıyor",
+    "İlk hatada işlem duruyor: öncekiler yazılmış kalıyor, sonrakilere dokunulmuyor",
+    "Tek turda en fazla 40 kayıt; kalan sayısı bildiriliyor",
+    "HANDLING ORDERS senkronu yalnız son kayıtta çalışıyor — her kayıtta çalıştırmak toplu yazmayı çok yavaşlatıyordu",
+    "Okuma dosyasına bu ekrandan yazma reddediliyor"
   ]
 }

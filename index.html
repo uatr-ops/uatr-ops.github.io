@@ -12188,6 +12188,11 @@ function omfwDenetimBolum(d){
               '<span style="color:var(--muted)">Kayıtlar numerik sırada.</span>');
   }
   if(omVar.length){
+    d._omVar = omVar;                       /* yazma akisi bunu kullanir */
+    h += '<div style="margin:2px 0 9px;"><button class="btn btn-outline" ' +
+         'style="font-size:0.76rem;padding:4px 10px;border-color:var(--accent);" ' +
+         'onclick="omfwEksikleriYaz(\'' + (d.rol||'yazma') + '\')">' +
+         '↧ Eksikleri sıraya göre FW\'ye yaz</button></div>';
     h += kutu('📥 FW\'de yok, OM\'de var — ' + omVar.length + ' kayıt', 'var(--accent)',
       omVar.slice(0,60).map(function(x){
         return '· <b>' + x.uatr + '</b> — ' + (x.reg || '?') +
@@ -12213,6 +12218,120 @@ function omfwDenetimBolum(d){
       }).join('<br>') + (d.eksikBacak.length > 40 ? '<br><span style="color:var(--muted)">…</span>' : ''));
   }
   return h + '</div>';
+}
+
+/* ============================================================
+   EKSIK KAYITLARI SIRAYA GORE FW'YE YAZMA
+   ------------------------------------------------------------
+   Denetimde cikan "FW'de yok, OM'de var" kayitlarini, numaralarinin
+   ait oldugu yere SATIR ACARAK yazar. Sona eklemez.
+   Once onizleme, sonra onay, sonra tek tek yazma. Ilk hatada durur.
+   ============================================================ */
+var OMFW_EKSIK_UST_SINIR = 40;      /* tek seferde en fazla kayit */
+
+async function omfwEksikleriYaz(rol){
+  var el = document.getElementById('omfw-sonuc');
+  if(!omfwAcikMi()){
+    el.innerHTML = '<span style="color:var(--danger)">⚠ Önce "FLIGHT WATCH\'a yazmayı aç" kutusunu işaretle.</span>';
+    return;
+  }
+  if(rol === 'okuma'){
+    el.innerHTML = '<span style="color:var(--danger)">⚠ Yazma yalnızca YAZMA dosyasına yapılır. ' +
+                   'Okuma dosyasına bu ekrandan yazılmaz.</span>';
+    return;
+  }
+  var d = null;
+  ((OMFW_DENETIM && OMFW_DENETIM.dosyalar) || []).forEach(function(x){
+    if((x.rol || 'yazma') === 'yazma') d = x;
+  });
+  var liste = (d && d._omVar) || [];
+  if(!liste.length){
+    el.innerHTML = '<span style="color:var(--muted)">Yazılacak eksik kayıt yok. Önce denetimi çalıştır.</span>';
+    return;
+  }
+
+  var kuyruk = liste.slice(0, OMFW_EKSIK_UST_SINIR);
+  var kalan  = liste.length - kuyruk.length;
+
+  /* ---- Onizleme: her kayit icin FW'nin verecegi plani al ---- */
+  el.innerHTML = '<span style="color:var(--muted)">Önizleme alınıyor… 0/' + kuyruk.length + '</span>';
+  var onPlan = [], onHata = [];
+  for(var i = 0; i < kuyruk.length; i++){
+    el.innerHTML = '<span style="color:var(--muted)">Önizleme alınıyor… ' +
+                   (i + 1) + '/' + kuyruk.length + ' (UATR ' + kuyruk[i].uatr + ')</span>';
+    try{
+      var o = await omfwGonder(String(kuyruk[i].uatr), true, { sirali:true });
+      if(o && o.ok) onPlan.push({ no:kuyruk[i].uatr, oflt:!!o.oflt,
+                                  yerlesim:o.yerlesim, araSatir:o.araSatir,
+                                  adimlar:(o.adimlar||[]), eksik:o._eksik||[] });
+      else onHata.push({ no:kuyruk[i].uatr, hata:(o && o.error) || 'bilinmeyen' });
+    }catch(e){ onHata.push({ no:kuyruk[i].uatr, hata:(e && e.message) || String(e) }); }
+  }
+  if(!onPlan.length){
+    el.innerHTML = '<div style="color:var(--danger);font-size:0.82rem;">Hiçbir kayıt yazılamaz.<br>· ' +
+      onHata.map(function(x){ return 'UATR ' + x.no + ' — ' + x.hata; }).join('<br>· ') + '</div>';
+    return;
+  }
+
+  var dokum = onPlan.slice(0, 25).map(function(x){
+    return '<li>UATR <b>' + x.no + '</b>' + (x.oflt ? ' <i>(OFLT)</i>' : '') + ' — ' +
+           (x.yerlesim === 'sirali'
+              ? 'satır <b>' + x.araSatir + '</b> açılarak araya'
+              : '<b>sona</b> (kendinden büyük kayıt yok)') +
+           (x.eksik && x.eksik.length
+              ? ' <span style="color:var(--warning)">· eksik: ' + x.eksik.join(', ') + '</span>' : '') +
+           '</li>';
+  }).join('');
+
+  var onay = await omOnay({
+    baslik : '↧ Eksik kayıtları sıraya göre yaz — ' + (d.dosya || 'FW'),
+    metin  : '<div style="margin-bottom:8px;"><b>' + onPlan.length + '</b> kayıt yazılacak' +
+             (kalan ? ' · <span style="color:var(--warning)">' + kalan +
+                      ' kayıt bu turda dışarıda kaldı, bitince tekrar çalıştır</span>' : '') +
+             '.</div>' +
+             '<ul style="margin:0 0 8px 18px;padding:0;font-size:0.8rem;max-height:260px;overflow:auto;">' +
+             dokum + (onPlan.length > 25 ? '<li>… ve ' + (onPlan.length - 25) + ' tane daha</li>' : '') +
+             '</ul>' +
+             (onHata.length ? '<div style="color:var(--danger);font-size:0.79rem;margin-bottom:6px;">' +
+               onHata.length + ' kayıt yazılamıyor, atlanacak: ' +
+               onHata.map(function(x){ return x.no; }).join(', ') + '</div>' : '') +
+             '<div style="color:var(--warning);font-size:0.8rem;">' +
+             'Araya satır eklemek altındaki her şeyi bir satır aşağı kaydırır. ' +
+             'Başlamadan önce dosyanın bir kopyasını al. İlk hatada işlem durur.</div>',
+    evet   : 'Evet, yaz', hayir : 'Vazgeç', tehlike : true
+  });
+  if(!onay){ el.innerHTML = '<span style="color:var(--muted)">Yazma iptal edildi, hiçbir şey yazılmadı.</span>'; return; }
+
+  /* ---- Yazma: tek tek, ilk hatada dur ---- */
+  var yazildi = [], hata = null;
+  for(var j = 0; j < onPlan.length; j++){
+    var no = onPlan[j].no;
+    el.innerHTML = '<span style="color:var(--muted)">Yazılıyor… ' + (j + 1) + '/' + onPlan.length +
+                   ' (UATR ' + no + ')</span>';
+    try{
+      /* HO senkronu yalniz SON kayitta — her kayitta calistirmak cok yavas */
+      var sonMu = (j === onPlan.length - 1);
+      var r = await omfwGonder(String(no), false, { sirali:true, hoSenkron:sonMu });
+      if(r && r.ok) yazildi.push({ no:no, yerlesim:r.yerlesim, satir:r.araSatir,
+                                   adimlar:(r.adimlar||[]) });
+      else { hata = { no:no, mesaj:(r && r.error) || 'bilinmeyen hata' }; break; }
+    }catch(e){ hata = { no:no, mesaj:(e && e.message) || String(e) }; break; }
+  }
+
+  var h = '<div style="margin-bottom:8px;"><b>↧ Eksik kayıt yazma — ' + (d.dosya || 'FW') + '</b></div>';
+  h += '<div style="font-size:0.84rem;margin-bottom:8px;">Yazılan: <b>' + yazildi.length + '</b>' +
+       ' / ' + onPlan.length + (kalan ? ' · sıradaki turda ' + kalan + ' kayıt daha' : '') + '</div>';
+  if(hata) h += '<div style="color:var(--danger);font-size:0.82rem;margin-bottom:8px;">' +
+                '⚠ UATR ' + hata.no + ' yazılamadı: ' + tkEsc(hata.mesaj) +
+                '<br><span style="color:var(--muted)">İşlem burada durduruldu. ' +
+                'Öncekiler yazıldı, sonrakilere dokunulmadı.</span></div>';
+  if(yazildi.length) h += '<div style="font-size:0.78rem;">· ' + yazildi.slice(0,40).map(function(x){
+      return 'UATR <b>' + x.no + '</b> — ' +
+             (x.yerlesim === 'sirali' ? 'satır ' + x.satir + ' (araya)' : 'sona');
+    }).join('<br>· ') + '</div>';
+  h += '<div style="margin-top:9px;font-size:0.78rem;color:var(--muted);">' +
+       'Denetimi tekrar çalıştırıp sonucu doğrula.</div>';
+  el.innerHTML = h;
 }
 
 /* ===== SIRA DUZELTME — SATIR TASIYARAK =====
@@ -13234,11 +13353,16 @@ function omfwAralikSonuc(el, basarili, basarisiz, p){
   el.innerHTML = h;
 }
 
-async function omfwGonder(uatr, onizleme){
+async function omfwGonder(uatr, onizleme, ayar){
   var kayit = omfwKayitKur(uatr);
   if(kayit.hata) return { ok:false, error:kayit.hata };
   var eksik = kayit._eksik; delete kayit._eksik;
-  kayit.hoSenkron = true;          /* HO senkronu acik — Esleştir calisir */
+  ayar = ayar || {};
+  /* sirali: kayit sona degil, numarasinin ait oldugu yere yazilir */
+  if(ayar.sirali) kayit.sirali = true;
+  /* Toplu yazmada her kayitta HO senkronu calistirmak cok yavas;
+     yalniz SON kayitta calistirilir.                              */
+  kayit.hoSenkron = (ayar.hoSenkron === false) ? false : true;
   var sonuc = await uatrApi(onizleme ? 'omfwOnizle' : 'omfwYaz', { kayit:kayit });
   if(sonuc) sonuc._eksik = eksik;
   return sonuc;
@@ -20855,7 +20979,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.28.0';
+const APP_SURUM = '9.29.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
