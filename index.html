@@ -12687,7 +12687,14 @@ async function omfwEksikleriYaz(rol){
   if(!onay){ el.innerHTML = '<span style="color:var(--muted)">Yazma iptal edildi, hiçbir şey yazılmadı.</span>'; return; }
 
   /* ---- Yazma: tek tek, ilk hatada dur ---- */
-  var yazildi = [], hata = null;
+  /* "UATR zaten kullanilmis" ZARARSIZ bir durumdur: hicbir sey
+     yazilmaz, tablo degismez. Bunu olumcul sayip turu durdurmak
+     yanlisti — her birkac kayitta bir duruyordu. Artik atlanir ve
+     raporlanir; yalnizca GERCEK yazma hatasi turu durdurur.        */
+  function omfwZararsizMi(mesaj){
+    return /zaten kullanilmis|zaten kullanılmış/i.test(String(mesaj || ''));
+  }
+  var yazildi = [], atlanan = [], hata = null;
   for(var j = 0; j < onPlan.length; j++){
     var no = onPlan[j].no;
     el.innerHTML = '<span style="color:var(--muted)">Yazılıyor… ' + (j + 1) + '/' + onPlan.length +
@@ -12696,15 +12703,28 @@ async function omfwEksikleriYaz(rol){
       /* HO senkronu yalniz SON kayitta — her kayitta calistirmak cok yavas */
       var sonMu = (j === onPlan.length - 1);
       var r = await omfwGonder(String(no), false, { sirali:true, hoSenkron:sonMu });
-      if(r && r.ok) yazildi.push({ no:no, yerlesim:r.yerlesim, satir:r.araSatir,
-                                   adimlar:(r.adimlar||[]) });
-      else { hata = { no:no, mesaj:(r && r.error) || 'bilinmeyen hata' }; break; }
+      if(r && r.ok){
+        yazildi.push({ no:no, yerlesim:r.yerlesim, satir:r.araSatir,
+                       adimlar:(r.adimlar||[]) });
+      } else if(omfwZararsizMi(r && r.error)){
+        atlanan.push({ no:no, mesaj:(r && r.error) || '' });   /* zaten var — devam */
+      } else {
+        hata = { no:no, mesaj:(r && r.error) || 'bilinmeyen hata' }; break;
+      }
     }catch(e){ hata = { no:no, mesaj:(e && e.message) || String(e) }; break; }
   }
 
   var h = '<div style="margin-bottom:8px;"><b>↧ Eksik kayıt yazma — ' + (d.dosya || 'FW') + '</b></div>';
   h += '<div style="font-size:0.84rem;margin-bottom:8px;">Yazılan: <b>' + yazildi.length + '</b>' +
-       ' / ' + onPlan.length + (kalan ? ' · sıradaki turda ' + kalan + ' kayıt daha' : '') + '</div>';
+       ' / ' + onPlan.length +
+       (atlanan.length ? ' · <span style="color:var(--warning)">atlanan: ' + atlanan.length + '</span>' : '') +
+       (kalan ? ' · sıradaki turda ' + kalan + ' kayıt daha' : '') + '</div>';
+  if(atlanan.length)
+    h += '<div style="font-size:0.78rem;color:var(--warning);margin-bottom:8px;">' +
+         '<b>Atlandı — FW\'de zaten var</b> ' +
+         '<span style="color:var(--muted)">(yazma yapılmadı, tabloya dokunulmadı)</span><br>' +
+         '<span style="color:var(--muted)">UATR: ' +
+         atlanan.map(function(x){ return x.no; }).join(', ') + '</span></div>';
   if(hata) h += '<div style="color:var(--danger);font-size:0.82rem;margin-bottom:8px;">' +
                 '⚠ UATR ' + hata.no + ' yazılamadı: ' + tkEsc(hata.mesaj) +
                 '<br><span style="color:var(--muted)">İşlem burada durduruldu. ' +
@@ -21506,7 +21526,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.36.0';
+const APP_SURUM = '9.37.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
