@@ -5459,6 +5459,25 @@ function atamaBul(icao,tarih,ucakBas,ucakBit,skipId=null,koordine=false){
     // kisitli rol: sadece kendi ICAO'sunda
     // Koordine değilse kisitli personel sadece kendi havalımanında çalışır
     if(!koordine && p.rol==='kisitli'&&p.kisitliICAO&&p.kisitliICAO!==icao) return false;
+    /* AYNI GUN IKI FARKLI SEHIR OLMAZ.
+       Koordine edilmemis bir ucusta memur fiilen oradadir. Ayni gun
+       baska bir meydandaki (yine koordine olmayan) ucusa atanamaz —
+       bir kisi ayni gun hem Gaziantep'te hem Konya'da olamaz.      */
+    if(!koordine){
+      var cakisanMeydan = false;
+      try{
+        cakisanMeydan = omTumUcuslar().some(function(x){
+          if(!x || skipArr.indexOf(x.id) >= 0) return false;
+          if(x.atananPersonelId !== p.id) return false;
+          if(x.tarih !== tarih) return false;
+          if(x._iptal || x._overflight) return false;
+          if(x._koordine) return false;      /* koordine ise fiilen gitmiyor */
+          var m = x.havalimanıICAO || '';
+          return !!m && m !== icao;
+        });
+      }catch(e){}
+      if(cakisanMeydan) return false;
+    }
     // Vardiya kontrolü — bugün + önceki gün gece geçişli (ör. 17:30-01:30)
     const kisitliRolPU=(p.rol==='kisitli'&&p.kisitliICAO===icao);
     const oncekiGun=prevDay(tarih);
@@ -9453,9 +9472,13 @@ function gsOtoToggle(cb){
     gsOtoSync(false); // Hemen bir kez çalıştır - manuel koru popup ile
     _gsOtoTimer=setInterval(()=>{
       const simdi=new Date();
-      if(simdi.getMinutes()===0){ gsOtoSync(); } // Saat başı
+      /* SAAT BASI calisan senkronizasyon ASLA soru sormaz ve elle
+         yapilmis atamalari ASLA bozmaz. Kullanici basinda olmadigi
+         icin soru cevapsiz kalir, "koru" denmezse manuel atamalar
+         silinirdi — gunler sonra fark ediliyordu.                 */
+      if(simdi.getMinutes()===0){ gsOtoSyncSessiz(); }
     }, 60000); // Her dakika kontrol et
-    durum.textContent='⏱ Aktif — saat başı senkronize edilecek';
+    durum.textContent='⏱ Aktif — saat başı senkronize edilecek (elle atamalar korunur)';
     durum.style.color='var(--success)';
   } else {
     clearInterval(_gsOtoTimer);
@@ -9491,6 +9514,28 @@ function gsOtoSync(skipManuelKoru=false){
     .catch(err=>{
       const durum=document.getElementById('gs-oto-durum');
       if(durum){durum.textContent='⚠ Sync hatası: '+err.message;durum.style.color='var(--danger)';}
+    });
+}
+
+/* Saat basi calisan, soru sormayan, manuel atamalari KORUYAN surum */
+function gsOtoSyncSessiz(){
+  const durum=document.getElementById('gs-oto-durum');
+  fwTablosuGetir()
+    .then(data=>{
+      const ucuslar=gsParseJSON(data);
+      if(!ucuslar.length) return;
+      gsUygulaManuelKoru(ucuslar);          /* her zaman koru */
+      if(durum){
+        const simdi=new Date();
+        durum.textContent='☁ Son sync: ' +
+          String(simdi.getHours()).padStart(2,'0') + ':' +
+          String(simdi.getMinutes()).padStart(2,'0') + ' (elle atamalar korundu)';
+        durum.style.color='var(--success)';
+      }
+    })
+    .catch(err=>{
+      if(durum){ durum.textContent='⚠ Sync hatası: '+err.message;
+                 durum.style.color='var(--danger)'; }
     });
 }
 
@@ -21526,7 +21571,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.37.0';
+const APP_SURUM = '9.38.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;

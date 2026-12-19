@@ -1,10 +1,9 @@
 {
-  "surum": "9.37.0",
+  "surum": "9.38.0",
   "tarih": "20.12.2026",
   "degisiklikler": [
-    "DÜZELTME: Sıra ve eksik denetimi yalnızca handling bloğuna bakıyordu, OFLT bloğunu görmüyordu. Sadece P#### satırı olarak duran bir overflight 'eksik' sayılıyor, yazıcı ise iki bloğa da bakıp 'zaten kullanılmış' diye reddediyordu — denetim ile yazıcı birbirine ters düşüyordu",
-    "Tek bacaklı kayıt uyarısı da düzeltildi: OFLT bloğunda kaydı olan numarada A/B yer tutucusu bulunmayabilir, bu eksiklik değil",
-    "DÜZELTME: 'UATR zaten kullanılmış' artık turu durdurmuyor. Bu zararsız bir durum — hiçbir şey yazılmıyor, tablo değişmiyor. Atlanıyor ve raporda ayrıca listeleniyor; tur sonuna kadar devam ediyor",
-    "Gerçek yazma hatası hâlâ turu durduruyor — o davranış değişmedi"
+    "DÜZELTME: Saat başı otomatik senkronizasyon artık soru sormuyor ve elle yapılmış atamaları ASLA bozmuyor. Önceden bir pencere açıp soruyordu; sen başında olmadığın için cevapsız kalıyor ve manuel atamalar siliniyordu — günler sonra fark ediliyordu",
+    "YENİ KURAL: Aynı gün iki farklı şehir olmaz. Koordine edilmemiş bir uçuşta memur fiilen oradadır; aynı gün başka bir meydandaki uçuşa atanamıyor. Koordine seçiliyse engel yok",
+    "Elle atanan uçuş otomatik atamada hiç ele alınmıyor — bu davranış korundu ve testle kilitlendi"
   ]
 }
