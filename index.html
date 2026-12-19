@@ -12229,6 +12229,84 @@ function omfwDenetimBolum(d){
    ============================================================ */
 var OMFW_EKSIK_UST_SINIR = 40;      /* tek seferde en fazla kayit */
 
+/* ============================================================
+   OM'U ORIJINAL FW'DEN TAMAMLAMA
+   ------------------------------------------------------------
+   Eksik kayitlar YEDEK'e yazilacak ama bilgilerin tamami ORIJINAL
+   FW'de duruyor (okuma dosyasi). Yazmadan once oradan okunur ve
+   OM'un BOS alanlari doldurulur.
+   KURAL: yalnizca BOS alan doldurulur. Dolu bir alanin uzerine
+   asla yazilmaz — OM'daki elle girilmis bilgi korunur.
+   ============================================================ */
+function omfwBosMu(v){
+  return v === null || v === undefined || String(v).trim() === '';
+}
+async function omfwFwdenTamamla(uatr){
+  var no = String(uatr || '').replace(/\D/g, '');
+  var bacaklar = omUcusBul(no);
+  if(!bacaklar.length) return { ok:false, dolan:[] };
+
+  var f;
+  try{ f = await uatrApi('omfwOku', { uatr:no }); }
+  catch(e){ return { ok:false, hata:(e && e.message) || String(e), dolan:[] }; }
+  if(!f || !f.ok) return { ok:false, hata:(f && f.error) || 'okunamadı', dolan:[] };
+
+  var dolan = [];
+  function koy(u, alan, deger, ad){
+    if(omfwBosMu(deger)) return;
+    if(!omfwBosMu(u[alan])) return;          /* dolu alana dokunulmaz */
+    u[alan] = deger;
+    if(dolan.indexOf(ad) < 0) dolan.push(ad);
+  }
+
+  /* Hangi FW satiri hangi bacaga denk gelir */
+  bacaklar.forEach(function(u){
+    var gelis = (u.tip === 'inis' || u.tip === 'tech_in');
+    var sat = u._overflight ? (f.p || f.a) : (gelis ? f.a : f.b);
+    var her = f.a || f.b || f.p;             /* ortak alanlar icin herhangi biri */
+    if(!sat && !her) return;
+
+    /* --- Ortak alanlar --- */
+    if(her){
+      koy(u, 'fwIsteyen', String(her.isteyen || '').toUpperCase(), 'Requested By');
+      koy(u, 'fwOdeme',   her.odemeTipi, 'Pay Type');
+      koy(u, 'fwRef',     her.refNo,     'Ref No');
+      koy(u, 'reg',       String(her.tescil || '').toUpperCase(), 'Tescil');
+      koy(u, 'ucusNo',    String(her.ucusNo || '').toUpperCase(), 'Uçuş No');
+    }
+    if(!sat) return;
+
+    /* --- Karsi uc saati: gelis bacaginda STDz, kalkis bacaginda STAz --- */
+    var karsiSaat  = gelis ? sat.stdz : sat.staz;
+    var karsiTarih = gelis ? sat.depTarih : sat.arrTarih;
+    if(omfwBosMu(u.fwKarsi) && !omfwBosMu(karsiSaat)){
+      var iso = '';
+      var m = String(karsiTarih || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if(m) iso = m[0];
+      else {
+        var g = String(karsiTarih || '').match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})$/);
+        if(g) iso = g[3] + '-' + ('0'+g[2]).slice(-2) + '-' + ('0'+g[1]).slice(-2);
+      }
+      u.fwKarsi = omfwKarsiBirlestir(karsiSaat, iso || u.tarih);
+      if(dolan.indexOf(gelis ? 'Geldiği yerden kalkış' : 'Gideceği yere varış') < 0)
+        dolan.push(gelis ? 'Geldiği yerden kalkış' : 'Gideceği yere varış');
+    }
+
+    /* --- Meydanlar ve sayilar --- */
+    koy(u, '_from', String(sat.from || '').toUpperCase(), 'Kalkış meydanı');
+    koy(u, '_to',   String(sat.to   || '').toUpperCase(), 'Varış meydanı');
+    if(omfwBosMu(u.pax)  && !omfwBosMu(sat.pax)){
+      var px = parseInt(String(sat.pax).replace(/\D/g,''), 10);
+      if(isFinite(px)){ u.pax = px; if(dolan.indexOf('PAX') < 0) dolan.push('PAX'); }
+    }
+    if(omfwBosMu(u.ekip) && !omfwBosMu(sat.crw)){
+      var cw = parseInt(String(sat.crw).replace(/\D/g,''), 10);
+      if(isFinite(cw)){ u.ekip = cw; if(dolan.indexOf('Ekip') < 0) dolan.push('Ekip'); }
+    }
+  });
+  return { ok:true, dolan:dolan };
+}
+
 async function omfwEksikleriYaz(rol){
   var el = document.getElementById('omfw-sonuc');
   if(!omfwAcikMi()){
@@ -12253,6 +12331,21 @@ async function omfwEksikleriYaz(rol){
   var kuyruk = liste.slice(0, OMFW_EKSIK_UST_SINIR);
   var kalan  = liste.length - kuyruk.length;
 
+  /* ---- 1. adim: OM'un bos alanlarini ORIJINAL FW'den tamamla ---- */
+  var tamamlanan = 0, tamamAlan = {};
+  for(var t = 0; t < kuyruk.length; t++){
+    el.innerHTML = '<span style="color:var(--muted)">Orijinal FW\'den tamamlanıyor… ' +
+                   (t + 1) + '/' + kuyruk.length + ' (UATR ' + kuyruk[t].uatr + ')</span>';
+    try{
+      var tm = await omfwFwdenTamamla(kuyruk[t].uatr);
+      if(tm.ok && tm.dolan.length){
+        tamamlanan++;
+        tm.dolan.forEach(function(x){ tamamAlan[x] = (tamamAlan[x] || 0) + 1; });
+      }
+    }catch(e){}
+  }
+  if(tamamlanan){ try{ await save(); }catch(e){} }
+
   /* ---- Onizleme: her kayit icin FW'nin verecegi plani al ---- */
   el.innerHTML = '<span style="color:var(--muted)">Önizleme alınıyor… 0/' + kuyruk.length + '</span>';
   var onPlan = [], onHata = [];
@@ -12273,10 +12366,21 @@ async function omfwEksikleriYaz(rol){
     return;
   }
 
+  /* Onizlemeler ayri ayri alindi; her biri SU ANKI tabloya gore satir
+     verdi. Gercekte kayitlar sirayla yazilacak ve her yazma altindaki
+     satirlari asagi kaydiracak. Kucukten buyuge siralayip birikimli
+     kaymayi ekliyoruz — yoksa hepsi ayni satiri gosterir.          */
+  onPlan.sort(function(x, z){ return (+x.no) - (+z.no); });
+  var kay = 0;
+  onPlan.forEach(function(x){
+    x.gosterSatir = x.araSatir ? (x.araSatir + kay) : 0;
+    if(x.araSatir) kay += 2;        /* her handling kaydi iki satir acar */
+  });
+
   var dokum = onPlan.slice(0, 25).map(function(x){
     return '<li>UATR <b>' + x.no + '</b>' + (x.oflt ? ' <i>(OFLT)</i>' : '') + ' — ' +
            (x.yerlesim === 'sirali'
-              ? 'satır <b>' + x.araSatir + '</b> açılarak araya'
+              ? 'satır <b>' + x.gosterSatir + '</b> açılarak araya'
               : '<b>sona</b> (kendinden büyük kayıt yok)') +
            (x.eksik && x.eksik.length
               ? ' <span style="color:var(--warning)">· eksik: ' + x.eksik.join(', ') + '</span>' : '') +
@@ -12285,16 +12389,33 @@ async function omfwEksikleriYaz(rol){
 
   var onay = await omOnay({
     baslik : '↧ Eksik kayıtları sıraya göre yaz — ' + (d.dosya || 'FW'),
-    metin  : '<div style="margin-bottom:8px;"><b>' + onPlan.length + '</b> kayıt yazılacak' +
+    metin  : (tamamlanan
+               ? '<div style="margin-bottom:8px;padding:7px 10px;border-radius:5px;' +
+                 'background:rgba(10,132,255,.10);border-left:3px solid var(--accent);font-size:0.8rem;">' +
+                 '<b>' + tamamlanan + '</b> kaydın eksik bilgisi orijinal FW\'den tamamlandı: ' +
+                 Object.keys(tamamAlan).map(function(k){
+                   return k + ' (' + tamamAlan[k] + ')'; }).join(', ') +
+                 '<br><span style="color:var(--muted)">Yalnızca boş alanlar dolduruldu, ' +
+                 'dolu alanlara dokunulmadı.</span></div>'
+               : '') +
+             '<div style="margin-bottom:8px;"><b>' + onPlan.length + '</b> kayıt yazılacak' +
              (kalan ? ' · <span style="color:var(--warning)">' + kalan +
                       ' kayıt bu turda dışarıda kaldı, bitince tekrar çalıştır</span>' : '') +
              '.</div>' +
              '<ul style="margin:0 0 8px 18px;padding:0;font-size:0.8rem;max-height:260px;overflow:auto;">' +
              dokum + (onPlan.length > 25 ? '<li>… ve ' + (onPlan.length - 25) + ' tane daha</li>' : '') +
              '</ul>' +
-             (onHata.length ? '<div style="color:var(--danger);font-size:0.79rem;margin-bottom:6px;">' +
-               onHata.length + ' kayıt yazılamıyor, atlanacak: ' +
-               onHata.map(function(x){ return x.no; }).join(', ') + '</div>' : '') +
+             (onHata.length ? (function(){
+               /* Sebebe gore grupla — 22 numara yan yana yazmak bir sey anlatmiyor */
+               var grup = {};
+               onHata.forEach(function(x){ (grup[x.hata] = grup[x.hata] || []).push(x.no); });
+               return '<div style="color:var(--danger);font-size:0.79rem;margin-bottom:7px;">' +
+                 '<b>' + onHata.length + ' kayıt yazılamıyor, atlanacak:</b><br>' +
+                 Object.keys(grup).map(function(sebep){
+                   return '· ' + tkEsc(sebep) + '<br><span style="color:var(--muted);">&nbsp;&nbsp;UATR: ' +
+                          grup[sebep].join(', ') + '</span>';
+                 }).join('<br>') + '</div>';
+             })() : '') +
              '<div style="color:var(--warning);font-size:0.8rem;">' +
              'Araya satır eklemek altındaki her şeyi bir satır aşağı kaydırır. ' +
              'Başlamadan önce dosyanın bir kopyasını al. İlk hatada işlem durur.</div>',
@@ -20979,7 +21100,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.29.0';
+const APP_SURUM = '9.30.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;

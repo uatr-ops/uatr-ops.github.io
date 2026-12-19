@@ -1,15 +1,12 @@
 {
-  "surum": "9.29.0",
+  "surum": "9.30.0",
   "tarih": "19.12.2026",
   "degisiklikler": [
-    "YENİ: 'Eksikleri sıraya göre FW'ye yaz' — denetimde çıkan 'FW'de yok, OM'de var' kayıtlarını numaralarının ait olduğu yere SATIR AÇARAK yazıyor, sona eklemiyor",
-    "Overflight kayıtlarında P satırı da OFLT bloğunda kendi sırasına açılıyor",
-    "Satır eklemek tampondan satır harcamıyor; 10 satırlık boşluk ve OVF ayracı olduğu gibi kalıyor, sadece aşağı kayıyor",
-    "Açılan satırın biçimi, açılır listeleri ve koşullu biçimlendirmesi komşu satırdan kopyalanıyor — tampon satırı açma yöntemiyle aynı, o yöntem daha önce denendi",
-    "Önce tüm kayıtlar için önizleme alınıyor: hangi UATR, hangi satıra, araya mı sona mı. Onaylamazsan hiçbir şey yazılmıyor",
-    "İlk hatada işlem duruyor: öncekiler yazılmış kalıyor, sonrakilere dokunulmuyor",
-    "Tek turda en fazla 40 kayıt; kalan sayısı bildiriliyor",
-    "HANDLING ORDERS senkronu yalnız son kayıtta çalışıyor — her kayıtta çalıştırmak toplu yazmayı çok yavaşlatıyordu",
-    "Okuma dosyasına bu ekrandan yazma reddediliyor"
+    "DÜZELTME: Eksik kayıtları yazmadan önce OM'un boş alanları ORİJİNAL FW'den tamamlanıyor — Requested By, karşı uç saatleri (STDz / STAz), tescil, uçuş no, meydanlar, PAX ve ekip",
+    "Yalnızca BOŞ alan doldurluyor. OM'da dolu olan hiçbir alanın üzerine yazılmıyor; elle girilmiş bilgi korunuyor",
+    "Onay penceresi kaç kaydın tamamlandığını ve hangi alanların dolduğunu yazıyor",
+    "DÜZELTME: Önizlemedeki satır numaraları artık birikimli kaymayı gösteriyor. Önceden her kayıt aynı satırı (1356) gösteriyordu; gerçekte her yazma altındakileri iki satır aşağı kaydırıyor",
+    "Yazılamayan kayıtlar artık SEBEBE göre gruplanıyor. Önceden sadece numaralar listeleniyordu; şimdi hangi eksiklik yüzünden atlandıkları görünüyor",
+    "Tescili orijinal FW'den tamamlanan kayıtların bir kısmı artık yazılabilir duruma geliyor"
   ]
 }
