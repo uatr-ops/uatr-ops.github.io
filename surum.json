@@ -1,12 +1,10 @@
 {
-  "surum": "9.32.0",
+  "surum": "9.33.0",
   "tarih": "19.12.2026",
   "degisiklikler": [
-    "DÜZELTME: 'Bacak bilgisi çözülemedi' — overflight kayıtlarının tipi 'oflt', omfwKayitKur ise yalnız inis/kalkis arıyordu. Üstelik overflight işareti sadece CHECKLIST'ten okunuyordu ama overflight'lar CHECKLIST'te tutulmuyor. Artık kaydın kendi işaretine bakılıyor",
-    "DÜZELTME: Orijinal FW'den tamamlama overflight'ta yer tutucu A satırını okuyordu. Overflight'ta A ve B yalnız yer tutucudur ('*' ve 'P'), gerçek bilgi P satırındadır — artık dolu satır seçiliyor",
-    "YENİ: '🔬 İncele' — bir UATR'nin orijinal FW'de ne tuttuğunu (A, B ve P satırı, her alan ayrı) ve OM'de ne olduğunu yan yana gösteriyor. Hiçbir şey yazmıyor",
-    "YENİ: Firma adı denkliği. 'Sardinian Sky Services', 'srl', 'SRL', 'S.R.L', 'S.R.L.', 'Srl.' — hepsi aynı firma sayılıyor. Noktalama ve şirket türü ekleri atılarak karşılaştırılıyor; gösterilen ad değiştirilmiyor",
-    "Belgeden okunan operatör adı, kayıtlarda başka yazımla varsa O yazımla forma giriyor — CHECKLIST'te aynı firma iki ayrı isimle görünmesin",
-    "YENİ: 'Invoicing address', 'Bill to', 'Billing to', 'Debtor', 'Fatura adresi' başlıkları okunuyor ve 'operatör ile aynı firma mı?' diye soruluyor. Aynı denirse operatör olarak kullanılıyor, kendiliğinden yazılmıyor"
+    "2. bacağın UÇUŞ NO alanı artık elle değiştirilebiliyor. Önceden salt okunur ve sekmeyle erişilemezdi; çağrı işaretleri farklı olduğunda düzeltme imkânı yoktu",
+    "Belgeden okuma iki bacağa da AYNI uçuş numarasını yazıyor (1. bacaktan). Çağrı işaretleri gerçekten farklıysa 2. bacağı elle değiştirirsin",
+    "Elle değiştirilen uçuş numarası korunuyor — 1. bacak sonradan değişse bile üzerine yazılmıyor. Havalimanı ve tescil alanlarındaki yerleşik davranışın aynısı",
+    "9.32.0'daki düzeltmeler korundu: overflight bacak çözümlemesi, orijinal FW'den tamamlama, firma adı denkliği, fatura adresi sorusu"
   ]
 }

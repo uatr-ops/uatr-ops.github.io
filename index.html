@@ -840,7 +840,7 @@ tr.tk-vurgu > td{
           <div class="form-group"><label>Ref No</label><input type="text" id="u2-fwref" placeholder="EMAIL" readonly tabindex="-1" style="opacity:.75;"></div>
         </div>
         <div style="display:grid;gap:8px;align-items:end;margin-bottom:8px;grid-template-columns:120px 110px minmax(170px,1.6fr) 150px;">
-          <div class="form-group"><label>Uçuş No</label><input type="text" id="u2-no" maxlength="10" placeholder="LOD51V" readonly tabindex="-1" style="opacity:.75;"></div>
+          <div class="form-group"><label>Uçuş No</label><input type="text" id="u2-no" maxlength="10" placeholder="LOD51V" title="Normalde 1. bacakla aynı. Çağrı işareti farklıysa elle değiştir." oninput="this._manualEdit=true;" style="text-transform:uppercase;"></div>
           <div class="form-group"><label>Tescil</label><input type="text" id="u2-reg" maxlength="10" placeholder="9HGKM" style="text-transform:uppercase;" readonly tabindex="-1" style="opacity:.75;"></div>
           <div class="form-group"><label>Operatör</label><input type="text" id="u2-operator" placeholder="Operatör adı…" readonly tabindex="-1" style="opacity:.75;"></div>
           <div class="form-group"><label>2. Bacak Uçuş Tarihi</label><input type="text" id="u2-tarih" placeholder="29-DEC-2026" onblur="ucusTarihNormal(this);koordineFormTazele('u2')"></div>
@@ -13281,9 +13281,10 @@ function bgFormaAktar(){
     bgYaz(on + '-reg', o.reg);
     bgYaz(on + '-operator', opAd);
   });
-  /* Ucus numarasi bacak basina degisebilir (SSR22YI / SSR22IB) */
-  bgYaz('u-no',  (r.bacak1 && r.bacak1.ucusNo) || o.ucusNo);
-  bgYaz('u2-no', (r.bacak2 && r.bacak2.ucusNo) || o.ucusNo);
+  /* Ucus numarasi iki bacakta da AYNI yazilir; syncBackak 2. bacaga
+     tasir. Cagri isaretleri gercekten farkliysa 2. bacak alani elle
+     degistirilebilir — degistirilince syncBackak artik uzerine yazmaz. */
+  bgYaz('u-no', (r.bacak1 && r.bacak1.ucusNo) || o.ucusNo);
 
   if(r.bacak1){
     var b = r.bacak1;
@@ -21448,7 +21449,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.32.0';
+const APP_SURUM = '9.33.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
