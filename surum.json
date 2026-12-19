@@ -1,13 +1,12 @@
 {
-  "surum": "9.23.0",
+  "surum": "9.24.0",
   "tarih": "19.12.2026",
   "degisiklikler": [
-    "YENİ: 'Sıra ve eksik denetimi' — FW'nin handling bloğunu okur, sıra bozukluğunu, atlanmış UATR'leri ve tek bacaklı kayıtları listeler. Hiçbir hücreye dokunmaz",
-    "Denetim hem YAZMA (YEDEK) hem OKUMA (orijinal) dosyasını ayrı ayrı raporluyor; her boşluk için OM'de karşılık var mı diye bakıyor",
-    "YENİ: 'Bu dosyada sırayı düzelt' — sırası bozuk UATR'leri satır taşıyarak yerine çeker. Satır eklemez, silmez, hücre içeriğini değiştirmez; satır sayısı sabit kalır, tampon ve OVF bloğu yerinde durur",
-    "Taşıma daima yukarı yöndedir ve bir UATR'nin A ile B satırı birlikte taşınır",
-    "Taşımadan önce plan tek tek gösteriliyor: hangi UATR, kaç satır, nereden nereye. Onaylamazsan hiçbir şey olmuyor",
-    "A ve B satırı bitişik olmayan UATR varsa taşıma hiç başlamıyor, o numaralar bildiriliyor",
-    "Her taşımadan sonra sayfa yeniden okunuyor — kaymış satır numarasıyla işlem yapılmıyor"
+    "DÜZELTME: FW'de C, CR ve I kodlu uçuşlar artık TAM BİLGİSİYLE OM'ye alınıyor. Eskiden sadece UATR ve iptal bayrağı okunuyordu — tescil, tarih, saat, meydan, PAX, ekip, operatör hepsi siliniyordu",
+    "Bunun sonucu olarak: FW'de iptal edilmiş ama OM'ye hiç girmemiş bir uçuş artık içe aktarmada OM'ye EKLENİYOR (iptal olarak). Eskiden o UATR OM'de hiç var olmuyordu",
+    "M (Medevac/Ambulans) ve T (Test) kodlu uçuşlar zaten normal uçuş gibi alınıyordu, değişmedi",
+    "FW'nin ST kodu her uçuş kaydında saklanıyor (_fwSt): N, T, M, C, CR, I",
+    "İptal uçuş için CHECKLIST satırı açılmıyor — takip edilecek hizmeti yok",
+    "Önceki sürümdeki sıra denetimi ve satır taşıyarak düzeltme korundu"
   ]
 }

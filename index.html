@@ -8912,17 +8912,17 @@ function gsParseJSON(data){
       };
     }
 
-    if(st==='I'||st==='C'||st==='CR'){
-      /* FW'nin ST sutunu: C = iptal, CR = iptal edilip yerine yeni kayit
-         acilmis (CNX-REV), I = bilgi kaydi. Kayit OM'den SILINMEZ,
-         yalnizca iptal olarak isaretlenir.                            */
-      const tipIptal=bacak==='A'?'inis':'kalkis';
-      return{bacak,uatr,flt:'',tarih:'',saat:'',icao:'',from:'',to:'',
-        pax:null,ekip:null,op:'',_iptal:true,_cnxRev:(st==='CR'),
-        tip:tipIptal};
-    }
+    /* FW'nin ST sutunu: N normal · T test · M medevac/ambulans ·
+       P overflight · C iptal · CR iptal+revizyon · I iptal.
+       IPTAL KAYITLARI ARTIK BOSALTILMIYOR. Eskiden yalnizca UATR ve
+       iptal bayragi donuyordu; ucus OM'de hic yoksa eklenemiyordu ve
+       o UATR OM'de hic var olmuyordu. Artik normal ucus gibi tam
+       bilgisiyle okunur, sadece _iptal isareti tasir.              */
+    const iptalMi = (st==='I'||st==='C'||st==='CR');
 
-    if(!flt) return null;
+    /* Ucus numarasi bos satir atlanir — ama iptal kaydi atlanmaz:
+       iptal edilen ucusta J sutunu cogu zaman bos birakilir.      */
+    if(!flt && !iptalMi) return null;
 
     // A=ARR: havalimanı col19, tarih col18, saat col20
     // B=DEP: havalimanı col11, tarih col10, saat col12
@@ -9027,7 +9027,8 @@ function gsParseJSON(data){
       fwIsteyen:String(row[2]||'').trim().toUpperCase(),
       fwOdeme:String(row[3]||'').trim(),
       fwRef:String(row[4]||'').trim(),
-      _iptal:false};
+      fwSt:st,                       /* N · T · M · C · CR · I */
+      _iptal:iptalMi, _cnxRev:(st==='CR')};
   }).filter(Boolean);
 
   return gsIslemle(parsed);
@@ -9039,14 +9040,12 @@ function gsIslemle(parsed){
   const ofltList=parsed.filter(r=>r._overflight);
   parsed=parsed.filter(r=>!r._overflight);
 
-  // _iptal olanları direkt aktar (gsUygula silecek)
-  const iptalList=parsed.filter(r=>r._iptal).map(r=>({
-    uatr:r.uatr, tip:r.tip, reg:r.reg||'', flt:r.flt||'', op:r.op||'',
-    _iptal:true, _cnxRev:!!r._cnxRev
-  }));
-
-  // Normal uçuşlar
-  const normal=parsed.filter(r=>!r._iptal);
+  /* IPTAL KAYITLARI DA NORMAL BORU HATTINDAN GECER.
+     Boylece tip (ARR/DEP/TECH), meydan ve saat cozumlemesi onlara da
+     uygulanir ve OM'de hic olmayan iptal ucusu eklenebilir. Eskiden
+     burada bosaltilip ayri listeye aliniyordu.                      */
+  const iptalList=[];
+  const normal=parsed;
 
   // TECH tespiti ve final tip atama
   const uatrMap={};
@@ -9090,7 +9089,7 @@ function gsIslemle(parsed){
       fwKarsi:r.fwKarsi||'', fwIsteyen:r.fwIsteyen||'',
       fwOdeme:r.fwOdeme||'', fwRef:r.fwRef||'',
       not:'',
-      _iptal:false,
+      _iptal:!!r._iptal, _cnxRev:!!r._cnxRev, _fwSt:r.fwSt||'',
       _techTip:tip,_from:r.from,_to:r.to,_ichat:!!r.ichat,_paxHam:r.paxHam||'',
       _fw:r._fwTum||null
     });
@@ -9541,10 +9540,15 @@ function gsUygula(liste){
     }
   });
 
-  liste.filter(u=>!u._iptal).forEach(u=>{
-    /* Daha once iptal edilmis bir UATR tekrar geliyorsa iptal kalkar */
+  /* IPTAL KAYITLARI DA BU DONGUYE GIRER. FW'de C/CR/I kodlu bir ucus
+     OM'de hic yoksa artik EKLENIR (iptal olarak). Boylece her UATR'nin
+     OM'de bir karsiligi olur. CHECKLIST satiri acilmaz — iptal ucusun
+     takip edilecek hizmeti yoktur.                                   */
+  liste.forEach(u=>{
+    /* Daha once iptal edilmis bir UATR tekrar AKTIF geliyorsa iptal kalkar.
+       Iptal kaydinda bu yapilmaz — yoksa iptali kendisi geri alirdi. */
     var ckGeri = (typeof CHK !== 'undefined') ? CHK[String(u.uatr)] : null;
-    if(ckGeri && ckGeri.status === 'C'){
+    if(!u._iptal && ckGeri && ckGeri.status === 'C'){
       ckGeri.status = 'A';
       delete ckGeri._iptalNot;
     }
@@ -9557,9 +9561,11 @@ function gsUygula(liste){
                     tarihDegisti||mevcut.saat!==u.saat||
                     mevcut.pax!==u.pax||mevcut.ekip!==u.ekip||mevcut.operator!==u.operator||
                     (u.reg||'')!==(mevcut.reg||'')||
-                    (u._from||'')!==(mevcut._from||'')||(u._to||'')!==(mevcut._to||'');
+                    (u._from||'')!==(mevcut._from||'')||(u._to||'')!==(mevcut._to||'')||
+                    (!!u._iptal)!==(!!mevcut._iptal);
       if(degisti){
         U[mevcutIdx]={...mevcut,
+          _iptal:!!u._iptal, _cnxRev:!!u._cnxRev, _fwSt:u._fwSt||mevcut._fwSt||'',
           ucusNo:u.ucusNo, havalimanıICAO:u.havalimanıICAO,
           reg:u.reg||mevcut.reg||'', flt:u.flt||mevcut.flt||'',
           _from:u._from, _to:u._to, _ichat:!!u._ichat, _paxHam:u._paxHam||'',
@@ -9597,6 +9603,7 @@ function gsUygula(liste){
         fwKarsi:u.fwKarsi||'', fwIsteyen:u.fwIsteyen||'',
         fwOdeme:u.fwOdeme||'', fwRef:u.fwRef||'',
         _fw:u._fw||null,
+        _iptal:!!u._iptal, _cnxRev:!!u._cnxRev, _fwSt:u._fwSt||'',
         not:'',
         atananPersonelId:null
       });
@@ -20159,7 +20166,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.23.0';
+const APP_SURUM = '9.24.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
