@@ -1398,6 +1398,11 @@ tr.tk-vurgu > td{
                 title="UÇUŞLAR ile CHECKLIST aynı şeyi mi söylüyor">🔗 OM içi tutarlılık</button>
         <button class="btn btn-outline" onclick="omfwSiraDenetim()"
                 title="FW'de sıra bozukluğu ve atlanmış UATR var mı — hiçbir şey yazılmaz">📑 Sıra ve eksik denetimi</button>
+        <span style="font-size:0.78rem;color:var(--muted);">alt sınır</span>
+        <input type="number" id="omfw-alt-sinir" value="5117" min="0" step="1"
+               title="Bu numaranın altındaki boşluklar listelenmez — önceki yılların uçuşları"
+               style="width:78px;padding:6px 8px;border-radius:6px;border:1px solid var(--border);
+                      background:var(--surface2);color:var(--text);font-size:0.82rem;">
       </div>
       <div style="font-size:0.74rem;color:var(--muted);margin-top:6px;">
         Karşılaştırma <b id="omfw-okuma-dosya">FW</b> dosyasından okur, yazma ayrı dosyaya gider —
@@ -9896,7 +9901,20 @@ async function fbBelgeleriYaz(){
       }));
   }
   await Promise.all(isler);
-  if(buyukler.length) console.warn('[FB] Sinira yaklasan parca:', buyukler.join(', '));
+  /* Sinira yaklasan parca ARTIK GORUNUR sekilde uyarir. Eskiden yalniz
+     konsola yaziliyordu; belge sessizce buyuyup 1 MB'i asinca ilk haber
+     "Buluta yazilamadi" oluyordu.                                     */
+  if(buyukler.length){
+    console.warn('[FB] Sinira yaklasan parca:', buyukler.join(', '));
+    if(!hatalar.length && typeof toast === 'function'){
+      var simdi = Date.now();
+      if(!window._fbBoyutUyariTs || simdi - window._fbBoyutUyariTs > 600000){
+        window._fbBoyutUyariTs = simdi;
+        toast('⚠ Bulut kaydı sınıra yaklaşıyor: ' + buyukler.join(', ') +
+              ' · 1 MB aşılırsa yazılamaz.', 'danger');
+      }
+    }
+  }
   if(hatalar.length){
     const h = new Error('Şu kayıtlar buluta yazılamadı: ' + hatalar.join(', ') +
       (buyukler.length ? ' · Boyut sınırına yaklaşan: ' + buyukler.join(', ') : ''));
@@ -12007,8 +12025,17 @@ function omfwDenetimBolum(d){
        'Handling bloğu: <b>' + d.satirSayisi + '</b> satır · <b>' + d.uatrSayisi + '</b> UATR · ' +
        d.enKucuk + '–' + d.enBuyuk + ' (satır ' + d.ilkSatir + '–' + d.sonSatir + ')</div>';
 
+  /* Alt sinir: bu numaranin altindaki bosluklar onceki yillarin
+     ucuslaridir (ornek 5027-5110 -> FLIGHT WATCH 2025). Listeye
+     girmezler ama kac tane elendigi yazilir.                    */
+  var altSinir = parseInt((document.getElementById('omfw-alt-sinir')||{}).value, 10);
+  if(!isFinite(altSinir)) altSinir = 0;
+  var tumBosluk = d.bosluk || [];
+  var elenen = tumBosluk.filter(function(n){ return n < altSinir; }).length;
+  var bosluk = tumBosluk.filter(function(n){ return n >= altSinir; });
+
   var omVar = [], omYok = [];
-  (d.bosluk || []).forEach(function(n){
+  bosluk.forEach(function(n){
     var b = omUcusBul(String(n));
     if(b && b.length) omVar.push({ uatr:n, bacak:b.length, oflt:!!b[0]._overflight,
                                    tarih:b[0].tarih || '', reg:b[0].reg || '' });
@@ -12043,6 +12070,10 @@ function omfwDenetimBolum(d){
                ' <span style="color:var(--muted)">(' + x.bacak + ' bacak)</span>';
       }).join('<br>') + (omVar.length > 60 ? '<br><span style="color:var(--muted)">… ve ' +
         (omVar.length-60) + ' tane daha</span>' : ''));
+  }
+  if(elenen){
+    h += '<div style="font-size:0.76rem;color:var(--muted);margin-bottom:8px;">' +
+         altSinir + ' altındaki <b>' + elenen + '</b> boşluk listelenmedi — önceki yılların uçuşları.</div>';
   }
   if(omYok.length){
     h += kutu('○ İki tarafta da yok — ' + omYok.length + ' numara', 'var(--muted)',
@@ -17990,6 +18021,13 @@ function tkUcusHaritasi(){
     var f = U[i];
     var no = String(f.uatr || '').trim();
     if(!no) continue;
+    /* IPTAL UCUS, CHECKLIST'te zaten bir kaydi YOKSA listeye girmez.
+       FW'den artik C/CR/I kodlu ucuslar da cekiliyor; uzerinde hic is
+       yapilmamis bu kayitlar bos CHECKLIST satiri aciyor ve bulut
+       belgesini 1 MB sinirinin uzerine tasiyordu.
+       Uzerinde is yapilmis (CHK kaydi olan) iptal ucus listede KALIR —
+       asamali iptal akisi (tkIptalKaldirSor) buna dayaniyor.        */
+    if(f._iptal && !(typeof CHK !== 'undefined' && CHK[no])) continue;
     var k = h[no] || (h[no] = { uatr:no, reg:'', operator:'', ap:'', arr:'', dep:'',
                                 arrISO:'', depISO:'', pax:'', ekip:'' });
     /* TESCIL yalnizca tescil alanindan gelir. Ucus numarasi (FW'nin J
@@ -20166,7 +20204,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.24.0';
+const APP_SURUM = '9.26.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
