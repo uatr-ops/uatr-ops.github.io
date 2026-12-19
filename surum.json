@@ -1,11 +1,13 @@
 {
-  "surum": "9.26.0",
+  "surum": "9.27.0",
   "tarih": "19.12.2026",
   "degisiklikler": [
-    "ACİL DÜZELTME: 9.24.0'dan sonra 'Buluta yazılamadı: CHECKLIST' hatası. Sebebi — iptal uçuşlar UÇUŞLAR'a girince OMCL listesi her biri için boş bir CHECKLIST satırı açıyordu ve bulut belgesi Firestore'un 1 MB sınırını aşıyordu",
-    "Artık üzerinde hiç iş yapılmamış iptal uçuş CHECKLIST satırı açmıyor. Üzerinde iş yapılmış (zaten CHECKLIST kaydı olan) iptal uçuş listede KALIYOR — aşamalı iptal akışı buna dayanıyor",
-    "Bulut kaydı sınıra yaklaşınca artık görünür uyarı çıkıyor. Eskiden sadece konsola yazılıyordu, ilk haber 'yazılamadı' hatası oluyordu",
-    "I kodu C ile aynı: iptal",
-    "9.25.0'daki alt sınır kutusu ve 9.24.0'daki iptal uçuş aktarımı korundu"
+    "A/C DOCS artık PERMISSION'ın özetini kopyalamıyor. Firma, kuyruk ve sigorta onay süreci yalnızca PERMISSION'da izleniyor; A/C DOCS sadece evrakları anlatıyor",
+    "A/C DOCS hücre özeti yeniden yazıldı: evrakların çoğu geldiyse EKSİK olanlar, azı geldiyse yalnızca GELENLER yazılıyor. İki kalem 'A VE B', fazlası 'A, B, C' biçiminde. Hepsi geldiyse yine OK",
+    "DÜZELTME: Uçağın operatörü değişmişse eski firmanın onayı artık geçerli sayılmıyor. PERMISSION 'OPERATOR DEGISMIS: UCAK KAYDINDA <eski>, UCUSTA <yeni>' diyor ve zincir kırmızıda duruyor",
+    "VH (Avustralya) tescil: CAAINQ kaldırıldı. CASA ARC düzenlemiyor, CoA süreli değil — ARC yerine son bakım kaydı (Maintenance Logbook) isteniyor",
+    "VH tescil: GAAC (General Aviation Approval / Private Flight Ops Approval) listeden çıkarıldı, Avustralya'da böyle bir onay yok",
+    "VH tescil için evrak listesinin üstünde kural notu: Maintenance Logbook + AC 21-02 belgesi yüklenir ve kuyruk başvurusu açıklamasına 'ARC düzenlenmediği bilgisi AC 21-02 v2.1 (Mayıs 2020) sayfa 20, bölüm 10'da yer almaktadır' notu yazılır",
+    "Diğer ülkelerin ARC kuralları değişmedi — Kanada ve Meksika hâlâ CAA sorgusu istiyor"
   ]
 }

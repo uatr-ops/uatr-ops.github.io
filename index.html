@@ -10553,15 +10553,62 @@ function tkBosAlan(kod){
      eksikler azsa          -> "LEASE EKSIK"
      gelenler azsa          -> "AW VE REG GELDI"
    Manuel not varsa basa eklenir.                                    */
+/* Iki kalem "A VE B", uctan fazlasi "A, B, C" diye yazilir */
+function acAdListe(d){
+  if(d.length === 2) return d[0] + ' VE ' + d[1];
+  return d.join(', ');
+}
+/* ===== A/C DOCS HUCRE OZETI =====
+   Yalnizca EVRAK durumu anlatilir — firma, kuyruk ve sigorta onay
+   sureci PERMISSION hucresinde izlenir, burada tekrarlanmaz.
+   Evraklarin cogu geldiyse EKSIK olanlar yazilir; az geldiyse
+   yalnizca GELENLER yazilir. Amac hucrede en az yazi ile en cok
+   bilgi vermek.                                                     */
+function acDocsOzet(alan){
+  var items = (alan && alan.items) || [];
+  var geldi = [], istendi = [], yok = [];
+  items.forEach(function(i){
+    if(!i || !i.ad) return;
+    if(i.durum === 'geldi')        geldi.push(i.ad);
+    else if(i.durum === 'istendi') istendi.push(i.ad);
+    else                           yok.push(i.ad);
+  });
+  var toplam = geldi.length + istendi.length + yok.length;
+  if(!toplam) return '';
+  /* Hepsi geldiyse hucre kisaca OK der — diger hucrelerle ayni dil */
+  if(geldi.length === toplam) return 'OK';
+
+  /* Hic evrak gelmemis */
+  if(!geldi.length){
+    var p0 = [];
+    if(istendi.length) p0.push(acAdListe(istendi) + ' İSTENDİ');
+    if(yok.length)     p0.push(acAdListe(yok) + ' EKSİK');
+    return p0.join('; ');
+  }
+  /* Cogu geldi -> eksikleri yaz */
+  if(geldi.length * 2 >= toplam){
+    var p1 = [];
+    if(yok.length)     p1.push(acAdListe(yok) + ' EKSİK');
+    if(istendi.length) p1.push(acAdListe(istendi) + ' İSTENDİ');
+    return p1.join('; ');
+  }
+  /* Az geldi -> yalniz gelenleri yaz */
+  return acAdListe(geldi) + ' GELDİ';
+}
+
 function tkOzetUret(alan, kod){
   var a0 = kod ? tkAlanBul(kod) : null;
-  /* A/C DOCS: suresi dolan evrak varsa hucre OK diyemez */
-  if(kod === 'acdocs' && alan && alan._uatr){
-    var yn = acYenilemeOzeti(alan._uatr, alan);
-    if(yn){
-      var elleY = (alan.not||'').trim();
-      return elleY ? (elleY + ' / ' + yn.yazi) : yn.yazi;
+  /* A/C DOCS: once suresi dolan evrak kontrol edilir, sonra evrak ozeti.
+     Her iki durumda da yalnizca EVRAKTAN soz edilir.                 */
+  if(kod === 'acdocs'){
+    var elleA = (alan.not||'').trim();
+    if(alan && alan._uatr){
+      var yn = acYenilemeOzeti(alan._uatr, alan);
+      if(yn) return elleA ? (elleA + ' / ' + yn.yazi) : yn.yazi;
     }
+    var ozA = acDocsOzet(alan);
+    if(elleA && ozA) return elleA + ' / ' + ozA;
+    return elleA || ozA;
   }
   /* Ucus iptal edildiyse hucrede iptal isi gorunur — memur neyin
      iptal edilecegini listeden degil, dogrudan hucreden okur.    */
@@ -11032,6 +11079,35 @@ function pmTarihUcusaYeter(uatr, iso){
    evrak tarihleri ucusa yetiyorsa. Kutucuklar elle isaretlenmedigi
    icin tarihler esas olcudur — 755 gun gecerli ruhsati olan firmaya
    "evraklar bekleniyor" demek yanlistir.                            */
+/* ===== FIRMA UYUMSUZLUGU =====
+   Firma onayi UCUSUN operatorunden degil, UCAK kaydinda yazili
+   firmadan okunur (EVU[tescil].firmaAd). Ucagin operatoru degisince
+   ucus kaydinda yeni operator gorunur ama uc'agin firma alani eskide
+   kalir; eski firmanin onayi oldugu icin "FIRMA OK" yazilirdi.
+   Bu fonksiyon iki adi karsilastirir ve uyusmuyorsa bildirir.
+   Ad bilgilerinden biri bossa karsilastirma YAPILMAZ — yanlis alarm
+   vermemek icin.                                                     */
+function pmFirmaUyumsuzlugu(uatr){
+  if(typeof evUcakBul !== 'function' || typeof tkKayitAl !== 'function') return null;
+  var k = tkKayitAl(uatr);
+  if(!k) return null;
+  var ucusFirma = String(k.operator || '').trim();
+  if(!ucusFirma) return null;
+  var ucak = evUcakBul(k.reg || '');
+  if(!ucak) return null;
+  var kayitli = String(ucak.firmaAd || '').trim();
+  if(!kayitli) return null;
+  var n = (typeof evNrm === 'function') ? evNrm : function(x){
+    return String(x||'').toUpperCase().replace(/[^A-Z0-9]/g,''); };
+  var a1 = n(ucusFirma), a2 = n(kayitli);
+  if(!a1 || !a2) return null;
+  if(a1 === a2) return null;
+  /* Biri digerinin icinde geciyorsa ayni firma sayilir
+     ("AVCAIR LTD PTY" ~ "AVCAIR")                                    */
+  if(a1.indexOf(a2) >= 0 || a2.indexOf(a1) >= 0) return null;
+  return { ucus:ucusFirma, kayitli:kayitli };
+}
+
 function pmAsamaTamamMi(uatr, kod){
   var pm = pmAl(uatr);
   if(pmAsamaOk(pm, kod)) return true;
@@ -11041,6 +11117,8 @@ function pmAsamaTamamMi(uatr, kod){
               ? evFirmaBul(ucak.firmaKod, ucak.firmaAd) : null;
   var airtaxi = (pm.opTipi === 'airtaxi');
   if(kod === 'firma'){
+    /* Ucagin operatoru degismisse eski firmanin onayi sayilmaz */
+    if(pmFirmaUyumsuzlugu(uatr)) return false;
     if(!firma) return false;
     if(!pmAlanYeter(uatr, 'firma.lisans')) return false;
     if(airtaxi){
@@ -11117,6 +11195,16 @@ function pmPermiKarar(uatr){
   var ucak  = (typeof evUcakBul === 'function') ? evUcakBul(k.reg || '') : null;
   var firma = (ucak && typeof evFirmaBul === 'function')
               ? evFirmaBul(ucak.firmaKod, ucak.firmaAd) : null;
+
+  /* ---- 0) OPERATOR DEGISMIS MI ----
+     Uyusmuyorsa eski firmanin onayina GUVENILMEZ; zincir burada durur. */
+  var uyms = pmFirmaUyumsuzlugu(uatr);
+  if(uyms){
+    pmPermiKarar.seviye = 'kirmizi';
+    return 'OPERATOR DEGISMIS: UCAK KAYDINDA ' + uyms.kayitli.toUpperCase() +
+           ', UCUSTA ' + uyms.ucus.toUpperCase() +
+           ' — YENI FIRMA KAYDI YAPILMADAN ESKI ONAY SAYILMAZ';
+  }
 
   /* ---- 1) FIRMA KAYDI ----
      Firma kaydi YALNIZCA ruhsat / yetki / anlasma tarihlerine bakar.
@@ -14966,9 +15054,28 @@ var TESCIL_ARC = [
   /* San Marino ARC VERMEZ; her seferinde YENI AW duzenler. Bu yuzden
      ARC de INQUIRY de LOGBOOK da istenmez — yalnizca guncel AW.      */
   { ulke:'San Marino',   kalip:/^T7/,                yerine:'AW' },
-  { ulke:'Avustralya',   kalip:/^VH/,                yerine:'CAAINQ_LOG' },
+  /* Avustralya (CASA) ARC VERMEZ ve CoA'yi sureli duzenlemez; bu yuzden
+     CAA sorgusu da istenmez. Yerine son bakim kaydi (Maintenance
+     Logbook) ve AC 21-02 belgesi yuklenir. Kaynak: CASA AC 21-02 v2.1
+     (Mayis 2020), sayfa 20, bolum 10.1.1.                            */
+  { ulke:'Avustralya',   kalip:/^VH/,                yerine:'LOGBOOK' },
   { ulke:'Man Adası',    kalip:/^M[A-Z]{4}$/,        yerine:'AW' }
 ];
+
+/* Tescil grubuna ozel, evrak listesinin ustunde gosterilen kural notu */
+var TESCIL_GRUP_NOT = {
+  VH:
+    '<b>VH — Avustralya (CASA)</b><br>' +
+    'CASA <b>ARC düzenlemez</b>: Avustralya CoA\'sı süreli değil, dönemsel ' +
+    'yenileme istenmez. Bu yüzden ARC de CAA tescil sorgusu da istenmez.<br>' +
+    '• ARC yerine <b>son bakım kaydı (Maintenance Logbook)</b> yüklenir.<br>' +
+    '• Yanına <b>AC 21-02 Standard Certificates of Airworthiness</b> belgesi eklenir.<br>' +
+    '• Otomasyonda <b>kuyruk başvurusu açıklamasına</b> şu not yazılır: ' +
+    '<i>Avustralya CAA\'sının ARC düzenlemediği bilgisi, ekteki AC 21-02 v2.1 ' +
+    '(Mayıs 2020) belgesinin <b>20. sayfasında, 10. bölümde</b> yer almaktadır.</i><br>' +
+    '• <b>GAAC</b> (General Aviation Approval / Private Flight Ops Approval) ' +
+    'Avustralya tescillerinde <b>yoktur</b>, istenmez.'
+};
 
 /* Tescilin ARC kurali — ARC veren ulkelerde null doner */
 function tescilArcKurali(reg){
@@ -15083,6 +15190,10 @@ var UCAK_EVRAK = {
 ['M','XA','C','PP','B','HL','VH'].forEach(function(g){
   UCAK_EVRAK.private[g] = UCAK_EVRAK.private.OTHER.slice();
   UCAK_EVRAK.airtaxi[g] = UCAK_EVRAK.airtaxi.OTHER.slice();
+});
+/* VH (Avustralya): GAAC diye bir onay YOKTUR — listeden cikarilir. */
+['private','airtaxi'].forEach(function(t){
+  UCAK_EVRAK[t].VH = UCAK_EVRAK[t].VH.filter(function(k){ return k !== 'GAAC'; });
 });
 
 /* Tescilden grup tespiti: N123AB -> N, OE-LGA -> OE, T7-ROYAL -> T7 */
@@ -15849,6 +15960,14 @@ function acModalCiz(uatr){
        'style="color:var(--accent);word-break:break-all;">'+imzaAdres+'</a>'+
        '</div>';
 
+  /* Tescil grubuna ozel kural notu */
+  var grupNot = TESCIL_GRUP_NOT[pm.tescilGrup];
+  if(grupNot){
+    h += '<div style="margin:0 0 10px;padding:8px 11px;background:rgba(10,132,255,.10);'+
+         'border-left:3px solid var(--accent);border-radius:4px;font-size:0.72rem;'+
+         'line-height:1.6;">'+ grupNot +'</div>';
+  }
+
   var kodlar = (UCAK_EVRAK[pm.opTipi] || UCAK_EVRAK.private)[pm.tescilGrup] || [];
   var gosterilen = kodlar.filter(function(kod){ return evrakGerekli(kod, pm, uatr); });
   var kaldirilan = kodlar.filter(function(kod){ return !evrakGerekli(kod, pm, uatr); });
@@ -16280,7 +16399,10 @@ function pmOzetGuncelle(uatr){
     (tarihNot ? '<div style="font-size:0.75rem;color:var(--warning);margin-top:5px;">⚠️ '+
     tkEsc(tarihNot)+'</div>' : '');
   k.alanlar['permi'].ozet  = h.yazi + (tarihNot ? ' | ' + tarihNot : '');
-  k.alanlar['acdocs'].ozet = k.alanlar['permi'].ozet;
+  /* A/C DOCS ARTIK PERMISSION'IN OZETINI ALMAZ.
+     Firma / kuyruk / sigorta onay sureci PERMISSION'da izlenir;
+     A/C DOCS yalnizca evraklarin kendisini anlatir.               */
+  k.alanlar['acdocs'].ozet = tkOzetUret(k.alanlar['acdocs'], 'acdocs');
 }
 
 
@@ -20204,7 +20326,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.26.0';
+const APP_SURUM = '9.27.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
