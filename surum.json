@@ -1,11 +1,15 @@
 {
-  "surum": "9.44.0",
+  "surum": "9.46.0",
   "tarih": "20.12.2026",
   "degisiklikler": [
-    "DÜZELTME: Değişiklik yapılan CHECKLIST satırı artık vurgulanıyor. Mekanizma (tkSatirVurgula, tkVurguyuUygula ve tk-vurgu stili) zaten yazılmıştı ama hiçbir yerden çağrılmıyordu — bu yüzden defalarca denememe rağmen hiç görünmedi",
-    "Vurgu sadeleştirildi: üstten ve alttan çizgi kaldırıldı, mavi tonu düşürüldü, süre 2.2 saniyeden 1.8 saniyeye indi. Sadece sol kenarda ince bir çizgi kaldı",
-    "DÜZELTME: Kalkış tarihi belli olmayan uçuşlarda artık evrak bitiş uyarısı verilmiyor. Hangi tarihe yetmesi gerektiği bilinmeden 'yetmiyor' demek anlamsızdı. Yerine tek satır: 'KALKIS BELLI OLUNCA KONTROL ET'. Süresi zaten DOLMUŞ evrak yine bildiriliyor — o uçuş tarihinden bağımsız",
-    "DÜZELTME: Firma kaydı artık farklı yazımla da bulunuyor. 'DC Aviation Al Futtaim L.L.C.' ile 'DC AVIATION AL FUTTAIM LLC' aynı firma sayılıyor; noktalama ve şirket türü eki yüzünden firma bulunamıyor ve hücre firma yokmuş gibi davranıyordu",
-    "Firma bulunamadığında ipucu artık uçak kaydındaki firma adını ve kodunu yazıyor — hangi eşleşmenin tutmadığı görünsün"
+    "ICAO üyesi olmayan tescilin üst uçuşunda SHGM otomasyon zinciri artık baştan işliyor: Firma Kaydı → (Air Taxi ise HMMS) → Kuyruk Kaydı + 3. Şahıs Sigorta → Münferit Permi. Önceden yalnız Overflight Permi aşaması görünüyordu",
+    "Münferit permi aynı zamanda geçiş iznidir (CAT… transit üst uçuş, CAG… Türkiye'ye genel havacılık), bu yüzden ayrıca Overflight Permi aşaması sorulmuyor — tek permi, tek numara",
+    "Hücre metni zincirin neresinde olunduğunu yazıyor: OTOMASYON KAYDI → FIRMA BASVURULDU → FIRMA OK - HMMS BASVUR → HMMS BASVURULDU → KUYRUK BASVUR → KUYRUK BASVURULDU, 3SAHIS SIGORTA BASVURULACAK/BASVURULDU → KUYRUK OK → OFLT PERMI BASVURULDU → OFLT PERMI OK [CAT185]",
+    "Firma evraklarının bir kısmı geldiyse eksikler hücrede sayılıyor: OTOMASYON KAYDI(RUHSAT, YETKI EKSIK). Hiç gelmediyse veya hepsi geldiyse liste yazılmıyor",
+    "Private firmada HMMS zincire girmiyor, firma kaydından sonra doğrudan kuyruk geliyor",
+    "ICAO üyesi tescillerde eski davranış aynen duruyor — yalnız Overflight Permi aşaması",
+    "YENİ: Permi numarası girilen HER uçuşta geçerlilik penceresi hesaplanıyor. Uçuş 10 Kasım 10:00 yerel ise permi 09NOV 10:00 – 13NOV 10:00 arası geçerli (uçuştan −24 saat / +72 saat). PERMISSION hücresinin üstüne gelince görünüyor",
+    "Permi kodunun harfi açıklanıyor: CAT… transit üst uçuş, CAG… Türkiye'ye genel havacılık uçuşu, FIC… ve HTKM… FIC onayı. CA-T144, FIC-144 gibi tireli yazımlar da tanınıyor",
+    "OMCL hücre ipuçları tarayıcının kendi kutusundan çıkarıldı. Artık bölümlenmiş, etiket/değer hizalı bir kart: Uçuş · Tescil · Firma · Operatör, Belgeler (bitiş tarihleri ve kalan gün), Aşamalar (tamam / bekleyen), Permi (numara ve geçerlilik). İç tanı satırları (\"[kutucuk: onaylandi]\") kaldırıldı"
   ]
 }

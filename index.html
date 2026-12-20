@@ -361,6 +361,50 @@ tr.tk-vurgu > td:first-child{ box-shadow:inset 2px 0 0 var(--accent); }
   #dhmi-sayfa{width:auto !important;max-width:none !important;margin:0 !important;
     box-shadow:none !important;padding:0 !important;}
 }
+
+/* ---------- OMCL hucre ipucu karti ----------
+   Tarayicinin kendi title kutusunun yerine gecer: gec aciliyor,
+   yazi tipi ve satir sonu ayarlanamiyordu.                          */
+#tk-ip{
+  position:fixed; z-index:99999; display:none; pointer-events:none;
+  max-width:400px; padding:11px 13px 9px; border-radius:11px;
+  background:var(--surface); color:var(--text);
+  border:1px solid var(--border);
+  box-shadow:0 16px 40px rgba(0,0,0,.36), 0 2px 8px rgba(0,0,0,.22);
+  font-size:0.78rem; line-height:1.5;
+  transition:opacity .12s ease; opacity:0;
+}
+#tk-ip .ip-bas{
+  font-size:0.63rem; font-weight:800; letter-spacing:.1em;
+  text-transform:uppercase; color:var(--muted);
+  margin:0 0 8px; padding-bottom:6px;
+  border-bottom:1px solid var(--border);
+}
+#tk-ip .ip-blok{
+  margin-top:8px; padding-top:7px; border-top:1px solid var(--border);
+}
+#tk-ip .ip-bas + .ip-blok{ margin-top:0; padding-top:0; border-top:0; }
+#tk-ip .ip-k{
+  font-size:0.61rem; font-weight:800; letter-spacing:.09em;
+  text-transform:uppercase; color:var(--muted); margin:0 0 5px;
+}
+#tk-ip .ip-r{
+  display:grid; grid-template-columns:78px 1fr; gap:0 10px;
+  align-items:baseline; margin:2px 0;
+}
+#tk-ip .ip-e{ color:var(--muted); font-size:0.71rem; }
+#tk-ip .ip-d{ font-size:0.77rem; }
+#tk-ip .ip-ek{ color:var(--muted); font-size:0.71rem; }
+#tk-ip .ip-metin{ white-space:pre-line; font-size:0.77rem; }
+#tk-ip b{ font-weight:700; font-variant-numeric:tabular-nums; }
+#tk-ip .ip-vurgu{
+  margin-left:-13px; margin-right:-13px; padding:8px 13px 2px;
+  background:rgba(125,145,255,.10);
+}
+#tk-ip .ip-alt{
+  margin-top:9px; padding-top:6px; border-top:1px solid var(--border);
+  font-size:0.67rem; color:var(--muted); letter-spacing:.04em;
+}
 </style>
 
 <!-- Firebase SDK -->
@@ -11112,6 +11156,13 @@ function tescilIcaoUyesiMi(reg){
   for(var i=0;i<ICAO_DISI_TESCIL.length;i++){
     if(ICAO_DISI_TESCIL[i].kalip.test(r)) return false;
   }
+  /* OM_PERMI_ONEK listesi (Man Adasi, Bermuda, Cayman, Guernsey, Jersey,
+     BVI, Turks & Caicos, Cebelitarik, Anguilla, Aruba) Chicago
+     Sozlesmesi'ne kendi adina taraf OLMAYAN sicilleri sayar; munferit
+     permi gerekmesinin sebebi de budur. Iki liste ayni seyi anlatiyordu
+     ama birbirinden habersizdi: MIAMI icin "ICAO uyesi" deniyor, ayni
+     anda "munferit permi gerekli" deniyordu.                        */
+  if(typeof omPermiYeri === 'function' && omPermiYeri(r)) return false;
   return true;
 }
 
@@ -11332,6 +11383,82 @@ function pmAsamaTamamMi(uatr, kod){
 /* pmPermiKarar metni dondurur; rengi belirleyen SIDDET bilgisini
    fonksiyonun kendi ozelligine yazar (pmPermiKarar.seviye). Cagirdiktan
    hemen sonra okunur — arada baska cagri olmaz.                        */
+/* ICAO uyesi OLMAYAN tescilin ust ucusunda firma kaydi icin istenen
+   evraklardan hangileri daha gelmedi? Hic gelmemisse veya hepsi
+   gelmisse liste yazilmaz; yalniz BIR KISMI gelmisse eksikler sayilir. */
+function pmOfltEvrakEksik(uatr){
+  var pm = pmAl(uatr);
+  var ev = pm.evraklar || {};
+  var gerekli = [], gelen = 0;
+  PERMI_EVRAK.forEach(function(e){
+    if(e.kapsam !== 'firma' && e.kapsam !== 'her') return;
+    if(e.opsiyonel) return;
+    if(!pmGerekliMi(e, pm)) return;
+    gerekli.push(e.kod);
+    if(evGeldiMi(ev[e.kod])) gelen++;
+  });
+  if(!gerekli.length) return [];
+  if(gelen === 0 || gelen === gerekli.length) return [];
+  return gerekli.filter(function(kod){ return !evGeldiMi(ev[kod]); });
+}
+
+/* ICAO uyesi OLMAYAN tescilin ust ucus zinciri — hucre metni.
+   Sira: firma kaydi -> (Air Taxi ise HMMS) -> kuyruk + 3. sahis
+   sigorta -> munferit permi. Munferit permi alinana kadar her
+   satirin sonuna "+ MUNFERIT PERMI AL" eklenir.                   */
+function pmOfltZincirMetni(uatr){
+  var pm = pmAl(uatr);
+  var EK = ' (TESCIL ICAO UYESI DEGIL)';
+  var dP = pmAsamaDurum(pm, 'permi');
+
+  /* Permi basvurusu yapildiysa zincir bitmistir, basa donulmez */
+  if(dP === 'onaylandi'){
+    pmPermiKarar.seviye = 'yesil';
+    var no = String(pm.permiNo || '').trim().toUpperCase();
+    return 'OFLT PERMI OK' + (no ? ' [' + no + ']' : '');
+  }
+  if(dP === 'basvuruldu' || dP === 'revize'){
+    pmPermiKarar.seviye = 'sari';
+    return 'OFLT PERMI BASVURULDU' + EK;
+  }
+
+  var SON = ' + MUNFERIT PERMI AL' + EK;
+  pmPermiKarar.seviye = 'kirmizi';
+
+  /* 1) FIRMA KAYDI */
+  if(!pmAsamaTamamMi(uatr, 'firma')){
+    if(pmAsamaDurum(pm, 'firma') === 'basvuruldu')
+      return 'OFLT — FIRMA BASVURULDU' + SON;
+    var eksik = pmOfltEvrakEksik(uatr);
+    return 'OFLT — OTOMASYON KAYDI' +
+           (eksik.length ? '(' + eksik.join(', ') + ' EKSIK)' : '') + SON;
+  }
+
+  /* 2) HMMS — yalniz Air Taxi firmada */
+  if(pm.opTipi === 'airtaxi' && !pmAsamaTamamMi(uatr, 'hmms')){
+    if(pmAsamaDurum(pm, 'hmms') === 'basvuruldu')
+      return 'OFLT — HMMS BASVURULDU' + SON;
+    return 'OFLT — FIRMA OK - HMMS BASVUR' + SON;
+  }
+
+  /* 3) KUYRUK + 3. SAHIS SIGORTA — ilk kayitta birlikte basvurulur.
+     SHGM once sigortayi onaylar, sigorta onayliysa kuyrugu onaylar. */
+  var kOk = pmAsamaTamamMi(uatr, 'kuyruk');
+  var sOk = pmAsamaTamamMi(uatr, 'thirdp');
+  if(!kOk || !sOk){
+    if(pmAsamaDurum(pm, 'kuyruk') === 'basvuruldu'){
+      var sDurum = (sOk || pmAsamaDurum(pm, 'thirdp') === 'basvuruldu')
+                   ? 'BASVURULDU' : 'BASVURULACAK';
+      return 'OFLT — KUYRUK BASVURULDU, 3SAHIS SIGORTA ' + sDurum + SON;
+    }
+    return 'OFLT — KUYRUK BASVUR' + SON;
+  }
+
+  /* 4) Zincir tamam — permi basvurusu yapilabilir */
+  pmPermiKarar.seviye = 'turuncu';
+  return 'OFLT — KUYRUK OK' + SON;
+}
+
 function pmPermiKarar(uatr){
   /* Varsayilan KIRMIZI: siddeti acikca belirlenmemis her donus guvenli
      tarafta kalsin diye engel sayilir. */
@@ -11361,31 +11488,33 @@ function pmPermiKarar(uatr){
   var ev = pm.evraklar || {};
   var airtaxi = (pm.opTipi === 'airtaxi');
 
-  /* ---- OVERFLIGHT: zincir isletilmez ---- */
+  /* ---- OVERFLIGHT ---- */
   if(pmOverflightMi(uatr)){
-    if(pmAsamaOk(pm,'overflight')){ pmPermiKarar.seviye = 'yesil';
-                                    return 'OVERFLIGHT PERMI OK'; }
-    /* UST UCUS (SHGM a maddesi):
-         tescil ICAO uyesi      -> otomasyon kaydi da permi de GEREKMEZ
-         tescil ICAO uyesi degil -> otomasyon kaydi + munferit permi    */
     var matO = pmOtomasyonPermiDurumu(uatr);
     var diO  = disIsleriPermi(uatr);
-    if(!matO.permi && !diO.gerek && !pm.permiGerek){
+    /* Israil / Libya ust ucusu: politik gerekce, Dis Isleri onayina bagli.
+       Tescil ne olursa olsun once bu gelir.                           */
+    if(diO.gerek){
+      return 'UST UCUS — ' + diO.ulkeler.join(', ') +
+             ' DIS ISLERI PERMISI ALINACAK (DEKONT + GENDEC + PASAPORT)';
+    }
+    /* TESCIL ICAO UYESI DEGIL -> SHGM otomasyon zinciri bastan isler */
+    if(matO.icaoUye === false || pm.icaoUye === false){
+      return pmOfltZincirMetni(uatr);
+    }
+    if(pmAsamaOk(pm,'overflight')){ pmPermiKarar.seviye = 'yesil';
+                                    return 'OVERFLIGHT PERMI OK'; }
+    /* ICAO uyesi tescil (SHGM a maddesi): otomasyon kaydi da permi de
+       gerekmez, yalniz hava sahasi gecis izni alinir.                 */
+    if(!matO.permi && !pm.permiGerek){
       pmPermiKarar.seviye = 'yesil';
       return 'UST UCUS — TESCIL ICAO UYESI, OTOMASYON KAYDI VE PERMI GEREKMIYOR' +
              (diO.ustMuaf.length
               ? ' (' + diO.ustMuaf.join(', ') + ' — UCUS PLANINA AMAC YAZ)' : '');
     }
-    if(diO.gerek){
-      /* Israil / Libya ust ucusu: politik gerekce, Dis Isleri onayina bagli */
-      return 'UST UCUS — ' + diO.ulkeler.join(', ') +
-             ' DIS ISLERI PERMISI ALINACAK (DEKONT + GENDEC + PASAPORT)';
-    }
-    var yerO = (typeof omPermiYeri === 'function') ? omPermiYeri(k.reg || '') : null;
-    return 'UST UCUS — OTOMASYON KAYDI + MUNFERIT PERMI ALINACAK' +
-           (matO.icaoUye === false ? ' (TESCIL ICAO UYESI DEGIL)'
-            : (yerO ? ' — ' + yerO.yer + ' tescili' : '')) +
-           ' — EK EVRAK ISTENMEZ';
+    /* ICAO uyesi ama munferit permi elle isaretlenmis */
+    pmPermiKarar.seviye = 'sari';
+    return 'UST UCUS — OVERFLIGHT PERMI BEKLENIYOR';
   }
 
   var ucak  = (typeof evUcakBul === 'function') ? evUcakBul(k.reg || '') : null;
@@ -16802,44 +16931,77 @@ function pmFirmaEksikleri(uatr){
   return eksik;
 }
 
-/* PERMISSION hucresinin ipucu metni — hangi asama neden gecti/gecmedi */
+/* PERMISSION hucresinin ipucu KARTI — bolum bolum, etiket/deger.
+   Eskiden tarayicinin title kutusu icin duz metindi; icinde
+   "[kutucuk: onaylandi]" gibi ic tani satirlari vardi.             */
+function pmIpSatir(etiket, deger){
+  if(deger == null || deger === '') return '';
+  return '<div class="ip-r"><span class="ip-e">' + etiket +
+         '</span><span class="ip-d">' + deger + '</span></div>';
+}
+function pmIpBlok(baslik, govde, sinif){
+  if(!govde) return '';
+  return '<div class="ip-blok' + (sinif ? ' ' + sinif : '') + '">' +
+         (baslik ? '<div class="ip-k">' + baslik + '</div>' : '') + govde + '</div>';
+}
+
 function pmPermiIpucu(uatr){
   var pm = pmAl(uatr), k = tkKayitAl(uatr);
   var u  = (typeof evUcakBul === 'function') ? evUcakBul(k.reg || '') : null;
   var f  = (u && typeof evFirmaBul === 'function') ? evFirmaBul(u.firmaKod, u.firmaAd) : null;
   var gun = k._depISO || k._arrISO || '';
-  var sat = [];
-  sat.push('Uçuş günü: ' + (gun ? tkEvGunAy(gun) : 'kayıtta tarih yok'));
-  sat.push('Tescil: ' + (k.reg || '—') + (u ? '' : '  (uçak kayıtlarında YOK)'));
-  sat.push('Firma: ' + (f ? (f.ad || f.kod) : '—') +
-           (f ? '' : '  (firma kaydı bulunamadı — uçak kaydındaki firma adı: "' +
-                     ((u && u.firmaAd) || '—') + '", kod: "' +
-                     ((u && u.firmaKod) || '—') + '")'));
-  sat.push('Operatör: ' + (pm.opTipi === 'airtaxi' ? 'Air Taxi' : 'Private') +
-           ' · Tescil ICAO üyesi: ' + (pm.icaoUye === false ? 'HAYIR' : 'evet'));
-  sat.push('');
-  if(f){
-    [['RUHSAT', f.lisans], ['YETKI', f.otorite], ['ANLASMA', f.anlasma],
-     ['HMMS', f.sigorta]].forEach(function(x){
-      sat.push('  ' + x[0] + ': ' + (x[1] ? tkEvGunAy(x[1]) +
-        (gun ? '  (' + (tkEvGunFark(gun, x[1])) + ' gün)' : '') : '—'));
-    });
+
+  /* --- 1) Ucusun kimligi --- */
+  var ust = '';
+  ust += pmIpSatir('Uçuş', (gun ? tkEsc(tkEvGunAy(gun)) : 'tarih yok') +
+                   (k.ap ? ' <span class="ip-ek">' + tkEsc(k.ap) + '</span>' : ''));
+  ust += pmIpSatir('Tescil', tkEsc(k.reg || '—') +
+                   (u ? '' : ' <span class="ip-ek">kayıtlarda yok</span>'));
+  ust += pmIpSatir('Firma', f ? tkEsc(f.ad || f.kod)
+                              : '— <span class="ip-ek">kaydı bulunamadı</span>');
+  ust += pmIpSatir('Operatör', (pm.opTipi === 'airtaxi' ? 'Air Taxi' : 'Private') +
+                   (pm.icaoUye === false
+                    ? ' <span class="ip-ek">· tescil ICAO üyesi değil</span>' : ''));
+
+  /* --- 2) Belge bitis tarihleri --- */
+  var bg = '';
+  function bel(ad, iso){
+    if(!iso){ bg += pmIpSatir(ad, '<span class="ip-ek">—</span>'); return; }
+    var fark = gun ? tkEvGunFark(gun, iso) : null;
+    bg += pmIpSatir(ad, tkEsc(tkEvGunAy(iso)) +
+          (fark == null ? '' : ' <span class="ip-ek">' + fark + ' gün</span>'));
   }
-  if(u){
-    [['AW', u.aw], ['3. SAHIS', u.sigorta3]].forEach(function(x){
-      sat.push('  ' + x[0] + ': ' + (x[1] ? tkEvGunAy(x[1]) +
-        (gun ? '  (' + (tkEvGunFark(gun, x[1])) + ' gün)' : '') : '—'));
-    });
-  }
-  sat.push('');
-  ['firma','hmms','kuyruk','thirdp'].forEach(function(kod){
-    var ad = {firma:'Firma kaydı', hmms:'HMMS', kuyruk:'Kuyruk kaydı', thirdp:'3. şahıs'}[kod];
-    sat.push('  ' + ad + ': ' + (pmAsamaTamamMi(uatr, kod) ? 'TAMAM' : 'EKSİK') +
-             '  [kutucuk: ' + pmAsamaDurum(pm, kod) + ']');
+  if(f){ bel('RUHSAT', f.lisans); bel('YETKI', f.otorite);
+         bel('ANLASMA', f.anlasma); bel('HMMS', f.sigorta); }
+  if(u){ bel('AW', u.aw); bel('3. ŞAHIS', u.sigorta3); }
+
+  /* --- 3) Asamalar: tamamlananlar tek satirda toplanir --- */
+  var oflt = (typeof pmOverflightMi === 'function') ? pmOverflightMi(uatr) : false;
+  var ADLAR = { firma:'Firma kaydı', hmms:'HMMS', kuyruk:'Kuyruk kaydı',
+                thirdp:'3. şahıs', permi:'Münferit permi',
+                overflight:'Overflight permi' };
+  var tamam = [], bekleyen = [];
+  PERMI_ASAMA.forEach(function(a){
+    if(!pmAsamaGerekli(a, pm, oflt)) return;
+    var ad = ADLAR[a.kod] || a.ad;
+    if(pmAsamaTamamMi(uatr, a.kod)) tamam.push(ad);
+    else {
+      var d = pmAsamaDurum(pm, a.kod);
+      bekleyen.push(ad + (d === 'basvuruldu' ? ' (başvuruldu)' : ''));
+    }
   });
+  var ag = '';
+  ag += pmIpSatir('Tamam',    tamam.length    ? tkEsc(tamam.join(', '))    : null);
+  ag += pmIpSatir('Bekleyen', bekleyen.length ? tkEsc(bekleyen.join(', ')) : null);
   var eks = pmFirmaEksikleri(uatr);
-  if(eks.length){ sat.push(''); sat.push('Firma kaydı neden eksik: ' + eks.join(', ')); }
-  return sat.join('\n');
+  if(eks.length && !pmAsamaTamamMi(uatr, 'firma'))
+    ag += pmIpSatir('Neden', tkEsc(eks.join(', ')));
+
+  /* --- 4) Permi numarasi ve gecerlilik penceresi --- */
+  var pg = (typeof permiGecerlilikNotu === 'function') ? permiGecerlilikNotu(uatr) : '';
+
+  return pmIpBlok('', ust) + pmIpBlok('Belgeler', bg) +
+         pmIpBlok('Aşamalar', ag) + (pg ? pmIpBlok('Permi', pg, 'ip-vurgu') : '');
 }
 
 /* HMMS (firma sigortasi) bu kayit icin gerekli mi?
@@ -17197,7 +17359,21 @@ function pmOverflightMi(uatr){
    ucak Turkiye'ye inmez, yer hizmeti verilmez, kuyruk kaydi aranmaz.
    Tek gereken Turkiye hava sahasi gecis iznidir.                     */
 function pmAsamaGerekli(as, pm, oflt){
-  if(oflt)                      return as.kod === 'overflight';
+  if(oflt){
+    /* TESCIL ICAO UYESI DEGILSE (orn. Man Adasi M-) otomasyon zinciri
+       bastan isler: FIRMA KAYDI -> (Air Taxi ise HMMS) -> KUYRUK + 3.
+       SAHIS SIGORTA -> MUNFERIT PERMI. Munferit permi ayni zamanda
+       gecis iznidir (CAT... transit, CAG... Turkiye'ye genel havacilik),
+       bu yuzden ayrica Overflight Permi asamasi sorulmaz.            */
+    if(pm && pm.icaoUye === false){
+      if(as.kod === 'overflight') return false;
+      if(as.kosul === 'airtaxi')  return pm.opTipi === 'airtaxi';
+      return true;
+    }
+    /* ICAO uyesi tescil: ucak Turkiye'ye inmez, yer hizmeti verilmez,
+       kuyruk kaydi aranmaz. Tek gereken hava sahasi gecis iznidir. */
+    return as.kod === 'overflight';
+  }
   if(as.kod === 'overflight')   return false;
   if(as.kosul === 'airtaxi')    return pm.opTipi === 'airtaxi';
   if(as.kosul === 'permigerek') return !!pm.permiGerek;
@@ -19928,6 +20104,159 @@ function tkSutunlar(){
     .concat([{ kod:'remarks', ad:'REMARKS', g:150 }]);
 }
 
+/* ================= OMCL HUCRE IPUCU =================
+   Tarayicinin kendi title= kutusu yerine bicimlendirilebilen tek bir
+   kart kullanilir: title gec aciliyor, yazi tipi ve satir sonu
+   ayarlanamiyor, uzun gerekceler tek blok halinde okunaksiz cikiyordu. */
+var _tkIpEl = null, _tkIpZaman = null;
+
+function tkIpKur(){
+  if(_tkIpEl && document.body.contains(_tkIpEl)) return _tkIpEl;
+  _tkIpEl = document.createElement('div');
+  _tkIpEl.id = 'tk-ip';
+  document.body.appendChild(_tkIpEl);
+  return _tkIpEl;
+}
+
+function tkIpYerlestir(e){
+  var el = _tkIpEl;
+  if(!el || el.style.display !== 'block') return;
+  var g = el.getBoundingClientRect();
+  var x = e.clientX + 16, y = e.clientY + 18;
+  if(x + g.width  > window.innerWidth  - 12) x = e.clientX - g.width  - 12;
+  if(y + g.height > window.innerHeight - 12) y = e.clientY - g.height - 12;
+  el.style.left = (x < 8 ? 8 : x) + 'px';
+  el.style.top  = (y < 8 ? 8 : y) + 'px';
+}
+
+function tkIpAc(e, kodlu){
+  var html = '';
+  try{ html = decodeURIComponent(kodlu || ''); }catch(_){ html = ''; }
+  if(!html) return;
+  if(_tkIpZaman) clearTimeout(_tkIpZaman);
+  var yer = { clientX:e.clientX, clientY:e.clientY };
+  _tkIpZaman = setTimeout(function(){
+    var el = tkIpKur();
+    el.innerHTML = html;
+    el.style.display = 'block';
+    el.style.opacity = '0';
+    tkIpYerlestir(yer);
+    requestAnimationFrame(function(){ if(_tkIpEl) _tkIpEl.style.opacity = '1'; });
+  }, 130);
+}
+
+function tkIpGizle(){
+  if(_tkIpZaman){ clearTimeout(_tkIpZaman); _tkIpZaman = null; }
+  if(_tkIpEl){ _tkIpEl.style.opacity = '0'; _tkIpEl.style.display = 'none'; }
+}
+
+/* Kart govdesi: baslik serisi + satirlar + alt bilgi */
+function tkIpIcerik(baslik, satirlar, alt){
+  var h = baslik ? '<div class="ip-bas">' + baslik + '</div>' : '';
+  (satirlar || []).forEach(function(x){
+    if(x) h += '<div class="ip-sat">' + x + '</div>';
+  });
+  if(alt) h += '<div class="ip-alt">' + alt + '</div>';
+  return h;
+}
+
+/* Hucreye yazilacak oznitelik — tiklama ve konum takibiyle birlikte */
+function tkIpOznitelik(html){
+  if(!html) return '';
+  return ' onmouseenter="tkIpAc(event,\'' + encodeURIComponent(html) + '\')"' +
+         ' onmousemove="tkIpYerlestir(event)" onmouseleave="tkIpGizle()"';
+}
+
+/* ================= PERMI GECERLILIK PENCERESI =================
+   Permi ucustan 24 saat ONCE baslar, 72 saat SONRA biter.
+   Ornek: ucus 10 Kasim 10:00 yerel -> 09NOV 10:00 ile 13NOV 10:00.
+   Hesap duvar saati uzerinden (Date.UTC) yapilir; boylece tarayicinin
+   yaz saati uygulamasi 72 saatlik toplamayi kaydirmaz.              */
+var PERMI_ONCE_SAAT = 24, PERMI_SONRA_SAAT = 72;
+var PERMI_AY = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+
+function permiTarihYaz(d){
+  function ik(n){ return (n < 10 ? '0' : '') + n; }
+  return ik(d.getUTCDate()) + PERMI_AY[d.getUTCMonth()] + ' ' +
+         ik(d.getUTCHours()) + ':' + ik(d.getUTCMinutes());
+}
+
+function permiGecerlilik(uatr){
+  var k = (typeof tkKayitAl === 'function') ? tkKayitAl(uatr) : null;
+  if(!k) return null;
+  var adaylar = [k._arrISO, k._depISO].filter(function(x){
+    return x && String(x).slice(0,4) >= '2000';
+  }).sort();
+  if(!adaylar.length) return null;
+  var m = String(adaylar[0]).match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
+  if(!m) return null;
+  var t = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]));
+  if(isNaN(t.getTime())) return null;
+  var bas = new Date(t.getTime() - PERMI_ONCE_SAAT  * 3600000);
+  var bit = new Date(t.getTime() + PERMI_SONRA_SAAT * 3600000);
+  return { basYazi:permiTarihYaz(bas), bitYazi:permiTarihYaz(bit),
+           ucusYazi:permiTarihYaz(t) };
+}
+
+/* CAT144 -> T transit ust ucus permisi
+   CAG144 -> G Turkiye'ye genel havacilik kapsaminda ucus permisi
+   FIC144 / HTKM144 -> FIC tarafindan verilen permi                  */
+function permiKodAcikla(no){
+  var x = String(no || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if(/^CAT/.test(x))  return ' <span class="ip-ek">· transit üst uçuş</span>';
+  if(/^CAG/.test(x))  return ' <span class="ip-ek">· Türkiye’ye genel havacılık uçuşu</span>';
+  if(/^FIC/.test(x))  return ' <span class="ip-ek">· FIC onayı</span>';
+  if(/^HTKM/.test(x)) return ' <span class="ip-ek">· HTKM onayı</span>';
+  return '';
+}
+
+/* Permi numarasi girilmis HER ucusta gecerlilik penceresi gosterilir */
+function permiGecerlilikNotu(uatr){
+  var pm = (typeof pmAl === 'function') ? pmAl(uatr) : null;
+  if(!pm) return '';
+  var h = '', say = 0;
+  function ekle(ad, no){
+    if(!String(no || '').trim()) return;
+    var x = String(no).trim().toUpperCase();
+    say++;
+    h += pmIpSatir(ad, '<b>' + tkEsc(x) + '</b>' + permiKodAcikla(x));
+  }
+  ekle('Münferit',   pm.permiNo);
+  ekle('FIC',        pm.ficNo);
+  ekle('Overflight', pm.ofltPermiNo);
+  if(!say) return '';
+  var g = permiGecerlilik(uatr);
+  if(!g) return h + pmIpSatir('Geçerlilik',
+    '<span class="ip-ek">kalkış saati belli olunca hesaplanır</span>');
+  return h +
+    pmIpSatir('Geçerli', '<b>' + g.basYazi + '</b> – <b>' + g.bitYazi +
+              '</b> <span class="ip-ek">yerel</span>') +
+    pmIpSatir('Uçuş', g.ucusYazi + ' <span class="ip-ek">yerel</span>') +
+    pmIpSatir('Pencere', '<span class="ip-ek">uçuştan −24 saat / +72 saat</span>');
+}
+
+/* Bir OMCL hucresinin ipucu govdesi */
+function tkHucreIpucuHtml(uatr, kod, baslik, gerekce){
+  var ham = String(gerekce || '').trim();
+  if(!ham) return '';
+  /* Hazir kart govdesi (PERMISSION) oldugu gibi gecer; duz metinli
+     hucreler tek blok halinde satir satir yazilir.                 */
+  var govde;
+  if(ham.charAt(0) === '<'){
+    govde = ham;
+  } else {
+    govde = '<div class="ip-blok"><div class="ip-metin">' +
+            ham.split('\n').map(function(x){ return tkEsc(x); }).join('<br>') +
+            '</div></div>';
+    if(kod === 'permi'){
+      var g = permiGecerlilikNotu(uatr);
+      if(g) govde += pmIpBlok('Permi', g, 'ip-vurgu');
+    }
+  }
+  return '<div class="ip-bas">' + tkEsc(baslik || '') + '</div>' + govde +
+         '<div class="ip-alt">Tıkla: düzenle</div>';
+}
+
 function tkHucreMetni(k, s){
   if(s.alan) return (k.alanlar[s.kod] && k.alanlar[s.kod].ozet) || '';
   if(s.kod === 'status')  return k.status || 'A';
@@ -20166,8 +20495,8 @@ function tkRender(sadeceGovde){
                     : (bilgiKaydi && (s.kod === 'permi' || s.kod === 'acdocs'))
                       ? 'tkAlanNotAc(\'' + u + '\',\'' + s.kod + '\')'
                       : 'tkModalAc(\'' + u + '\',\'' + s.kod + '\')';
-        return '<td onclick="' + tiklama + '" title="' +
-               (hucreIpucu ? tkEsc(hucreIpucu) + '&#10;&#10;' : '') + 'Tıkla: düzenle" ' +
+        return '<td onclick="' + tiklama + '"' +
+               tkIpOznitelik(tkHucreIpucuHtml(u, s.kod, s.ad, hucreIpucu)) + ' ' +
                'style="cursor:pointer;font-size:0.82rem;max-width:230px;background:' + renk.bg +
                ';color:' + renk.fg + ';white-space:normal;line-height:1.45;">' +
                (ozet ? tkEsc(ozet) : '<span style="opacity:.35">+</span>') + '</td>';
@@ -21858,7 +22187,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.44.0';
+const APP_SURUM = '9.46.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
