@@ -9670,22 +9670,60 @@ function gsOtoSyncUygula(manuelKoru){
 }
 
 // Manuel değişiklikleri koruyarak uygula
+/* Manuel secimler icin KARARLI ANAHTAR.
+   Kaydin id'si degisebilir: FW'de ucus ARR/DEP ile TECH arasinda gidip
+   gelince (5 saat kurali) eski kayit silinip yenisi ACILIR, yeni id ile.
+   Manuel secimler id'ye gore saklaniyordu, bu yuzden eslesme tutmuyor
+   ve elle atanan kisi her eslemede kayboluyordu — ardindan otomatik
+   atama devreye girip baskasini yaziyordu. Anahtar artik UATR + bacak
+   rolu: tip ARR'den TECH'e donse bile ayni kutuya denk gelir.        */
+function gsManuelAnahtar(u){
+  var t = u.tip || '';
+  var rol = (t === 'inis'   || t === 'tech_in')  ? 'gelis'
+          : (t === 'kalkis' || t === 'tech_out') ? 'gidis'
+          : (t || 'diger');
+  return String(u.uatr || '') + '|' + rol + '|' + String(u.id || '');
+}
+function gsManuelAnahtarlar(u){
+  var t = u.tip || '';
+  var rol = (t === 'inis'   || t === 'tech_in')  ? 'gelis'
+          : (t === 'kalkis' || t === 'tech_out') ? 'gidis'
+          : (t || 'diger');
+  var no = String(u.uatr || '');
+  /* Once UATR+rol, bulunamazsa id ile aranir (UATR'siz elle kayitlar) */
+  return no ? [no + '|' + rol, 'id:' + u.id] : ['id:' + u.id];
+}
+
 function gsUygulaManuelKoru(liste, sessiz){
   // Mevcut manuel bayraklı alanları sakla
-  const manuelAtamalar={},manuelTipler={},manuelSureler={},manuelNotlar={};
+  const manuelAtamalar={},manuelAtamalar2={},manuelTipler={},manuelSureler={},manuelNotlar={};
   U.forEach(u=>{
-    if(u._manuelAtama)          manuelAtamalar[u.id]=u.atananPersonelId;
-    if(u._manuelTip)            manuelTipler[u.id]=u.tip;
-    if(u._manuelSure)           manuelSureler[u.id]=u.sure;
-    if(u.not&&u.not.trim())     manuelNotlar[u.id]=u.not;
+    gsManuelAnahtarlar(u).forEach(function(an){
+      if(u._manuelAtama){
+        manuelAtamalar[an]=u.atananPersonelId;
+        manuelAtamalar2[an]=u.atananPersonelId2||null;
+      }
+      if(u._manuelTip)        manuelTipler[an]=u.tip;
+      if(u._manuelSure)       manuelSureler[an]=u.sure;
+      if(u.not&&u.not.trim()) manuelNotlar[an]=u.not;
+    });
   });
   var _say = gsUygula(liste, sessiz);
   // Geri yükle
   U.forEach(u=>{
-    if(manuelAtamalar[u.id]!==undefined){u.atananPersonelId=manuelAtamalar[u.id];u._manuelAtama=true;}
-    if(manuelTipler[u.id]!==undefined){u.tip=manuelTipler[u.id];u._manuelTip=true;}
-    if(manuelSureler[u.id]!==undefined){u.sure=manuelSureler[u.id];u._manuelSure=true;}
-    if(manuelNotlar[u.id]!==undefined) u.not=manuelNotlar[u.id];
+    var _an = gsManuelAnahtarlar(u).find(function(x){
+      return manuelAtamalar[x]!==undefined || manuelTipler[x]!==undefined ||
+             manuelSureler[x]!==undefined  || manuelNotlar[x]!==undefined;
+    });
+    if(_an===undefined) return;
+    if(manuelAtamalar[_an]!==undefined){
+      u.atananPersonelId=manuelAtamalar[_an];
+      u.atananPersonelId2=manuelAtamalar2[_an]||null;
+      u._manuelAtama=true;
+    }
+    if(manuelTipler[_an]!==undefined){u.tip=manuelTipler[_an];u._manuelTip=true;}
+    if(manuelSureler[_an]!==undefined){u.sure=manuelSureler[_an];u._manuelSure=true;}
+    if(manuelNotlar[_an]!==undefined) u.not=manuelNotlar[_an];
   });
   save();renderAll();
   return _say;
@@ -12242,8 +12280,9 @@ function trKayitMetni(tr, ikiBolum){
   var ARR = ciftYonlu ? 'ARR ' : '';
   var DEP = ciftYonlu ? 'DEP ' : '';
   if(!tr.asama){
-    var ayar = KIM + ' TRANSFER AYARLANACAK' + (f ? ' – ' + f : '');
-    p.push(n ? n + ' – ' + ayar : ayar);
+    /* Not SONA — yukaridaki dizilim kuralinin disinda kalmisti:
+       "ROX HOTEL – EKIP TRANSFER AYARLANACAK – TRAVIS" cikiyordu.  */
+    p.push(KIM + ' TRANSFER AYARLANACAK' + (f ? ' – ' + f : '') + SON);
   } else if(tr.asama === 'talep'){
     p.push(ON + f + ' - ' + ARR + 'TALEP MAILI ATILDI' + SON);
   } else if(tr.asama === 'konfirme'){
@@ -12287,7 +12326,14 @@ function trBittiMi(tr){
   /* CIFT YON / TEK YON : musteriye bildirildiginde biter
      TAHSIS             : arac detayi gelip ekibe/operatore bildirilince
      EK TRANSFER        : arac detayi gelince                           */
-  if(trPickupVar(tr.tip)) return !!(tr.kalkis && tr.kalkis.detayDurum === 'bildirildi');
+  if(trPickupVar(tr.tip)){
+    var depOk = !!(tr.kalkis && tr.kalkis.detayDurum === 'bildirildi');
+    /* CIFT YON iki bacaklidir: yalniz kalkis bacagina bakiliyordu.
+       Gelis bacagi hic ayarlanmamisken (asama bos) kayit "bitti"
+       sayilip hucreden dusuyor, geriye "(bos)" kaliyordu.          */
+    if(tr.tip === 'cift') return depOk && tr.asama === 'arac';
+    return depOk;
+  }
   if(trBildirimVar(tr.tip)) return !!(tr.asama === 'arac' && tr.bildirildi);
   return tr.asama === 'arac';
 }
@@ -13174,7 +13220,15 @@ async function omfwEksikleriYaz(rol){
       } else {
         hata = { no:no, mesaj:(r && r.error) || 'bilinmeyen hata' }; break;
       }
-    }catch(e){ hata = { no:no, mesaj:(e && e.message) || String(e) }; break; }
+    }catch(e){
+      /* "zaten kullanilmis" bir ariza degil: kayit FW'de hali hazirda
+         var demektir. Donen cevapta kontrol ediliyordu ama hata FIRLATILARAK
+         geldiginde buraya dusuyor ve kontrolsuz bicimde turu durduruyordu —
+         bu yuzden 5791'de takilip "Yazilan: 0 / 40" cikiyordu.          */
+      var _m = (e && e.message) || String(e);
+      if(omfwZararsizMi(_m)){ atlanan.push({ no:no, mesaj:_m }); continue; }
+      hata = { no:no, mesaj:_m }; break;
+    }
   }
 
   var h = '<div style="margin-bottom:8px;"><b>↧ Eksik kayıt yazma — ' + (d.dosya || 'FW') + '</b></div>';
@@ -20326,8 +20380,24 @@ function tkTarihHucresi(metin){
 }
 
 /* Siralama icin tarih anahtari: ARR, yoksa DEP, yoksa elle girilen bas tarihi */
+/* Bir metindeki SS:DD kismi */
+function tkSaatKismi(x){
+  var m = String(x == null ? '' : x).match(/(\d{1,2}):(\d{2})/);
+  if(!m) return '';
+  return ('0' + m[1]).slice(-2) + ':' + m[2];
+}
+
 function tkSiraTarihi(k){
-  return k._arrISO || k._depISO || k.bas || k.arr || k.dep || '';
+  var g = tkGunKismi(k._arrISO) || tkGunKismi(k._depISO) ||
+          tkGunKismi(k.bas)     || tkGunKismi(k.arr)     || tkGunKismi(k.dep);
+  if(!g) return '';
+  /* AYNI GUNKU ucuslar SAATE gore siralanir. Eskiden anahtar yalniz
+     gundu; ayni gunun ucuslari kayit sirasina (UATR) gore diziliyor,
+     18:00'deki 5881, 19:35'teki 5860'in altinda kaliyordu.
+     Saati bilinmeyen kayit gunun sonuna gider.                     */
+  var sa = tkSaatKismi(k.arr) || tkSaatKismi(k._arrISO) ||
+           tkSaatKismi(k.dep) || tkSaatKismi(k._depISO) || '99:99';
+  return g + ' ' + sa;
 }
 
 /* Ana liste: ucuslardan turetilenler + elle eklenen kayitlar */
@@ -22468,7 +22538,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.50.0';
+const APP_SURUM = '9.51.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
