@@ -1,11 +1,11 @@
 {
-  "surum": "9.48.0",
+  "surum": "9.49.0",
   "tarih": "20.12.2026",
   "degisiklikler": [
-    "DÜZELTME: Kalkış belli değilken uzak tarihli evrak artık uyarı doğurmuyor. 31 Mart'ta bitecek bir ruhsat için CHECKLIST'e aylar öncesinden 'FIRMA BASVURULACAK EVRAKLAR BEKLENIYOR' yazılıyordu. Artık yalnız BİTMİŞ ya da 4 gün içinde bitecek evrak uyarı veriyor",
-    "Kalkış belli değilken evrak tarihi hiç girilmemişse hücre kırmızı uyarı yerine gri 'KALKIS BELLI OLUNCA EVRAK KONTROL EDILECEK' yazıyor — iş listesini kirletmiyor",
-    "Kalkış belli olan uçuşlarda eski davranış aynen duruyor: evrak uçuştan önce bitiyorsa uyarı veriyor",
-    "DÜZELTME: TRANSFER'de şoför, plaka ve pick-up bilgisi girilip 'müşteriye bildirildi' denmiş tamamlanmış bir transfer için hücre hâlâ 'EKIP TRANSFER AYARLANACAK' diyordu. Tamamlanan kayıtlar hücre listesinden düştüğü için kod 'hiç kayıt yok' sanıyordu. Artık 'AYARLANACAK' yalnız o taraf için HİÇ kaydı yoksa yazılıyor",
-    "TRANSFER renk mantığı da taraf bazına geçti: ekip transferi tamamlanmışken yolcu talebi hâlâ kayıtsızsa hücre yeşile dönmüyor, kırmızı kalıyor ve 'PAX TRANSFER AYARLANACAK' yazıyor"
+    "ASIL HATA BULUNDU: Gün farkı hesaplayan tkEvGunFark, verilen tarihin sonuna 'T00:00:00' ekliyordu. UÇUŞLAR'dan gelen kalkış tarihi saat de taşıdığı için (2026-05-04T00:40) ortaya '2026-05-04T00:40T00:00:00' çıkıyor, tarih geçersiz oluyor ve fonksiyon null dönüyordu. null 'evrak uçuşa yetmiyor' sayıldığı için, evrakları gayet geçerli olan uçuşlar CHECKLIST'te kalıcı kırmızı 'FIRMA BASVURULACAK EVRAKLAR BEKLENIYOR' uyarısı alıyordu",
+    "Uyarıdaki 'UCUS , EVRAK ONCE BITIYOR' ifadesindeki boş uçuş tarihi de aynı sebeptendi — artık uçuş günü yazılıyor",
+    "Tarih yardımcıları artık saat taşıyan değerleri kabul ediyor: yeni tkGunKismi yalnız YYYY-AA-GG bölümünü okuyor. evKalanGun da aynı şekilde sağlamlaştırıldı",
+    "Bu düzeltme tek bir sütunu değil, uçuş tarihine bakan bütün evrak hesaplarını etkiliyor: PERMISSION aşama zinciri, A/C DOCS bitiş uyarıları, firma eksikleri ve yenileme metinleri",
+    "Uçuş gerçekten evraklardan sonraysa uyarı aynen sürüyor — 4 Mayıs 2027 uçuşu için 31 Mart 2027'de biten ruhsat hâlâ 'EVRAK ONCE BITIYOR' diyor"
   ]
 }

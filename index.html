@@ -11280,10 +11280,23 @@ function tkEvGunAyEkli(iso){
   var ay = g.split(' ')[1];
   return g + "'" + (TK_EV_AY_EK[ay] || 'DA');
 }
-/* iki ISO tarih arasindaki tam gun farki (b - a) */
+/* Bir tarihin YYYY-AA-GG kismi. Kayitlardaki _depISO/_arrISO SAAT de
+   tasir ("2026-05-04T00:40"); gun hesaplari yalniz tarihle yapilir.   */
+function tkGunKismi(x){
+  var m = String(x == null ? '' : x).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? m[0] : '';
+}
+
+/* iki ISO tarih arasindaki tam gun farki (b - a)
+   ONEMLI: eskiden argumana dogrudan 'T00:00:00' eklenirdi. Saat tasiyan
+   bir deger gelince "2026-05-04T00:40T00:00:00" olusuyor, Date gecersiz
+   donuyor ve fonksiyon null veriyordu. null "evrak ucusa yetmiyor"
+   sayildigi icin gecerli firma evraklari olan her ucus CHECKLIST'te
+   kalici kirmizi "FIRMA BASVURULACAK" uyarisi aliyordu.               */
 function tkEvGunFark(a, b){
-  if(!a || !b) return null;
-  var x = new Date(a + 'T00:00:00'), y = new Date(b + 'T00:00:00');
+  var ga = tkGunKismi(a), gb = tkGunKismi(b);
+  if(!ga || !gb) return null;
+  var x = new Date(ga + 'T00:00:00'), y = new Date(gb + 'T00:00:00');
   if(isNaN(x) || isNaN(y)) return null;
   return Math.round((y - x) / 86400000);
 }
@@ -18989,8 +19002,10 @@ function evEsik1(){ var v = parseInt((typeof CFG!=='undefined' && CFG.evEsik1), 
 function evEsik2(){ var v = parseInt((typeof CFG!=='undefined' && CFG.evEsik2), 10); return isFinite(v) && v>0 ? v : 10; }
 
 function evKalanGun(gunStr){
-  if(!gunStr) return null;
-  var p = String(gunStr).split('-');
+  /* Saat tasiyan degerler de kabul edilir — yalniz gun kismi okunur */
+  var g = (typeof tkGunKismi === 'function') ? tkGunKismi(gunStr) : '';
+  if(!g) return null;
+  var p = g.split('-');
   if(p.length !== 3) return null;
   var d = new Date(+p[0], +p[1]-1, +p[2]);
   if(isNaN(d.getTime())) return null;
@@ -22362,7 +22377,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.48.0';
+const APP_SURUM = '9.49.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
