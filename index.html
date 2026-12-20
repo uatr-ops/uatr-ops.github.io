@@ -20257,13 +20257,24 @@ function evKarsilastirAc(){
   evAcKarsilastir().then(function(r){
     if(kutu) kutu.innerHTML = '';
     if(r.hata){
+      /* "Bilinmeyen islem" = kod yapistirilmis ama DAGITILMAMIS.
+         DENEME_14 duzenleyiciden guncel kodu calistirir, web istegi
+         ise dagitilmis surumu kullanir — ikisi ayri seydir.       */
+      var dagitim = /Bilinmeyen islem|Bilinmeyen işlem|omfwAcOku/.test(String(r.hata || ''));
       omOnay({ baslik:'AC sayfası okunamadı',
                metin:'<div style="font-size:0.84rem;">' + tkEsc(r.hata) + '</div>' +
-                     '<div style="margin-top:9px;font-size:0.76rem;color:var(--muted);">' +
-                     'Apps Script tarafında <b>FW_YAZ.gs</b> güncel mi? Sayfa adı ' +
-                     '"AC" değilse <b>FW_AC_SAYFA</b> betik özelliğine doğru adı yaz. ' +
-                     'Düzenleyiciden <b>DENEME_14_acSayfa()</b> çalıştırıp hangi ' +
-                     'sütunların bulunduğunu görebilirsin.</div>',
+                     '<div style="margin-top:9px;font-size:0.78rem;' +
+                     (dagitim ? 'color:var(--warning);' : 'color:var(--muted);') + '">' +
+                     (dagitim
+                      ? '<b>Dağıtım gerekiyor.</b> FW_YAZ.gs yapıştırıldı ama web ' +
+                        'isteği hâlâ eski dağıtılmış sürümü çalıştırıyor. Apps Script ' +
+                        'düzenleyicisinde <b>Dağıt → Dağıtımları yönet → kalem simgesi → ' +
+                        'Sürüm: Yeni sürüm → Dağıt</b> yap. Adres değişmez.'
+                      : 'Sayfa adı "AC" değilse <b>FW_AC_SAYFA</b> betik özelliğine doğru ' +
+                        'adı yaz. Başka bir dosyadan okunacaksa <b>FW_AC_DOSYA_ID</b> ' +
+                        'özelliğine o dosyanın kimliğini yaz. Düzenleyiciden ' +
+                        '<b>DENEME_14_acSayfa()</b> çalıştırıp hangi sütunların ' +
+                        'bulunduğunu görebilirsin.') + '</div>',
                evet:'Kapat', hayir:'' });
       return;
     }
@@ -23439,7 +23450,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.59.0';
+const APP_SURUM = '9.60.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;

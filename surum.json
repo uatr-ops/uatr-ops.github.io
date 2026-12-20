@@ -1,9 +1,9 @@
 {
-  "surum": "9.59.0",
+  "surum": "9.60.0",
   "tarih": "20.12.2026",
   "degisiklikler": [
-    "MTOW ton karşılığı artık YUKARI yuvarlanıyor: OM'de 45132 kg yazıyorsa AC sayfasında 46 ton olmalı (önceki sürüm en yakına yuvarlayıp 45 diyordu). 45.132 tonluk bir uçak 45 tonluk sınıra sığmadığı için aşağı yuvarlamak gerçekte olmayan bir pay yaratıyordu",
-    "Rapor artık AC sayfasına yazılacak doğru değeri doğrudan söylüyor: '9H-BSH — OM 45132 kg (46 t) / AC 42 t (satır 13) −4 t → AC'ye 46 t yaz'. Satır numarası zaten yazdığı için gidip düzeltmek tek adım",
-    "Tam katlarda fazladan yukarı çıkılmıyor: 2000 kg → 2 ton, 45000 kg → 45 ton"
+    "AC sayfasının gerçek başlıkları artık tanınıyor: A/C TYPE, MTOW TON ve LD CAP. Önceki sürümde 'A/C TYPE' noktalama yüzünden, 'LD CAP' ise listede olmadığı için tanınmıyor, bilinen yerleşime düşülüyordu. Beş sütunun hepsi başlıktan buluyor",
+    "AC sayfası artık YEDEK FLIGHT WATCH'tan okunuyor (yazma dosyası). Uçuş okuması eskisi gibi ORİJİNAL'den yapılmaya devam ediyor — AC düzeltmesi önce yedekte denenebilsin diye. Orijinalin AC sayfasına bakmak için FW_AC_DOSYA_ID betik özelliğine o dosyanın kimliğini yazmak yeterli. Hangi dosyanın okunduğu raporun başında yazıyor",
+    "'Bilinmeyen işlem: omfwAcOku' hatası artık sebebini söylüyor: kod yapıştırılmış ama dağıtılmamış. Hata penceresi dağıtım adımlarını yazıyor"
   ]
 }
