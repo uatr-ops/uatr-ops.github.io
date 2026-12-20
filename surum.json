@@ -1,9 +1,12 @@
 {
-  "surum": "9.60.0",
-  "tarih": "20.12.2026",
+  "surum": "9.62.0",
+  "tarih": "21.12.2026",
   "degisiklikler": [
-    "AC sayfasının gerçek başlıkları artık tanınıyor: A/C TYPE, MTOW TON ve LD CAP. Önceki sürümde 'A/C TYPE' noktalama yüzünden, 'LD CAP' ise listede olmadığı için tanınmıyor, bilinen yerleşime düşülüyordu. Beş sütunun hepsi başlıktan buluyor",
-    "AC sayfası artık YEDEK FLIGHT WATCH'tan okunuyor (yazma dosyası). Uçuş okuması eskisi gibi ORİJİNAL'den yapılmaya devam ediyor — AC düzeltmesi önce yedekte denenebilsin diye. Orijinalin AC sayfasına bakmak için FW_AC_DOSYA_ID betik özelliğine o dosyanın kimliğini yazmak yeterli. Hangi dosyanın okunduğu raporun başında yazıyor",
-    "'Bilinmeyen işlem: omfwAcOku' hatası artık sebebini söylüyor: kod yapıştırılmış ama dağıtılmamış. Hata penceresi dağıtım adımlarını yazıyor"
+    "KARŞILAŞTIRMA ARTIK KARAR ARACI. Hiçbir taraf peşinen doğru sayılmıyor: SHGM otomasyonu da hatalı ya da eski olabiliyor (koltuğu 12 görünen uçak aslında 13 olabilir). Her fark satırında iki düğme var — OM doğru / AC doğru",
+    "AC doğru denince OM kaydı o değerle güncelleniyor; MTOW'da AC ton tuttuğu için kilograma çevriliyor ve yaklaşık olduğu işaretleniyor (tam değeri satırdan elle düzeltebilirsin). OM doğru denince OM değeri değişmiyor, yalnız karar kaydediliyor",
+    "Karar uçak kaydının içinde duruyor, ayrı bir belgeye gerek yok. Karara bağlanan satır listeden düşüyor; AC sayfası sonradan değişirse o satır yeniden soruluyor. Kararı geri almak için satırdaki 'geri al' yeterli. 'Karara bağlananları da göster' kutucuğuyla hepsi görülebiliyor",
+    "FİRMA ADI KARŞILAŞTIRMASI DÜZELTİLDİ — 58 operatör farkının bir kısmı sahteydi. Şirket türü listesinde AIR, JET, AVIATION, SERVICES gibi FİRMA ADININ PARÇASI olan kelimeler vardı ve her yerden atılıyordu: 'OYONN AIR' → 'OYONN' olurken 'OYONNAIR' → 'OYONNAIR' kalıyor, aynı firma fark sayılıyordu. 'JET 24 GMBH' ise sadece '24'e iniyordu",
+    "Liste yalnız hukuki şirket biçimleriyle sınırlandı (SRL, GMBH, LTD, LLC, AŞ…) ve bunlar artık yalnız adın SONUNDAN atılıyor. Ortadaki kelime adın parçası sayılıyor",
+    "Ön ek kuralı da sınırlandı: artan kısım üç harften uzunsa ayrı firma sayılıyor. 'AVCON JET AG' ile 'AVCON JET MALTA LTD' artık aynı şirket sayılmıyor, 'SERVICE' ile 'SERVICES' hâlâ aynı"
   ]
 }

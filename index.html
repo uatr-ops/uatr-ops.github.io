@@ -7112,19 +7112,54 @@ function dateAddDays(ds, n){
 }
 // ─────────────────────────────────────────────────────────────────────────────
 
+/* ---- UYARI HAZIRLIK KAPISI ----
+   Ucus belgesi (ops/data_u) ANA belgeden AYRI bir anlik goruntuyle
+   gelir. Ana belge gelip yazma kilidi acildiginda U henuz eski ya da
+   yarim olabilir; o aralikta uyari hesaplanirsa tarihi ve atamasi
+   olmayan gecici kayitlar "Personel atanmamis (TBA)" diye listeye
+   doluyor, veri oturunca kendiliginden kayboluyordu. Kullanici
+   sekmeyi ilk actiginda tam bu ani yakaliyordu.                    */
+var _uyariHazir = false, _uyariHazirZaman = null;
+function uyariHazirBaslat(){
+  _uyariHazir = false;
+  clearTimeout(_uyariHazirZaman);
+  /* Belge hic yoksa anlik goruntu gelmez — 8 saniyede yine acilir */
+  _uyariHazirZaman = setTimeout(uyariHazirAc, 8000);
+}
+function uyariHazirAc(){
+  if(_uyariHazir) return;
+  _uyariHazir = true;
+  clearTimeout(_uyariHazirZaman);
+  try{ renderUcusUyarilar(); }catch(e){}
+}
+
 function renderUcusUyarilar(listParam){
   const card=document.getElementById('ucus-uyari-card');
   const ul=document.getElementById('ucus-uyari-list');
   if(!card||!ul)return;
+  /* Bulut verisi tam oturmadan uyari hesaplanmaz */
+  const bulutVar = !!(window._fbReady && window._fbUser);
+  if(bulutVar && !_uyariHazir){
+    card.style.display='';
+    ul.innerHTML='<li style="color:var(--muted);font-size:0.82rem;">'+
+                 'Uçuş verisi yükleniyor…</li>';
+    return;
+  }
+
   // Her zaman kendi içinde filtrele — dışarıdan gelen liste ile filtre tutarsızlığını engelle
   const bugunFlt=todayStr();
   const sonDsFlt=dateAddDays(bugunFlt, _UYARI_FILTRELER[_uyariFiltrIdx].gun);
+  const tarihsiz=[];
   const list=(listParam||U).filter(u=>{
     /* Overflight'a personel atanmaz, vardiya gerekmez — uyari uretmez.
        Iptal edilen ucus de uyari uretmez.                            */
     if(u._overflight) return false;
     if(u._iptal) return false;
-    if(!u.tarih||u.tarih==='TBA') return true;
+    /* TARIHI OLMAYAN ucus eskiden aralik suzgecini ATLIYOR, hangi
+       aralik secilirse secilsin listeye giriyordu. "3 Gun" secilmisken
+       tarihsiz kayitlarin cikmasinin sebebi buydu. Artik aralik
+       disinda tutulur ve asagida TEK satirda toplu bildirilir.      */
+    if(!u.tarih||u.tarih==='TBA'){ tarihsiz.push(u); return false; }
     /* GUNU GECMIS ucus uyari uretmez — yapilacak bir sey kalmamistir */
     return u.tarih>=bugunFlt&&u.tarih<=sonDsFlt;
   });
@@ -7195,6 +7230,17 @@ function renderUcusUyarilar(listParam){
 
     }
   });
+
+  /* Tarihi girilmemis ucuslar — aralik disinda, TEK satirda. Her biri
+     icin ayri satir acilinca "3 Gun" gorunumu bunlarla doluyordu.   */
+  if(tarihsiz.length){
+    const adlar = tarihsiz.slice(0, 5).map(x => ucGosterAd(x)).join(', ');
+    uyarilar.push({ uid:tarihsiz[0].id, tip:'warning',
+      msg:'<strong>' + tarihsiz.length + ' uçuşun tarihi girilmemiş</strong> — ' +
+          adlar + (tarihsiz.length > 5 ? ' +' + (tarihsiz.length - 5) : '') +
+          ' <span style="opacity:.75">(tarih girilince personel kontrolü yapılır)</span>' });
+  }
+
   // Card'ı kapat/aç — _yenidenRenderUyari'den çağrıldıysa her zaman açık tut
   const filtreAktif = (typeof _uyariFiltrIdx !== 'undefined');
   if(!uyarilar.length){
@@ -10563,6 +10609,7 @@ function fbSave(){
 window._fbStartSync = function(){
   if(_snapshotUnsub) _snapshotUnsub();
   fbYazmaKilidiBaslat();
+  if(typeof uyariHazirBaslat === 'function') uyariHazirBaslat();
   /* Yonetici listesi buluttan okunur; silme dugmesi ona gore gorunur */
   if(typeof yoneticiKontrol === 'function') yoneticiKontrol();
   if(typeof hosgeldinYaz === 'function') hosgeldinYaz();
@@ -10642,6 +10689,8 @@ window._fbStartSync = function(){
           if(!omGecerliMi(ad, x)) return;
           omVeriYaz(ad, x);
           _omParcaGeldi[parca.son] = true;
+          /* Ucus belgesi geldi — uyarilar artik gercek veriyle hesaplanir */
+          if(parca.son === '_u' && typeof uyariHazirAc === 'function') uyariHazirAc();
           degisti = true;
         });
         if(degisti){
@@ -13081,15 +13130,19 @@ function omfwDenetimBolum(d){
    ============================================================ */
 
 /* Sirket turu ekleri — sonda ya da basta gecerse atilir */
+/* SADECE HUKUKI SIRKET BICIMLERI.
+   Eskiden bu listede AIR, JET, AVIATION, SERVICES gibi FIRMA ADININ
+   PARCASI olan kelimeler de vardi ve her yerden atiliyordu:
+     "OYONN AIR"   -> "OYONN"   ama "OYONNAIR" -> "OYONNAIR"  (fark!)
+     "JET 24 GMBH" -> "24"      yani adin tamami kayboluyordu
+   Bu yuzden ayni firmanin iki yazimi fark sayiliyordu. Liste hukuki
+   biçimlerle sinirlandi ve bunlar yalniz adin SONUNDAN atilir.     */
 var FIRMA_TUR_EKI = [
   'SRL','SARL','SPA','SPZOO','SP','SA','SAS','SASU','AG','GMBH','MBH','UG','KG','GMBHCOKG',
   'LTD','LIMITED','LLC','LLP','LP','PLC','INC','INCORPORATED','CORP','CORPORATION',
-  'CO','COMPANY','INTL','INTERNATIONAL','BV','NV','AB','AS','ASA','OY','OYJ','APS','APSS',
-  'PTY','PTE','PVT','PRIVATE','KFT','ZRT','DOO','DD','AD','EOOD','OOD','SRO','SPOLSRO',
-  'AVIATION','AVIATIONS','AIRCRAFT','CHARTER','JET','JETS','AIR','AIRLINES','AIRLINE',
-  'AIRWAYS','AVIA','SERVICES','SERVICE','GROUP','HOLDING','HOLDINGS','TRADING',
-  'MANAGEMENT','EXECUTIVE','BUSINESS','OPERATIONS','OPS','TRANSPORT','TRANSPORTATION',
-  'ANONIM','SIRKETI','SIRKET','AS','LTDSTI','STI','TICARET','SANAYI','VE','VELTD'
+  'CO','COMPANY','BV','NV','AB','AS','ASA','OY','OYJ','APS','APSS',
+  'PTY','PTE','PVT','KFT','ZRT','DOO','DD','AD','EOOD','OOD','SRO','SPOLSRO',
+  'ANONIM','SIRKETI','SIRKET','LTDSTI','STI','TICARET','SANAYI','VE','VELTD'
 ];
 var FIRMA_TUR_KUME = (function(){
   var k = {}; FIRMA_TUR_EKI.forEach(function(x){ k[x] = true; }); return k;
@@ -13111,9 +13164,11 @@ function firmaSade(ad){
   t = t.replace(/\b([A-Z])\.(?=[A-Z]\.?)/g, '$1');
   t = t.replace(/[^A-Z0-9 ]+/g, ' ');            /* noktalama -> bosluk */
   var kelimeler = t.split(/\s+/).filter(function(x){ return x.length; });
-  /* Sirket turu eklerini at — ama her seyi atip bos birakma */
-  var kalan = kelimeler.filter(function(x){ return !FIRMA_TUR_KUME[x]; });
-  if(!kalan.length) kalan = kelimeler;            /* adin tamami ekten ibaretse */
+  /* Hukuki bicim ekleri yalniz SONDAN atilir — ortadaki bir kelime
+     adin parcasidir. "DC AVIATION SAN MARINO SRL" -> SRL gider,
+     AVIATION kalir.                                               */
+  var kalan = kelimeler.slice();
+  while(kalan.length > 1 && FIRMA_TUR_KUME[kalan[kalan.length - 1]]) kalan.pop();
   return kalan.join('');
 }
 
@@ -13122,10 +13177,13 @@ function firmaAyniMi(a, b){
   var x = firmaSade(a), y = firmaSade(b);
   if(!x || !y) return false;
   if(x === y) return true;
-  /* Biri digerinin basligi ise ayni sayilir:
-     "SARDINIANSKY" ~ "SARDINIANSKYSERVICE" gibi kisaltilmis yazimlar */
+  /* Biri digerinin basligi ise ayni sayilabilir — ama yalniz artan
+     kisim KISAYSA: "SERVICE" ~ "SERVICES" gibi tekil/cogul ya da
+     kisaltma farklari. Artan kisim koca bir kelimeyse ayri firmadir:
+     "AVCON JET AG" ile "AVCON JET MALTA LTD" ayni sirket degildir.  */
   var kisa = x.length < y.length ? x : y, uzun = (kisa === x) ? y : x;
-  return kisa.length >= 6 && uzun.indexOf(kisa) === 0;
+  if(kisa.length < 6 || uzun.indexOf(kisa) !== 0) return false;
+  return (uzun.length - kisa.length) <= 3;
 }
 
 /* Verilen ad icin daha once kullanilmis YAZIMI bulur.
@@ -20183,64 +20241,113 @@ function evFwKarsilastir(){
    SHGM otomasyonundan alinan veriyle tutarsiz olabilir. OM tarafi
    otomasyon kaynakli oldugu icin DOGRU kabul edilir; fark cikan
    satirlarda duzeltilecek olan AC sayfasidir.                     */
-async function evAcKarsilastir(){
-  var ham;
-  try{
-    ham = await uatrApi('omfwAcOku', {});
-  }catch(e){
-    return { hata: (e && e.message) || String(e) };
-  }
-  if(!ham || ham.ok === false) return { hata: (ham && ham.error) || 'AC sayfası okunamadı' };
+/* ---- AC sayfasi ile karsilastirma ----
+   OM verisi SHGM otomasyonundan gelir ama otomasyon da hatali ya da
+   eski olabilir (koltugu 12 yazan ucak aslinda 13 olabiliyor). Bu
+   yuzden hangi tarafin dogru oldugu OTOMATIK KABUL EDILMEZ: her fark
+   icin karari kullanici verir ve karar kaydedilir.
+   Karar ucak kaydinin icinde durur (_kr), ayri bir belge gerekmez:
+     u._kr.koltuk = { t:'om'|'ac', ac:<karar anindaki AC degeri> }
+   AC sayfasi sonradan degisirse satir yeniden cikar.              */
+var _evAcHam = null;
 
+async function evAcVeriAl(){
+  var ham;
+  try{ ham = await uatrApi('omfwAcOku', {}); }
+  catch(e){ return { hata:(e && e.message) || String(e) }; }
+  if(!ham || ham.ok === false) return { hata:(ham && ham.error) || 'AC sayfası okunamadı' };
+  _evAcHam = ham;
+  return ham;
+}
+
+function evKararAl(reg, alan){
+  var u = EVU[reg];
+  return (u && u._kr && u._kr[alan]) ? u._kr[alan] : null;
+}
+
+/* Bir fark icin karar: hangi taraf dogru? */
+function evKararVer(reg, alan, taraf, acDeger){
+  var u = EVU[reg];
+  if(!u) return;
+  u._kr = u._kr || {};
+  u._kr[alan] = { t:taraf, ac:acDeger, g:todayStr() };
+  if(taraf === 'ac'){
+    /* AC dogru denmisse OM kaydi AC degeriyle guncellenir */
+    if(alan === 'koltuk') u.koltuk = parseInt(acDeger, 10) || 0;
+    else if(alan === 'mtow'){
+      /* AC ton tutuyor; kilograma cevrilir. Tam deger otomasyondan
+         gelmedigi icin yaklasiktir — satirdan elle duzeltilebilir. */
+      var t = parseInt(acDeger, 10) || 0;
+      u.mtow = (_evAcHam && _evAcHam.mtowBirim === 'ton') ? t * 1000 : t;
+      u._mtowYaklasik = (_evAcHam && _evAcHam.mtowBirim === 'ton') ? true : false;
+    }
+    else if(alan === 'tip')      u.icao = String(acDeger || '').trim().toUpperCase();
+    else if(alan === 'operator') u.firmaAd = String(acDeger || '').trim();
+  }
+  try{ save(); }catch(e){}
+  evKarsilastirTazele();
+  try{ evRender(); }catch(e){}
+}
+
+function evKararGeriAl(reg, alan){
+  var u = EVU[reg];
+  if(u && u._kr) delete u._kr[alan];
+  try{ save(); }catch(e){}
+  evKarsilastirTazele();
+}
+
+/* Ham AC verisinden farklari HESAPLA — her cagrida gunceldir */
+function evAcFarklar(){
+  var ham = _evAcHam;
+  if(!ham) return null;
   var acHarita = {}, acListe = ham.satirlar || [];
   acListe.forEach(function(x){ acHarita[x.reg] = x; });
-
-  /* AC sayfasinda MTOW TON olarak tutuluyor olabilir (13, 42, 46…),
-     OM ise kilogram tutar. Betik hangi birim oldugunu bildirir;
-     ton ise karsilastirma TAM TONA yuvarlanarak yapilir, yoksa
-     butun satirlar sahte fark verirdi.                           */
   var tonMu = (ham.mtowBirim === 'ton');
+
   var r = { sayfa:ham.sayfa, dosya:ham.dosya, sutunlar:ham.sutunlar || {},
             sutunKaynak:ham.sutunKaynak || {}, mtowBirim:ham.mtowBirim || 'kg',
             acAdet:acListe.length, omAdet:Object.keys(EVU).length,
-            operator:[], mtow:[], koltuk:[], tip:[], acdeYok:[], omdeYok:[] };
+            operator:[], mtow:[], koltuk:[], tip:[], acdeYok:[], omdeYok:[],
+            kararli:0 };
+
+  function ekle(dizi, kayit){
+    var k = evKararAl(kayit.reg, kayit.alan);
+    /* Karar varsa ve AC degeri o gunden beri DEGISMEDIYSE satir gizlenir */
+    if(k && String(k.ac) === String(kayit.acHam)){ r.kararli++; kayit.karar = k; }
+    dizi.push(kayit);
+  }
 
   Object.keys(EVU).forEach(function(reg){
-    var om = EVU[reg];
-    var ac = acHarita[reg];
+    var om = EVU[reg], ac = acHarita[reg];
     if(!ac){ r.acdeYok.push({ reg:reg, firma:om.firmaAd || '' }); return; }
 
-    var omOp = String(om.firmaAd || '').trim();
-    var acOp = String(ac.operator || '').trim();
-    if(omOp && acOp && !(typeof firmaAyniMi === 'function' && firmaAyniMi(omOp, acOp)))
-      r.operator.push({ reg:reg, om:omOp, ac:acOp, satir:ac.satir });
+    var omAd = String(om.firmaAd || '').trim(), acAd = String(ac.operator || '').trim();
+    if(omAd && acAd && !(typeof firmaAyniMi === 'function' && firmaAyniMi(omAd, acAd)))
+      ekle(r.operator, { reg:reg, alan:'operator', satir:ac.satir,
+                         omGos:omAd, acGos:acAd, acHam:acAd, omHam:omAd });
 
     var omM = parseInt(om.mtow, 10) || 0, acM = parseInt(ac.mtow, 10) || 0;
     if(omM && acM){
-      if(tonMu){
-        /* TON her zaman YUKARI yuvarlanir: 45132 kg -> 46 t.
-           45.132 tonluk ucak 45 tonluk sinira sigmaz; asagi
-           yuvarlamak gercekte olmayan bir pay yaratir.        */
-        var omT = Math.ceil(omM / 1000);
-        if(omT !== acM)
-          r.mtow.push({ reg:reg, om:omM, ac:acM, satir:ac.satir, olmasi:omT,
-                        omGos:omM + ' kg (' + omT + ' t)', acGos:acM + ' t',
-                        fark:acM - omT, birim:'t' });
-      } else if(omM !== acM){
-        r.mtow.push({ reg:reg, om:omM, ac:acM, satir:ac.satir, olmasi:omM,
-                      omGos:omM + ' kg', acGos:acM + ' kg',
-                      fark:acM - omM, birim:'kg' });
-      }
+      var omT = tonMu ? Math.ceil(omM / 1000) : omM;
+      if(omT !== acM)
+        ekle(r.mtow, { reg:reg, alan:'mtow', satir:ac.satir,
+                       omGos:tonMu ? (omM + ' kg (' + omT + ' t)') : (omM + ' kg'),
+                       acGos:acM + (tonMu ? ' t' : ' kg'),
+                       acHam:acM, omHam:omM, olmasi:omT,
+                       fark:acM - omT, birim:tonMu ? 't' : 'kg' });
     }
 
     var omK = parseInt(om.koltuk, 10) || 0, acK = parseInt(ac.koltuk, 10) || 0;
     if(omK && acK && omK !== acK)
-      r.koltuk.push({ reg:reg, om:omK, ac:acK, satir:ac.satir });
+      ekle(r.koltuk, { reg:reg, alan:'koltuk', satir:ac.satir,
+                       omGos:String(omK), acGos:String(acK),
+                       acHam:acK, omHam:omK });
 
-    var omT = String(om.icao || '').trim().toUpperCase();
-    var acT = String(ac.tip || '').trim().toUpperCase();
-    if(omT && acT && omT !== acT && acT.indexOf(omT) < 0 && omT.indexOf(acT) < 0)
-      r.tip.push({ reg:reg, om:omT, ac:acT, satir:ac.satir });
+    var omT2 = String(om.icao || '').trim().toUpperCase();
+    var acT2 = String(ac.tip || '').trim().toUpperCase();
+    if(omT2 && acT2 && omT2 !== acT2 && acT2.indexOf(omT2) < 0 && omT2.indexOf(acT2) < 0)
+      ekle(r.tip, { reg:reg, alan:'tip', satir:ac.satir,
+                    omGos:omT2, acGos:acT2, acHam:acT2, omHam:omT2 });
   });
 
   acListe.forEach(function(x){
@@ -20249,20 +20356,132 @@ async function evAcKarsilastir(){
   return r;
 }
 
+var _evKararliGoster = false;
+function evKararliGosterDegis(){
+  _evKararliGoster = !_evKararliGoster;
+  evKarsilastirTazele();
+}
+
+/* Pencere govdesini YENIDEN cizer — karar verildikce yerinde guncellenir */
+function evKarsilastirTazele(){
+  var kutu = document.getElementById('om-onay-metin');
+  if(!kutu || !_evAcHam) return;
+  var r = evAcFarklar();
+  if(r) kutu.innerHTML = evKarsilastirHtml(r);
+}
+
+function evKarsilastirHtml(r){
+  function dugme(x, taraf, etiket, renk){
+    var secili = x.karar && x.karar.t === taraf;
+    return '<button onclick="evKararVer(\'' + x.reg + '\',\'' + x.alan + '\',\'' +
+           taraf + '\',' + JSON.stringify(String(x.acHam)) + ')" ' +
+           'style="margin-left:4px;padding:1px 7px;border-radius:4px;cursor:pointer;' +
+           'font-size:0.7rem;font-family:inherit;border:1px solid ' +
+           (secili ? renk : 'var(--border)') + ';background:' +
+           (secili ? renk : 'transparent') + ';color:' +
+           (secili ? '#06101f' : 'var(--muted)') + ';font-weight:' +
+           (secili ? '700' : '400') + ';">' + etiket + '</button>';
+  }
+  function satir(x){
+    var k = x.karar;
+    var h = '<div style="padding:3px 0;' +
+            (k ? 'opacity:.6;' : '') + '">' +
+            '<b>' + tkEsc(tescilYaz(x.reg) || x.reg) + '</b> — ' +
+            '<span style="color:#16a34a;">OM ' + tkEsc(x.omGos) + '</span>' +
+            ' <span style="color:var(--muted);">/</span> ' +
+            '<span style="color:var(--danger);">AC ' + tkEsc(x.acGos) + '</span>' +
+            ' <span style="color:var(--muted);">(satır ' + x.satir + ')</span>';
+    if(x.alan === 'mtow' && x.fark !== undefined)
+      h += ' <span style="color:var(--muted);">' + (x.fark > 0 ? '+' : '') +
+           x.fark + ' ' + x.birim + '</span>';
+    h += ' ' + dugme(x, 'om', 'OM doğru', '#16a34a') +
+              dugme(x, 'ac', 'AC doğru', '#22d3ee');
+    if(k) h += ' <span style="color:var(--muted);font-size:0.7rem;">✓ ' +
+               (k.t === 'om' ? 'OM' : 'AC') + ' seçildi ' + tkEsc(k.g) +
+               ' <a href="#" onclick="event.preventDefault();evKararGeriAl(\'' +
+               x.reg + '\',\'' + x.alan + '\')" style="color:var(--muted);">geri al</a></span>';
+    return h + '</div>';
+  }
+  function blok(baslik, dizi, bos){
+    var gosterilecek = _evKararliGoster ? dizi : dizi.filter(function(x){ return !x.karar; });
+    var kararli = dizi.length - dizi.filter(function(x){ return !x.karar; }).length;
+    var h = '<div style="margin-top:12px;"><div style="font-size:0.72rem;' +
+            'font-weight:800;letter-spacing:.07em;text-transform:uppercase;' +
+            'color:var(--muted);margin-bottom:5px;">' + baslik +
+            ' <span style="color:var(--text);">' + gosterilecek.length + '</span>' +
+            (kararli ? ' <span style="color:var(--muted);font-weight:400;' +
+                       'text-transform:none;letter-spacing:0;">· ' + kararli +
+                       ' karara bağlandı</span>' : '') + '</div>';
+    if(!gosterilecek.length)
+      return h + '<div style="font-size:0.8rem;color:#16a34a;">' + bos + '</div></div>';
+    return h + '<div style="font-size:0.78rem;line-height:1.6;max-height:230px;' +
+           'overflow:auto;border:1px solid var(--border);border-radius:7px;' +
+           'padding:7px 9px;">' + gosterilecek.map(satir).join('') + '</div></div>';
+  }
+  function duzBlok(baslik, satirlar, bos){
+    var h = '<div style="margin-top:12px;"><div style="font-size:0.72rem;' +
+            'font-weight:800;letter-spacing:.07em;text-transform:uppercase;' +
+            'color:var(--muted);margin-bottom:5px;">' + baslik +
+            ' <span style="color:var(--text);">' + satirlar.length + '</span></div>';
+    if(!satirlar.length)
+      return h + '<div style="font-size:0.8rem;color:#16a34a;">' + bos + '</div></div>';
+    return h + '<div style="font-size:0.78rem;line-height:1.7;max-height:190px;' +
+           'overflow:auto;border:1px solid var(--border);border-radius:7px;' +
+           'padding:7px 9px;">' + satirlar.join('<br>') + '</div></div>';
+  }
+
+  var h = '<div style="font-size:0.82rem;color:var(--muted);">' +
+          tkEsc(r.dosya || '') + ' · <b style="color:var(--text);">' +
+          tkEsc(r.sayfa || 'AC') + '</b> — ' + r.acAdet + ' kayıt · OM: ' +
+          r.omAdet + ' uçak</div>' +
+          '<div style="font-size:0.74rem;color:var(--muted);margin-top:3px;">' +
+          'Hiçbir taraf peşinen doğru sayılmaz. Otomasyonu ve yazışmayı kontrol edip ' +
+          '<b>OM doğru</b> ya da <b>AC doğru</b> seç; <b>AC doğru</b> dersen OM kaydı ' +
+          'o değerle güncellenir. Karar kaydedilir, satır bir daha çıkmaz — AC sayfası ' +
+          'sonradan değişirse yeniden sorar.</div>' +
+          '<div style="margin-top:6px;"><label style="font-size:0.74rem;color:var(--muted);' +
+          'cursor:pointer;"><input type="checkbox"' + (_evKararliGoster ? ' checked' : '') +
+          ' onchange="evKararliGosterDegis()" style="vertical-align:-2px;margin-right:5px;">' +
+          'karara bağlananları da göster (' + r.kararli + ')</label></div>';
+
+  h += blok('MTOW farkı' + (r.mtowBirim === 'ton' ? ' (AC ton tutuyor · yukarı yuvarlanır)' : ''),
+            r.mtow, 'Bütün MTOW değerleri tutuyor.');
+  h += blok('Koltuk sayısı farkı', r.koltuk, 'Bütün koltuk sayıları tutuyor.');
+  h += blok('Operatör farkı',      r.operator, 'Bütün operatör adları tutuyor.');
+  h += blok('Uçak tipi farkı',     r.tip, 'Bütün tipler tutuyor.');
+
+  h += duzBlok('AC sayfasında olmayan tescil', r.acdeYok.map(function(x){
+    return '<b>' + tkEsc(tescilYaz(x.reg) || x.reg) + '</b> — ' + tkEsc(x.firma); }),
+    'OM\'deki bütün uçaklar AC sayfasında var.');
+  h += duzBlok('OM\'de olmayan tescil', r.omdeYok.map(function(x){
+    return '<b>' + tkEsc(tescilYaz(x.reg) || x.reg) + '</b> — ' + tkEsc(x.operator || '') +
+           ' <span style="color:var(--muted);">(satır ' + x.satir + ')</span>'; }),
+    'AC sayfasındaki bütün tesciller OM\'de var.');
+
+  var yerlesim = Object.keys(r.sutunKaynak).filter(function(a){
+    return r.sutunKaynak[a] === 'yerlesim'; });
+  if(yerlesim.length)
+    h += '<div style="margin-top:11px;font-size:0.74rem;color:var(--muted);">' +
+         'Başlıktan tanınmayan sütunlar bilinen yerleşimden alındı: <b>' +
+         yerlesim.join(', ') + '</b>.</div>';
+  var eksikS = ['operator','mtow','koltuk','tip'].filter(function(a){ return !r.sutunlar[a]; });
+  if(eksikS.length)
+    h += '<div style="margin-top:8px;font-size:0.76rem;color:var(--warning);">' +
+         'AC sayfasında şu sütunlar bulunamadı: <b>' + eksikS.join(', ') +
+         '</b> — o alanlar karşılaştırılmadı.</div>';
+  return h;
+}
+
 function evKarsilastirAc(){
   var kutu = document.getElementById('ev-ozet');
   if(kutu) kutu.innerHTML = '<div style="font-size:0.8rem;color:var(--muted);">' +
                             'FLIGHT WATCH → AC sayfası okunuyor…</div>';
-
-  evAcKarsilastir().then(function(r){
+  evAcVeriAl().then(function(ham){
     if(kutu) kutu.innerHTML = '';
-    if(r.hata){
-      /* "Bilinmeyen islem" = kod yapistirilmis ama DAGITILMAMIS.
-         DENEME_14 duzenleyiciden guncel kodu calistirir, web istegi
-         ise dagitilmis surumu kullanir — ikisi ayri seydir.       */
-      var dagitim = /Bilinmeyen islem|Bilinmeyen işlem|omfwAcOku/.test(String(r.hata || ''));
+    if(ham.hata){
+      var dagitim = /Bilinmeyen islem|Bilinmeyen işlem|omfwAcOku/.test(String(ham.hata || ''));
       omOnay({ baslik:'AC sayfası okunamadı',
-               metin:'<div style="font-size:0.84rem;">' + tkEsc(r.hata) + '</div>' +
+               metin:'<div style="font-size:0.84rem;">' + tkEsc(ham.hata) + '</div>' +
                      '<div style="margin-top:9px;font-size:0.78rem;' +
                      (dagitim ? 'color:var(--warning);' : 'color:var(--muted);') + '">' +
                      (dagitim
@@ -20270,85 +20489,16 @@ function evKarsilastirAc(){
                         'isteği hâlâ eski dağıtılmış sürümü çalıştırıyor. Apps Script ' +
                         'düzenleyicisinde <b>Dağıt → Dağıtımları yönet → kalem simgesi → ' +
                         'Sürüm: Yeni sürüm → Dağıt</b> yap. Adres değişmez.'
-                      : 'Sayfa adı "AC" değilse <b>FW_AC_SAYFA</b> betik özelliğine doğru ' +
-                        'adı yaz. Başka bir dosyadan okunacaksa <b>FW_AC_DOSYA_ID</b> ' +
-                        'özelliğine o dosyanın kimliğini yaz. Düzenleyiciden ' +
-                        '<b>DENEME_14_acSayfa()</b> çalıştırıp hangi sütunların ' +
-                        'bulunduğunu görebilirsin.') + '</div>',
+                      : 'Sayfa adı "AC" değilse <b>FW_AC_SAYFA</b>, başka dosyadan ' +
+                        'okunacaksa <b>FW_AC_DOSYA_ID</b> betik özelliğini ayarla. ' +
+                        'Düzenleyiciden <b>DENEME_14_acSayfa()</b> çalıştırıp hangi ' +
+                        'sütunların bulunduğunu görebilirsin.') + '</div>',
                evet:'Kapat', hayir:'' });
       return;
     }
-
-    function blok(baslik, satirlar, bos){
-      var h = '<div style="margin-top:12px;"><div style="font-size:0.72rem;' +
-              'font-weight:800;letter-spacing:.07em;text-transform:uppercase;' +
-              'color:var(--muted);margin-bottom:5px;">' + baslik +
-              ' <span style="color:var(--text);">' + satirlar.length + '</span></div>';
-      if(!satirlar.length)
-        return h + '<div style="font-size:0.8rem;color:#16a34a;">' + bos + '</div></div>';
-      return h + '<div style="font-size:0.78rem;line-height:1.75;max-height:200px;' +
-             'overflow:auto;border:1px solid var(--border);border-radius:7px;' +
-             'padding:7px 9px;">' + satirlar.join('<br>') + '</div></div>';
-    }
-    function sat(x, omD, acD){
-      return '<b>' + tkEsc(tescilYaz(x.reg) || x.reg) + '</b> — ' +
-             '<span style="color:#16a34a;">OM ' + omD + '</span>' +
-             ' <span style="color:var(--muted);">/</span> ' +
-             '<span style="color:var(--danger);">AC ' + acD + '</span>' +
-             (x.satir ? ' <span style="color:var(--muted);">(satır ' + x.satir + ')</span>' : '');
-    }
-
-    var h = '<div style="font-size:0.82rem;color:var(--muted);margin-bottom:2px;">' +
-            tkEsc(r.dosya || '') + ' · <b style="color:var(--text);">' +
-            tkEsc(r.sayfa || 'AC') + '</b> sayfası — ' + r.acAdet +
-            ' kayıt · OM: ' + r.omAdet + ' uçak</div>' +
-            '<div style="font-size:0.74rem;color:var(--muted);">' +
-            'OM verisi SHGM otomasyonundan geldiği için <b>doğru kabul edilir</b>; ' +
-            'fark çıkan satırlarda düzeltilecek olan AC sayfasıdır.</div>';
-
-    h += blok('MTOW farkı' +
-      (r.mtowBirim === 'ton' ? ' (AC sayfası ton tutuyor · yukarı yuvarlanır)' : ''),
-      r.mtow.map(function(x){
-        return sat(x, x.omGos, x.acGos) +
-               ' <span style="color:var(--muted);">' +
-               (x.fark > 0 ? '+' : '') + x.fark + ' ' + x.birim + '</span>' +
-               ' <b style="color:var(--accent);">→ AC\'ye ' + x.olmasi + ' ' +
-               x.birim + ' yaz</b>'; }),
-      'Bütün MTOW değerleri tutuyor.');
-
-    h += blok('Koltuk sayısı farkı', r.koltuk.map(function(x){
-      return sat(x, x.om, x.ac); }), 'Bütün koltuk sayıları tutuyor.');
-
-    h += blok('Operatör farkı', r.operator.map(function(x){
-      return sat(x, tkEsc(x.om), tkEsc(x.ac)); }), 'Bütün operatör adları tutuyor.');
-
-    h += blok('Uçak tipi farkı', r.tip.map(function(x){
-      return sat(x, tkEsc(x.om), tkEsc(x.ac)); }), 'Bütün tipler tutuyor.');
-
-    h += blok('AC sayfasında olmayan tescil', r.acdeYok.map(function(x){
-      return '<b>' + tkEsc(tescilYaz(x.reg) || x.reg) + '</b> — ' + tkEsc(x.firma); }),
-      'OM\'deki bütün uçaklar AC sayfasında var.');
-
-    h += blok('OM\'de olmayan tescil', r.omdeYok.map(function(x){
-      return '<b>' + tkEsc(tescilYaz(x.reg) || x.reg) + '</b> — ' + tkEsc(x.operator || '') +
-             ' <span style="color:var(--muted);">(satır ' + x.satir + ')</span>'; }),
-      'AC sayfasındaki bütün tesciller OM\'de var.');
-
-    /* Hangi sutun basliktan, hangisi bilinen yerlesimden geldi? */
-    var yerlesim = Object.keys(r.sutunKaynak).filter(function(a){
-      return r.sutunKaynak[a] === 'yerlesim'; });
-    if(yerlesim.length)
-      h += '<div style="margin-top:11px;font-size:0.74rem;color:var(--muted);">' +
-           'Başlıktan tanınmayan sütunlar bilinen yerleşimden alındı: <b>' +
-           yerlesim.join(', ') + '</b>.</div>';
-    var eksikS = ['operator','mtow','koltuk','tip'].filter(function(a){ return !r.sutunlar[a]; });
-    if(eksikS.length)
-      h += '<div style="margin-top:11px;font-size:0.76rem;color:var(--warning);">' +
-           'AC sayfasında şu sütunlar bulunamadı: <b>' + eksikS.join(', ') +
-           '</b> — o alanlar karşılaştırılmadı.</div>';
-
-    omOnay({ baslik:'OM ↔ FW (AC sayfası) karşılaştırması', metin:h,
-             evet:'Kapat', hayir:'' });
+    var r = evAcFarklar();
+    omOnay({ baslik:'OM ↔ FW (AC sayfası) karşılaştırması',
+             metin:evKarsilastirHtml(r), evet:'Kapat', hayir:'' });
   });
 }
 
@@ -23450,7 +23600,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.60.0';
+const APP_SURUM = '9.62.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
