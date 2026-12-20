@@ -2123,6 +2123,14 @@ tr.tk-vurgu > td:first-child{ box-shadow:inset 2px 0 0 var(--accent); }
                title="ICAO üyesi olmayan tescillerde boş gelir — permi numarasını elle yaz">
             <label>Permi No</label>
             <input type="text" id="ue-oflt-permi" placeholder="BYFPL" style="text-transform:uppercase;"></div>
+          <div class="form-group"><label>Operator</label><input type="text" id="ue-operator" placeholder="Operator adı..."></div>
+          <div class="form-group"><label>Atanan Personel</label><select id="ue-personel"></select></div>
+          <div class="form-group"><label>2. Personel Ekle</label><select id="ue-personel2"></select></div>
+          <div class="form-group" style="grid-column:1/-1"><label>Not</label><input type="text" id="ue-not"></div>
+          <div class="form-group" style="grid-column:1/-1;display:flex;align-items:center;gap:8px;">
+            <input type="checkbox" id="ue-koordine" onchange="this._elle=true" style="accent-color:var(--accent);width:16px;height:16px;cursor:pointer;">
+            <label style="margin:0;cursor:pointer;font-size:0.88rem;color:var(--text);" for="ue-koordine">🔗 KOORDİNE — Uzaktan koordine edilecek (çakışma görmezden gelinir)</label>
+          </div>
           <div style="grid-column:1/-1;display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;
                       padding:9px 11px;margin:6px 0 4px;border:1px dashed var(--border);border-radius:8px;">
             <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:0.80rem;font-weight:700;">
@@ -2149,14 +2157,6 @@ tr.tk-vurgu > td:first-child{ box-shadow:inset 2px 0 0 var(--accent); }
           </select></div>
           <div class="form-group"><label>Ref No</label><input type="text" id="ue-fwref" placeholder="EMAIL"></div>
 
-          <div class="form-group"><label>Operator</label><input type="text" id="ue-operator" placeholder="Operator adı..."></div>
-          <div class="form-group"><label>Atanan Personel</label><select id="ue-personel"></select></div>
-          <div class="form-group"><label>2. Personel Ekle</label><select id="ue-personel2"></select></div>
-          <div class="form-group" style="grid-column:1/-1"><label>Not</label><input type="text" id="ue-not"></div>
-          <div class="form-group" style="grid-column:1/-1;display:flex;align-items:center;gap:8px;">
-            <input type="checkbox" id="ue-koordine" onchange="this._elle=true" style="accent-color:var(--accent);width:16px;height:16px;cursor:pointer;">
-            <label style="margin:0;cursor:pointer;font-size:0.88rem;color:var(--text);" for="ue-koordine">🔗 KOORDİNE — Uzaktan koordine edilecek (çakışma görmezden gelinir)</label>
-          </div>
         </div>
         <div id="ue-conflict" style="margin-top:6px;"></div>
       </div>
@@ -4956,8 +4956,12 @@ function fazlaMesaiUcusAta(pId, tarih, fm){
 function rosterVardiyaSonrasiYenidenAta(pId,tarih){
   // Cache temizle — vardiya değişti, eski çakışma/tampon sonuçları geçersiz
   invalidateCache();
-  // Personelin o günkü uçuşlarındaki _manuelAtama bayrağını temizle - vardiya değişti
-  U.filter(u=>u.tarih===tarih&&u.atananPersonelId===pId).forEach(u=>{u._manuelAtama=false;});
+  /* MANUEL BAYRAK ARTIK SILINMIYOR.
+     Eskiden vardiya degisince bu kisinin o gunku butun ucuslarindaki
+     _manuelAtama bayragi temizleniyordu. Bayrak kalkinca ucus "otomatik
+     atanmis" sayiliyor, hemen asagidaki "daha iyi aday var mi" adimi
+     da elle secilen kisiyi daha yuksek oncelikli biriyle degistiriyordu.
+     Kullanicinin elle yaptigi secim, o kendisi degistirene kadar durur. */
   const degisimler=[];
   const islendi=new Set();
   const _manuelUyariPending=[];  // warn_manuel durumundaki uçuşlar
@@ -7496,6 +7500,7 @@ function izinliAtamalariDuzelt(){
   const engelStGenel=['OFF','RT','M','R','Y','G','FO'];
   const engelStKisitli=['RT','M','R','Y','G','FO'];
   let degisti=false;
+  const _manuelVardiyasiz=[];   /* korunan ama vardiyasiz manuel atamalar */
   invalidateCache();
   // ÖNCE: vardiyasız kişiye atanmış uçuşları temizle (LTFM hariç)
   U.forEach(u=>{
@@ -7513,14 +7518,28 @@ function izinliAtamalariDuzelt(){
     // Vardiya var mı VE uçuşu kapsıyor mu?
     const vardiKapsiyorC=shiftFitsWithPrevDay(u.tarih,u.atananPersonelId,basC,bitC);
     if(!vardiKapsiyorC){
-      // Vardiyası HİÇ yoksa → manuel bile olsa temizle
-      // Vardiyası var ama uymuyor → koordine değil+manuel ise koru (fazla mesai)
-      if(!hicVardiyaYokC && u._manuelAtama){ return; } // Vardiyası var + manuel → koru (koordine dahil)
+      /* Elle yapilan atama her durumda korunur — vardiyasi hic olmasa
+         bile. Eskiden vardiyasiz kisinin manuel atamasi sessizce
+         siliniyordu; kullanici bunu gormeden ucus baskasina geciyordu.
+         Artik silinmiyor, yalnizca listeye yazilip bildiriliyor.     */
+      if(u._manuelAtama){
+        if(hicVardiyaYokC) _manuelVardiyasiz.push(ucGosterAd(u));
+        return;
+      }
       u.atananPersonelId=null;
       u._manuelAtama=false;
       degisti=true;
     }
   });
+
+  /* Korunan ama vardiyasi olmayan manuel atamalar bildirilir —
+     degistirilmez, yalnizca kullanicinin haberi olsun diye.        */
+  if(_manuelVardiyasiz.length && typeof toast === 'function'){
+    toast('Elle atandığı için korundu (vardiya yok): ' +
+          _manuelVardiyasiz.slice(0,4).join(', ') +
+          (_manuelVardiyasiz.length > 4
+           ? ' +' + (_manuelVardiyasiz.length - 4) + ' uçuş' : ''), 'warning');
+  }
 
   // Cleanup sonrası: atanmamış veya koordine+yanlış atanmış uçuşları düzelt
   U.forEach(u=>{
@@ -8948,7 +8967,17 @@ function gsSyncBaslat(){
       if(!ucuslar.length){durum.textContent='⚠️ Bugün ve sonrası için uçuş bulunamadı.';durum.style.color='var(--warning)';return;}
       // İptal olanları önizlemeden çıkar, sadece normal uçuşları göster
       const normalUcuslar = ucuslar.filter(u=>!u._iptal);
-      const iptalSayisi = ucuslar.filter(u=>u._iptal).length;
+      /* OM'de ZATEN CNX olan kayit yeniden sayilmaz. Eskiden FW'deki
+         butun iptaller sayiliyordu; her aktarmada ayni 324 rakami
+         cikiyor, yeni bir sey olmus gibi gorunuyordu.              */
+      const iptalSayisi = ucuslar.filter(u=>{
+        if(!u._iptal || !u.uatr) return false;
+        const no = String(u.uatr);
+        const varOlan = (typeof omTumUcuslar === 'function')
+          ? omTumUcuslar().some(x => String(x.uatr) === no && x._iptal) : false;
+        const ck = (typeof CHK !== 'undefined') ? CHK[no] : null;
+        return !varOlan && !(ck && ck.status === 'C');
+      }).length;
       _gsOnizlemeListe=ucuslar; // gsUygula için hepsini tut (iptal olanlar silinecek)
       gsOnizlemeGoster(normalUcuslar);
       let msg=`✅ ${normalUcuslar.length} uçuş okundu. Kontrol edip onaylayın.`;
@@ -9485,16 +9514,20 @@ function gsOnaylaVeEkle(){
   document.getElementById('gs-onizleme').style.display='none';
   /* Ne olacagini ONCEDEN say — gsUygula sonrasi kullanici "eklendi mi?"
      diye merak etmesin, acik bir ozet gorsun.                        */
+  /* Ozet YALNIZ bu aktarmada degisenleri sayar. Eskiden overflight ve
+     iptal kayitlarinin TAMAMI sayiliyordu; hicbir sey degismese bile
+     her aktarmada "371 overflight · 324 ucus CNX" yaziyordu.       */
   var _ozetYeni = 0, _ozetGuncel = 0, _ozetUst = 0;
   seciliNormal.forEach(function(x){
-    if(x._overflight){ _ozetUst++; return; }
     var d = gsDurumBul(x).durum;
-    if(d === 'yeni') _ozetYeni++; else if(d === 'degisti') _ozetGuncel++;
+    if(d !== 'yeni' && d !== 'degisti') return;
+    if(x._overflight){ _ozetUst++; return; }
+    if(d === 'yeni') _ozetYeni++; else _ozetGuncel++;
   });
   /* Elle aktarmada da manuel degisiklikler KORUNUR. Eskiden bu yol
      dogrudan gsUygula cagiriyordu, bu yuzden elle yapilan atamalar
      her aktarmada siliniyordu.                                     */
-  gsUygulaManuelKoru([...seciliNormal, ...iptalUcuslar]);
+  var _say = gsUygulaManuelKoru([...seciliNormal, ...iptalUcuslar], true) || {};
   var _par = [];
   if(_ozetYeni)   _par.push(_ozetYeni + ' yeni uçuş eklendi');
   if(_ozetGuncel) _par.push(_ozetGuncel + ' uçuş güncellendi');
@@ -9502,7 +9535,9 @@ function gsOnaylaVeEkle(){
      Iptal kaydi SILINMEZ, CNX olarak isaretlenir. Iki metin de
      eski davranistan kalmaydi ve yanlis anlasiliyordu.            */
   if(_ozetUst)    _par.push(_ozetUst + ' overflight kaydedildi');
-  if(iptalUcuslar.length) _par.push(iptalUcuslar.length + ' uçuş CNX olarak işaretlendi');
+  /* Zaten CNX olan kayit yeniden sayilmaz — yalniz bu aktarmada
+     iptale dusenler bildirilir.                                  */
+  if(_say.yeniIptal) _par.push(_say.yeniIptal + ' uçuş CNX olarak işaretlendi');
   toast(_par.length ? ('✅ ' + _par.join(' · ')) : 'Değişiklik yok — hiçbir uçuşa dokunulmadı',
         _par.length ? 'success' : 'warning', 7000);
 }
@@ -9635,7 +9670,7 @@ function gsOtoSyncUygula(manuelKoru){
 }
 
 // Manuel değişiklikleri koruyarak uygula
-function gsUygulaManuelKoru(liste){
+function gsUygulaManuelKoru(liste, sessiz){
   // Mevcut manuel bayraklı alanları sakla
   const manuelAtamalar={},manuelTipler={},manuelSureler={},manuelNotlar={};
   U.forEach(u=>{
@@ -9644,7 +9679,7 @@ function gsUygulaManuelKoru(liste){
     if(u._manuelSure)           manuelSureler[u.id]=u.sure;
     if(u.not&&u.not.trim())     manuelNotlar[u.id]=u.not;
   });
-  gsUygula(liste);
+  var _say = gsUygula(liste, sessiz);
   // Geri yükle
   U.forEach(u=>{
     if(manuelAtamalar[u.id]!==undefined){u.atananPersonelId=manuelAtamalar[u.id];u._manuelAtama=true;}
@@ -9653,10 +9688,11 @@ function gsUygulaManuelKoru(liste){
     if(manuelNotlar[u.id]!==undefined) u.not=manuelNotlar[u.id];
   });
   save();renderAll();
+  return _say;
 }
 
 // Uçuşları ekle veya güncelle + atama yap
-function gsUygula(liste){
+function gsUygula(liste, sessiz){
   let eklenen=0, guncellenen=0, silinen=0, ofltSayi=0;
 
   /* OVERFLIGHT: sadece CHECKLIST e yazilir, U (UCUSLAR) ve TAKVIM e girmez */
@@ -9808,12 +9844,21 @@ function gsUygula(liste){
     koordineHepsiniTazele();
     tumUcuslariYenidenAtaEvet(true);
     save(); renderAll();
-    let msg=[];
-    if(eklenen) msg.push(`${eklenen} eklendi`);
-    if(guncellenen) msg.push(`${guncellenen} güncellendi`);
-    if(silinen) msg.push(`${silinen} iptal silindi`);
-    toast(msg.join(', '),'success');
+    /* "iptal silindi" yanlis bir metindi — hicbir kayit silinmiyor,
+       durumu CNX'e cekiliyor. Ayrica cagiran taraf kendi ozetini
+       gosterecekse bu bildirim tekrarlanmaz.                      */
+    if(!sessiz){
+      let msg=[];
+      if(eklenen) msg.push(`${eklenen} uçuş eklendi`);
+      if(guncellenen) msg.push(`${guncellenen} uçuş güncellendi`);
+      if(silinen) msg.push(`${silinen} uçuş CNX olarak işaretlendi`);
+      if(msg.length) toast(msg.join(' · '),'success');
+    }
   }
+  /* Gercekten DEGISEN sayilar: her aktarmada tum gecmisi degil,
+     yalniz bu aktarmada yapilan isi bildirmek icin.              */
+  return { eklenen:eklenen, guncellenen:guncellenen,
+           yeniIptal:silinen, oflt:ofltSayi };
 }
 
 // UATR bazlı TECH çiftlerini birbirine bağla
@@ -11280,11 +11325,48 @@ function tkEvGunAyEkli(iso){
   var ay = g.split(' ')[1];
   return g + "'" + (TK_EV_AY_EK[ay] || 'DA');
 }
-/* Bir tarihin YYYY-AA-GG kismi. Kayitlardaki _depISO/_arrISO SAAT de
-   tasir ("2026-05-04T00:40"); gun hesaplari yalniz tarihle yapilir.   */
+/* Bir tarihin YYYY-AA-GG kismi.
+   Kayitlardaki _depISO / _arrISO her zaman duz metin DEGIL: saat
+   tasiyabilir ("2026-05-04T00:40"), buluttan Date ya da Firestore
+   Timestamp nesnesi olarak donebilir, eski kayitlarda gun/ay tek
+   haneli ("2026-5-4") veya ayrac nokta/egik cizgi olabilir.
+   Hepsi tek bir YYYY-AA-GG metnine indirgenir; cozulemeyen deger
+   bos doner ve cagiran taraf "gun bilinmiyor" olarak davranir.     */
+function tkIkiHane(n){ return (n < 10 ? '0' : '') + n; }
+
 function tkGunKismi(x){
-  var m = String(x == null ? '' : x).match(/^(\d{4})-(\d{2})-(\d{2})/);
-  return m ? m[0] : '';
+  if(x == null || x === '') return '';
+  /* Date nesnesi */
+  if(x instanceof Date){
+    if(isNaN(x.getTime())) return '';
+    return x.getFullYear() + '-' + tkIkiHane(x.getMonth() + 1) + '-' +
+           tkIkiHane(x.getDate());
+  }
+  /* Firestore Timestamp ya da benzeri sarmalayici */
+  if(typeof x === 'object'){
+    if(typeof x.toDate === 'function'){
+      try { return tkGunKismi(x.toDate()); } catch(e){ return ''; }
+    }
+    if(typeof x.seconds === 'number') return tkGunKismi(new Date(x.seconds * 1000));
+    if(typeof x._seconds === 'number') return tkGunKismi(new Date(x._seconds * 1000));
+    return '';
+  }
+  /* Milisaniye damgasi */
+  if(typeof x === 'number'){
+    if(!isFinite(x) || x <= 0) return '';
+    return tkGunKismi(new Date(x));
+  }
+  var t = String(x).trim();
+  if(!t) return '';
+  var m = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if(m) return m[0];
+  /* 2026-5-4 · 2026/5/4 · 2026.5.4 */
+  m = t.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/);
+  if(m) return m[1] + '-' + tkIkiHane(+m[2]) + '-' + tkIkiHane(+m[3]);
+  /* 04.05.2026 · 04/05/2026 — gun once */
+  m = t.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})/);
+  if(m) return m[3] + '-' + tkIkiHane(+m[2]) + '-' + tkIkiHane(+m[1]);
+  return '';
 }
 
 /* iki ISO tarih arasindaki tam gun farki (b - a)
@@ -11362,7 +11444,7 @@ function pmAlanYeter(uatr, alanYolu){
 function pmTarihUcusaYeter(uatr, iso){
   if(!iso) return false;
   var k = tkKayitAl(uatr);
-  var gun = k._depISO || k._arrISO || '';
+  var gun = tkGunKismi(k._depISO) || tkGunKismi(k._arrISO);
   /* Kalkis belli degilse ucusa gore olculemez; bugune gore olculur ve
      ayni yenileme payi aranir. Boylece 2 gun sonra bitecek bir evrak
      "yetiyor" sayilmaz, 101 gun sonra bitecek olan uyari dogurmaz.  */
@@ -11370,8 +11452,12 @@ function pmTarihUcusaYeter(uatr, iso){
     var kalanB = (typeof evKalanGun === 'function') ? evKalanGun(iso) : null;
     return (kalanB !== null) && (kalanB > TK_EVRAK_PAY_GUN);
   }
-  var fark = tkEvGunFark(gun, String(iso).slice(0,10));
-  return (fark !== null) && (fark > TK_EVRAK_PAY_GUN);
+  var fark = tkEvGunFark(gun, iso);
+  /* Ucus gunu okunamadiysa UYARI URETILMEZ. Eskiden null "yetmiyor"
+     sayiliyordu; tek bir cozulemeyen tarih, evraklari gayet gecerli
+     olan ucusu kirmizi "FIRMA BASVURULACAK" durumuna dusuruyordu.  */
+  if(fark === null) return true;
+  return fark > TK_EVRAK_PAY_GUN;
 }
 
 /* Bir asama TAMAM sayilir: kutucuk "Onaylandi" ise YA DA ilgili
@@ -17065,8 +17151,13 @@ function pmKoltukSayisi(uatr){
 function pmUcusGunuBelliMi(uatr){
   var k = tkKayitAl(uatr);
   if(!k) return false;
-  var g = k._depISO || k._arrISO || '';
-  return !!(g && String(g).slice(0,4) >= '2000');
+  /* Eskiden String(g).slice(0,4) >= '2000' bakiliyordu. Deger bir Date
+     nesnesiyse metni "Mon May 04 2026…" olur, "Mon " >= "2000" dogru
+     cikar ve gun BELLI sayilirdi; ardindan gun hesabi cozulemeyip
+     "evrak yetmiyor" denir, ucus kalici kirmizi uyari alirdi.
+     Artik gercekten okunabilen bir tarih aranir.                   */
+  var g = tkGunKismi(k._depISO) || tkGunKismi(k._arrISO);
+  return !!(g && g.slice(0,4) >= '2000');
 }
 
 function pmFirmaEksikleri(uatr){
@@ -22377,7 +22468,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.49.0';
+const APP_SURUM = '9.50.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;

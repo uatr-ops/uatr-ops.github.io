@@ -1,11 +1,15 @@
 {
-  "surum": "9.49.0",
+  "surum": "9.50.0",
   "tarih": "20.12.2026",
   "degisiklikler": [
-    "ASIL HATA BULUNDU: Gün farkı hesaplayan tkEvGunFark, verilen tarihin sonuna 'T00:00:00' ekliyordu. UÇUŞLAR'dan gelen kalkış tarihi saat de taşıdığı için (2026-05-04T00:40) ortaya '2026-05-04T00:40T00:00:00' çıkıyor, tarih geçersiz oluyor ve fonksiyon null dönüyordu. null 'evrak uçuşa yetmiyor' sayıldığı için, evrakları gayet geçerli olan uçuşlar CHECKLIST'te kalıcı kırmızı 'FIRMA BASVURULACAK EVRAKLAR BEKLENIYOR' uyarısı alıyordu",
-    "Uyarıdaki 'UCUS , EVRAK ONCE BITIYOR' ifadesindeki boş uçuş tarihi de aynı sebeptendi — artık uçuş günü yazılıyor",
-    "Tarih yardımcıları artık saat taşıyan değerleri kabul ediyor: yeni tkGunKismi yalnız YYYY-AA-GG bölümünü okuyor. evKalanGun da aynı şekilde sağlamlaştırıldı",
-    "Bu düzeltme tek bir sütunu değil, uçuş tarihine bakan bütün evrak hesaplarını etkiliyor: PERMISSION aşama zinciri, A/C DOCS bitiş uyarıları, firma eksikleri ve yenileme metinleri",
-    "Uçuş gerçekten evraklardan sonraysa uyarı aynen sürüyor — 4 Mayıs 2027 uçuşu için 31 Mart 2027'de biten ruhsat hâlâ 'EVRAK ONCE BITIYOR' diyor"
+    "OMCL — ASIL SEBEP: pmUcusGunuBelliMi tarihin metin halinin ilk 4 harfine bakıyordu. Değer buluttan Date ya da Firestore Timestamp nesnesi olarak geldiğinde metni 'Mon May 04 2026…' oluyor, 'Mon ' >= '2000' doğru çıkıyor ve 'uçuş günü belli' sanılıyordu. Ardından gün hesabı çözülemiyor, null dönüyor ve null 'evrak yetmiyor' sayılıyordu. Evrakları gayet geçerli uçuşlar bu yüzden kalıcı kırmızı FIRMA BASVURULACAK alıyordu",
+    "Tarih çözümü artık her şekli kabul ediyor: düz metin, saatli metin, Z ekli ISO, Date nesnesi, Firestore Timestamp, toDate sarmalayıcı, milisaniye damgası, tek haneli gün/ay (2026-5-4) ve nokta/eğik çizgi ayraçlı yazım",
+    "Uçuş günü okunamadığında artık UYARI ÜRETİLMİYOR. Önceden çözülemeyen tek bir tarih kırmızı alarma dönüşüyordu; şimdi sessiz kalıp 'kalkış belli olunca kontrol edilecek' diyor",
+    "ATAMA — Vardiya değişince o kişinin o günkü bütün uçuşlarındaki manuel atama bayrağı siliniyordu. Bayrak kalkınca uçuş 'otomatik atanmış' sayılıyor ve bir sonraki adım elle seçilen kişiyi daha yüksek öncelikli biriyle değiştiriyordu. Bilge'yi atayıp ENGİN'e dönmesinin sebebi buydu. Bayrak artık silinmiyor",
+    "Vardiyası hiç olmayan kişiye yapılan elle atama da artık sessizce silinmiyor; korunuyor ve bildirim olarak gösteriliyor",
+    "AKTARMA ÖZETİ — Her aktarmada geçmişin tamamı sayılıyordu, bu yüzden hiçbir şey değişmese bile '371 overflight · 324 uçuş CNX' yazıyordu. Artık yalnız o aktarmada gerçekten yeni olan ya da değişen sayılıyor",
+    "'324 iptal edilmiş uçuş bulundu' önizleme metni de OM'de zaten CNX olanları saymıyor",
+    "İçerideki ikinci bildirimdeki 'iptal silindi' ifadesi kaldırıldı — hiçbir kayıt silinmiyor, durumu CNX'e çekiliyor. Çift bildirim de giderildi",
+    "UÇUŞ DÜZENLE — Atanan Personel ve 2. Personel yukarı alındı; UÇUŞ İPTAL (CNX) ve FLIGHT WATCH BİLGİLERİ en alta indi"
   ]
 }
