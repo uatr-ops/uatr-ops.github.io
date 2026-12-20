@@ -1463,81 +1463,7 @@ tr.tk-vurgu > td:first-child{ animation:tkSatirYanipIlk .55s ease-in-out 3;
 <!-- VERİ -->
 <div class="page" id="page-transfer">
 
-  <!-- ============ 0) FLIGHT WATCH'A YAZMA ============ -->
-<div class="card">
-    <div class="card-title">📤 OPS Manager → FLIGHT WATCH</div>
-    <p style="font-size:0.8rem;color:var(--muted);margin-bottom:12px;">
-      Açıkken, OM'de kaydettiğin her uçuş FLIGHT WATCH'a da yazılır: handling kaydı
-      A/B çifti olarak, overflight ise yer tutucu çifti + OFLT satırı olarak.
-      Kayıt FW'ye düştükten sonra Eşleştir çalışır, CHECKLIST ve HANDLING ORDERS
-      kendiliğinden güncellenir.<br>
-      <b>UATR numarasını sen giriyorsun</b> — numara FW'de kullanılmışsa yazma yapılmaz, uyarı verilir.
-    </p>
-    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
-      <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:0.86rem;">
-        <input type="checkbox" id="omfw-acik-cb" onchange="omfwAcikDegis(this.checked)"
-               style="accent-color:var(--accent);width:17px;height:17px;cursor:pointer;">
-        <b>FLIGHT WATCH'a yazmayı aç</b>
-      </label>
-      <span id="omfw-durum-rozet" style="font-size:0.75rem;color:var(--muted);"></span>
-    </div>
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-      <input type="text" id="omfw-elle-uatr" placeholder="UATR (ör. 5883)"
-             style="width:150px;padding:7px 10px;border-radius:6px;border:1px solid var(--border);
-                    background:var(--surface2);color:var(--text);font-size:0.84rem;">
-      <button class="btn btn-outline" onclick="omfwElleOnizle()">🔍 Önizle</button>
-      <button class="btn btn-primary" onclick="omfwElleGonder()">📤 FW'ye Gönder</button>
-      <button class="btn btn-outline" onclick="omfwDurumGoster()">📋 FW Durumu</button>
-    </div>
-    <div style="margin-top:14px;padding-top:12px;border-top:1px dashed var(--border);">
-      <div style="font-size:0.84rem;margin-bottom:7px;">
-        <b>📦 Toplu yazma</b> — <span style="color:var(--muted)">yalnız son UATR'yi yaz.
-        OM, FW'deki son kayda bakar ve aradaki bütün uçuşları sırasıyla yerlerine yazar.
-        Önce önizleme gelir, onaylamadan hiçbir şey yazılmaz.</span>
-      </div>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-        <input type="text" id="omfw-aralik-uatr" placeholder="Son UATR (ör. 5900)"
-               style="width:170px;padding:7px 10px;border-radius:6px;border:1px solid var(--border);
-                      background:var(--surface2);color:var(--text);font-size:0.84rem;">
-        <button class="btn btn-outline" onclick="omfwAralikOnizle()">🔍 Aralığı Önizle</button>
-      </div>
-    </div>
-    <div style="margin-top:14px;padding-top:12px;border-top:1px dashed var(--border);">
-      <div style="font-size:0.84rem;margin-bottom:7px;">
-        <b>🔍 OM ↔ FW karşılaştır</b> — <span style="color:var(--muted)">OM'deki uçuşları FW ile
-        karşılaştırır. Fark varsa alan alan gösterir ve hangi tarafın güncel olduğunu sorar.
-        Sen seçmeden hiçbir şey değişmez.</span>
-      </div>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-        <input type="text" id="omfw-fark-uatr" placeholder="UATR ya da aralık (boş = hepsi)"
-               style="width:230px;padding:7px 10px;border-radius:6px;border:1px solid var(--border);
-                      background:var(--surface2);color:var(--text);font-size:0.84rem;">
-        <button class="btn btn-outline" onclick="omfwFarkTara()">🔍 Farkları Tara</button>
-        <button class="btn btn-outline" onclick="omIcTutarlilikTara()"
-                title="UÇUŞLAR ile CHECKLIST aynı şeyi mi söylüyor">🔗 OM içi tutarlılık</button>
-        <button class="btn btn-outline" onclick="omfwSiraDenetim()"
-                title="FW'de sıra bozukluğu ve atlanmış UATR var mı — hiçbir şey yazılmaz">📑 Sıra ve eksik denetimi</button>
-        <input type="text" id="omfw-incele-uatr" placeholder="UATR" maxlength="6"
-               style="width:72px;padding:6px 8px;border-radius:6px;border:1px solid var(--border);
-                      background:var(--surface2);color:var(--text);font-size:0.82rem;">
-        <button class="btn btn-outline" onclick="omfwUatrIncele()"
-                title="Bu UATR orijinal FW'de ne tutuyor, OM'de ne var — yan yana"
-                style="font-size:0.76rem;padding:5px 10px;">🔬 İncele</button>
-        <span style="font-size:0.78rem;color:var(--muted);">alt sınır</span>
-        <input type="number" id="omfw-alt-sinir" value="5117" min="0" step="1"
-               title="Bu numaranın altındaki boşluklar listelenmez — önceki yılların uçuşları"
-               style="width:78px;padding:6px 8px;border-radius:6px;border:1px solid var(--border);
-                      background:var(--surface2);color:var(--text);font-size:0.82rem;">
-      </div>
-      <div style="font-size:0.74rem;color:var(--muted);margin-top:6px;">
-        Karşılaştırma <b id="omfw-okuma-dosya">FW</b> dosyasından okur, yazma ayrı dosyaya gider —
-        <b>FW Durumu</b> düğmesi hangisinin hangisi olduğunu gösterir.
-      </div>
-    </div>
-    <div id="omfw-sonuc" style="margin-top:12px;font-size:0.82rem;"></div>
-  </div>
-
-  <!-- ============ 1) UCUS AKTARIMI ============ -->
+<!-- ============ 1) UCUS AKTARIMI ============ -->
 <div class="card">
     <div class="card-title">📊 Google Sheets'ten Uçuş Aktar</div>
     <p style="font-size:0.8rem;color:var(--muted);margin-bottom:12px;">
@@ -1634,12 +1560,17 @@ tr.tk-vurgu > td:first-child{ animation:tkSatirYanipIlk .55s ease-in-out 3;
           <option value="dolmus">Sadece süresi dolmuş</option>
           <option value="yaklasan">Sadece yaklaşanlar</option>
         </select>
+        <button class="btn btn-outline" onclick="evKarsilastirAc()"
+                title="FLIGHT WATCH'un AC sayfasındaki MTOW, koltuk ve operatör bilgisini OM ile karşılaştırır">🔍 AC sayfasıyla karşılaştır</button>
+        <button class="btn btn-outline" onclick="evUcusKarsilastirAc()"
+                title="Uçuş kayıtlarındaki operatör ve yolcu bilgisini uçak listesiyle karşılaştırır">🛫 Uçuşlarla karşılaştır</button>
         <button class="btn btn-outline" onclick="evYeniKayit()">➕ Elle ekle</button>
         <button class="btn btn-outline" id="ev-liste-dugme" onclick="evListeAcKapa()">▼ Listeyi gizle</button>
       </div>
     </div>
     <div id="ev-liste">
       <div id="ev-uyari" style="margin-bottom:10px;"></div>
+      <div id="ev-ozet" style="margin-bottom:10px;"></div>
       <div style="overflow-x:auto;">
         <table class="data-table" id="ev-table" style="min-width:1050px;">
           <thead id="ev-thead"></thead><tbody id="ev-tbody"></tbody>
@@ -1689,12 +1620,16 @@ tr.tk-vurgu > td:first-child{ animation:tkSatirYanipIlk .55s ease-in-out 3;
 
 <!-- AYARLAR -->
 <div class="page" id="page-ayarlar">
+
   <!-- Alt menü çubuğu -->
   <div style="display:flex;gap:6px;margin-bottom:14px;border-bottom:1px solid var(--border);padding-bottom:10px;flex-wrap:wrap;">
     <button class="sub-tab-btn active" id="stab-tarih" onclick="showSubTab('tarih')">⚙️ Tarih & Saat</button>
     <button class="sub-tab-btn" id="stab-havalimanlar" onclick="showSubTab('havalimanlar')">🏢 Havalimanları</button>
     <button class="sub-tab-btn" id="stab-vardiyalar" onclick="showSubTab('vardiyalar')">⏰ Vardiya Tanımları</button>
-    <button class="sub-tab-btn" id="stab-yedek" onclick="showSubTab('yedek')">💾 Yedek & Veri</button>
+    <button class="sub-tab-btn" id="stab-omfw" onclick="showSubTab('omfw')"
+            data-yonetici style="display:none;">📤 OM → FW</button>
+    <button class="sub-tab-btn" id="stab-yedek" onclick="showSubTab('yedek')"
+            data-yonetici style="display:none;">💾 Yedek & Veri</button>
   </div>
 
   <!-- Tarih & Saat -->
@@ -1775,6 +1710,88 @@ tr.tk-vurgu > td:first-child{ animation:tkSatirYanipIlk .55s ease-in-out 3;
   </div>
 
   <!-- Yedek & Veri -->
+  <!-- OM → FW — VERI sekmesinden tasindi, yalniz yonetici gorur -->
+  <!-- OM → FW — VERI sekmesinden tasindi, yalniz yonetici gorur.
+       Bolum div'ine data-yonetici KONMAZ: yoneticiAlanlariTazele o
+       nitelikteki her ogeyi gorunur yapiyor ve alt sekme gecisini
+       bozuyordu. Erisim kontrolu showSubTab icindeki kapi ile yapilir. -->
+  <div id="sub-omfw" style="display:none;">
+  <!-- ============ 0) FLIGHT WATCH'A YAZMA ============ -->
+<div class="card">
+    <div class="card-title">📤 OPS Manager → FLIGHT WATCH</div>
+    <p style="font-size:0.8rem;color:var(--muted);margin-bottom:12px;">
+      Açıkken, OM'de kaydettiğin her uçuş FLIGHT WATCH'a da yazılır: handling kaydı
+      A/B çifti olarak, overflight ise yer tutucu çifti + OFLT satırı olarak.
+      Kayıt FW'ye düştükten sonra Eşleştir çalışır, CHECKLIST ve HANDLING ORDERS
+      kendiliğinden güncellenir.<br>
+      <b>UATR numarasını sen giriyorsun</b> — numara FW'de kullanılmışsa yazma yapılmaz, uyarı verilir.
+    </p>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
+      <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:0.86rem;">
+        <input type="checkbox" id="omfw-acik-cb" onchange="omfwAcikDegis(this.checked)"
+               style="accent-color:var(--accent);width:17px;height:17px;cursor:pointer;">
+        <b>FLIGHT WATCH'a yazmayı aç</b>
+      </label>
+      <span id="omfw-durum-rozet" style="font-size:0.75rem;color:var(--muted);"></span>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <input type="text" id="omfw-elle-uatr" placeholder="UATR (ör. 5883)"
+             style="width:150px;padding:7px 10px;border-radius:6px;border:1px solid var(--border);
+                    background:var(--surface2);color:var(--text);font-size:0.84rem;">
+      <button class="btn btn-outline" onclick="omfwElleOnizle()">🔍 Önizle</button>
+      <button class="btn btn-primary" onclick="omfwElleGonder()">📤 FW'ye Gönder</button>
+      <button class="btn btn-outline" onclick="omfwDurumGoster()">📋 FW Durumu</button>
+    </div>
+    <div style="margin-top:14px;padding-top:12px;border-top:1px dashed var(--border);">
+      <div style="font-size:0.84rem;margin-bottom:7px;">
+        <b>📦 Toplu yazma</b> — <span style="color:var(--muted)">yalnız son UATR'yi yaz.
+        OM, FW'deki son kayda bakar ve aradaki bütün uçuşları sırasıyla yerlerine yazar.
+        Önce önizleme gelir, onaylamadan hiçbir şey yazılmaz.</span>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <input type="text" id="omfw-aralik-uatr" placeholder="Son UATR (ör. 5900)"
+               style="width:170px;padding:7px 10px;border-radius:6px;border:1px solid var(--border);
+                      background:var(--surface2);color:var(--text);font-size:0.84rem;">
+        <button class="btn btn-outline" onclick="omfwAralikOnizle()">🔍 Aralığı Önizle</button>
+      </div>
+    </div>
+    <div style="margin-top:14px;padding-top:12px;border-top:1px dashed var(--border);">
+      <div style="font-size:0.84rem;margin-bottom:7px;">
+        <b>🔍 OM ↔ FW karşılaştır</b> — <span style="color:var(--muted)">OM'deki uçuşları FW ile
+        karşılaştırır. Fark varsa alan alan gösterir ve hangi tarafın güncel olduğunu sorar.
+        Sen seçmeden hiçbir şey değişmez.</span>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <input type="text" id="omfw-fark-uatr" placeholder="UATR ya da aralık (boş = hepsi)"
+               style="width:230px;padding:7px 10px;border-radius:6px;border:1px solid var(--border);
+                      background:var(--surface2);color:var(--text);font-size:0.84rem;">
+        <button class="btn btn-outline" onclick="omfwFarkTara()">🔍 Farkları Tara</button>
+        <button class="btn btn-outline" onclick="omIcTutarlilikTara()"
+                title="UÇUŞLAR ile CHECKLIST aynı şeyi mi söylüyor">🔗 OM içi tutarlılık</button>
+        <button class="btn btn-outline" onclick="omfwSiraDenetim()"
+                title="FW'de sıra bozukluğu ve atlanmış UATR var mı — hiçbir şey yazılmaz">📑 Sıra ve eksik denetimi</button>
+        <input type="text" id="omfw-incele-uatr" placeholder="UATR" maxlength="6"
+               style="width:72px;padding:6px 8px;border-radius:6px;border:1px solid var(--border);
+                      background:var(--surface2);color:var(--text);font-size:0.82rem;">
+        <button class="btn btn-outline" onclick="omfwUatrIncele()"
+                title="Bu UATR orijinal FW'de ne tutuyor, OM'de ne var — yan yana"
+                style="font-size:0.76rem;padding:5px 10px;">🔬 İncele</button>
+        <span style="font-size:0.78rem;color:var(--muted);">alt sınır</span>
+        <input type="number" id="omfw-alt-sinir" value="5117" min="0" step="1"
+               title="Bu numaranın altındaki boşluklar listelenmez — önceki yılların uçuşları"
+               style="width:78px;padding:6px 8px;border-radius:6px;border:1px solid var(--border);
+                      background:var(--surface2);color:var(--text);font-size:0.82rem;">
+      </div>
+      <div style="font-size:0.74rem;color:var(--muted);margin-top:6px;">
+        Karşılaştırma <b id="omfw-okuma-dosya">FW</b> dosyasından okur, yazma ayrı dosyaya gider —
+        <b>FW Durumu</b> düğmesi hangisinin hangisi olduğunu gösterir.
+      </div>
+    </div>
+    <div id="omfw-sonuc" style="margin-top:12px;font-size:0.82rem;"></div>
+  </div>
+
+    </div>
+
   <div id="sub-yedek" style="display:none">
     <div class="card">
       <div class="card-title">📤 Verileri Dışa Aktar</div>
@@ -2581,7 +2598,11 @@ function toggleCollapse(bodyId, arrowId){
   if(arrow) arrow.style.transform=open?'':'rotate(180deg)';
 }
 function showSubTab(name){
-  ['tarih','havalimanlar','vardiyalar','yedek'].forEach(n=>{
+  /* OM → FW ve Yedek & Veri yalniz yoneticide gorunur; yonetici
+     olmayan biri adres satirindan zorlasa da bolum acilmaz.     */
+  if((name === 'omfw' || name === 'yedek') &&
+     typeof _yoneticiMi !== 'undefined' && !_yoneticiMi) name = 'tarih';
+  ['tarih','havalimanlar','vardiyalar','omfw','yedek'].forEach(n=>{
     const el=document.getElementById('sub-'+n);
     if(el) el.style.display=n===name?'block':'none';
     const btn=document.getElementById('stab-'+n);
@@ -20097,6 +20118,357 @@ function evKayitlar(){
   });
 }
 
+/* ========== OM <-> FW UCAK KARSILASTIRMASI ==========
+   FW'nin A..U sutunlari tescil, operator, tip, pax ve crw tasir;
+   KOLTUK SAYISI ve MTOW orada hic yoktur. Bu yuzden karsilastirma
+   FW'den aktarilan ucuslarda bulunan alanlar uzerinden yapilir:
+     · operator  — ucustaki operator ile uçak kaydindaki firma
+     · pax       — ucustaki yolcu sayisi ile ucagin koltuk sayisi
+     · kayit     — ucusta gecip uçak listesinde olmayan tesciller
+   MTOW icin FW'de karsilik olmadigindan yalniz OM tarafindaki
+   eksikler bildirilir.                                          */
+function evFwKarsilastir(){
+  var ucuslar = (typeof omTumUcuslar === 'function') ? omTumUcuslar() : [];
+  var gruplar = {};
+  ucuslar.forEach(function(u){
+    var reg = String(u.reg || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if(!reg) return;
+    (gruplar[reg] = gruplar[reg] || []).push(u);
+  });
+
+  var sonuc = { operator:[], pax:[], kayitYok:[], mtowYok:[], koltukYok:[],
+                tescilSayisi:Object.keys(gruplar).length, ucusSayisi:ucuslar.length };
+
+  Object.keys(gruplar).sort().forEach(function(reg){
+    var bacaklar = gruplar[reg];
+    var u = (typeof evUcakBul === 'function') ? evUcakBul(reg) : null;
+    if(!u){
+      sonuc.kayitYok.push({ reg:reg, adet:bacaklar.length,
+                            operator:(bacaklar[0].operator || '—') });
+      return;
+    }
+    /* --- operator farki --- */
+    var omAd = String(u.firmaAd || '').trim();
+    var gorulen = {};
+    bacaklar.forEach(function(b){
+      var ad = String(b.operator || '').trim();
+      if(!ad) return;
+      if(omAd && typeof firmaAyniMi === 'function' && firmaAyniMi(ad, omAd)) return;
+      if(!omAd) return;                      /* OM tarafi bos — ayri baslik */
+      gorulen[ad] = (gorulen[ad] || 0) + 1;
+    });
+    Object.keys(gorulen).forEach(function(ad){
+      sonuc.operator.push({ reg:reg, om:omAd, fw:ad, adet:gorulen[ad] });
+    });
+
+    /* --- koltuk / MTOW eksikleri (OM tarafi) --- */
+    var koltuk = parseInt(u.koltuk, 10);
+    if(!koltuk) sonuc.koltukYok.push({ reg:reg, firma:omAd });
+    if(!parseInt(u.mtow, 10)) sonuc.mtowYok.push({ reg:reg, firma:omAd });
+
+    /* --- yolcu sayisi koltugu asiyor mu --- */
+    if(koltuk){
+      bacaklar.forEach(function(b){
+        var px = parseInt(b.pax, 10);
+        if(px && px > koltuk)
+          sonuc.pax.push({ reg:reg, uatr:b.uatr || '—', pax:px, koltuk:koltuk });
+      });
+    }
+  });
+  return sonuc;
+}
+
+/* ---- FW'nin AC sayfasiyla karsilastirma ----
+   AC sayfasi yillar icinde ELLE doldurulmus; MTOW ve koltuk sayisi
+   SHGM otomasyonundan alinan veriyle tutarsiz olabilir. OM tarafi
+   otomasyon kaynakli oldugu icin DOGRU kabul edilir; fark cikan
+   satirlarda duzeltilecek olan AC sayfasidir.                     */
+async function evAcKarsilastir(){
+  var ham;
+  try{
+    ham = await uatrApi('omfwAcOku', {});
+  }catch(e){
+    return { hata: (e && e.message) || String(e) };
+  }
+  if(!ham || ham.ok === false) return { hata: (ham && ham.error) || 'AC sayfası okunamadı' };
+
+  var acHarita = {}, acListe = ham.satirlar || [];
+  acListe.forEach(function(x){ acHarita[x.reg] = x; });
+
+  /* AC sayfasinda MTOW TON olarak tutuluyor olabilir (13, 42, 46…),
+     OM ise kilogram tutar. Betik hangi birim oldugunu bildirir;
+     ton ise karsilastirma TAM TONA yuvarlanarak yapilir, yoksa
+     butun satirlar sahte fark verirdi.                           */
+  var tonMu = (ham.mtowBirim === 'ton');
+  var r = { sayfa:ham.sayfa, dosya:ham.dosya, sutunlar:ham.sutunlar || {},
+            sutunKaynak:ham.sutunKaynak || {}, mtowBirim:ham.mtowBirim || 'kg',
+            acAdet:acListe.length, omAdet:Object.keys(EVU).length,
+            operator:[], mtow:[], koltuk:[], tip:[], acdeYok:[], omdeYok:[] };
+
+  Object.keys(EVU).forEach(function(reg){
+    var om = EVU[reg];
+    var ac = acHarita[reg];
+    if(!ac){ r.acdeYok.push({ reg:reg, firma:om.firmaAd || '' }); return; }
+
+    var omOp = String(om.firmaAd || '').trim();
+    var acOp = String(ac.operator || '').trim();
+    if(omOp && acOp && !(typeof firmaAyniMi === 'function' && firmaAyniMi(omOp, acOp)))
+      r.operator.push({ reg:reg, om:omOp, ac:acOp, satir:ac.satir });
+
+    var omM = parseInt(om.mtow, 10) || 0, acM = parseInt(ac.mtow, 10) || 0;
+    if(omM && acM){
+      if(tonMu){
+        /* TON her zaman YUKARI yuvarlanir: 45132 kg -> 46 t.
+           45.132 tonluk ucak 45 tonluk sinira sigmaz; asagi
+           yuvarlamak gercekte olmayan bir pay yaratir.        */
+        var omT = Math.ceil(omM / 1000);
+        if(omT !== acM)
+          r.mtow.push({ reg:reg, om:omM, ac:acM, satir:ac.satir, olmasi:omT,
+                        omGos:omM + ' kg (' + omT + ' t)', acGos:acM + ' t',
+                        fark:acM - omT, birim:'t' });
+      } else if(omM !== acM){
+        r.mtow.push({ reg:reg, om:omM, ac:acM, satir:ac.satir, olmasi:omM,
+                      omGos:omM + ' kg', acGos:acM + ' kg',
+                      fark:acM - omM, birim:'kg' });
+      }
+    }
+
+    var omK = parseInt(om.koltuk, 10) || 0, acK = parseInt(ac.koltuk, 10) || 0;
+    if(omK && acK && omK !== acK)
+      r.koltuk.push({ reg:reg, om:omK, ac:acK, satir:ac.satir });
+
+    var omT = String(om.icao || '').trim().toUpperCase();
+    var acT = String(ac.tip || '').trim().toUpperCase();
+    if(omT && acT && omT !== acT && acT.indexOf(omT) < 0 && omT.indexOf(acT) < 0)
+      r.tip.push({ reg:reg, om:omT, ac:acT, satir:ac.satir });
+  });
+
+  acListe.forEach(function(x){
+    if(!EVU[x.reg]) r.omdeYok.push({ reg:x.reg, operator:x.operator, satir:x.satir });
+  });
+  return r;
+}
+
+function evKarsilastirAc(){
+  var kutu = document.getElementById('ev-ozet');
+  if(kutu) kutu.innerHTML = '<div style="font-size:0.8rem;color:var(--muted);">' +
+                            'FLIGHT WATCH → AC sayfası okunuyor…</div>';
+
+  evAcKarsilastir().then(function(r){
+    if(kutu) kutu.innerHTML = '';
+    if(r.hata){
+      omOnay({ baslik:'AC sayfası okunamadı',
+               metin:'<div style="font-size:0.84rem;">' + tkEsc(r.hata) + '</div>' +
+                     '<div style="margin-top:9px;font-size:0.76rem;color:var(--muted);">' +
+                     'Apps Script tarafında <b>FW_YAZ.gs</b> güncel mi? Sayfa adı ' +
+                     '"AC" değilse <b>FW_AC_SAYFA</b> betik özelliğine doğru adı yaz. ' +
+                     'Düzenleyiciden <b>DENEME_14_acSayfa()</b> çalıştırıp hangi ' +
+                     'sütunların bulunduğunu görebilirsin.</div>',
+               evet:'Kapat', hayir:'' });
+      return;
+    }
+
+    function blok(baslik, satirlar, bos){
+      var h = '<div style="margin-top:12px;"><div style="font-size:0.72rem;' +
+              'font-weight:800;letter-spacing:.07em;text-transform:uppercase;' +
+              'color:var(--muted);margin-bottom:5px;">' + baslik +
+              ' <span style="color:var(--text);">' + satirlar.length + '</span></div>';
+      if(!satirlar.length)
+        return h + '<div style="font-size:0.8rem;color:#16a34a;">' + bos + '</div></div>';
+      return h + '<div style="font-size:0.78rem;line-height:1.75;max-height:200px;' +
+             'overflow:auto;border:1px solid var(--border);border-radius:7px;' +
+             'padding:7px 9px;">' + satirlar.join('<br>') + '</div></div>';
+    }
+    function sat(x, omD, acD){
+      return '<b>' + tkEsc(tescilYaz(x.reg) || x.reg) + '</b> — ' +
+             '<span style="color:#16a34a;">OM ' + omD + '</span>' +
+             ' <span style="color:var(--muted);">/</span> ' +
+             '<span style="color:var(--danger);">AC ' + acD + '</span>' +
+             (x.satir ? ' <span style="color:var(--muted);">(satır ' + x.satir + ')</span>' : '');
+    }
+
+    var h = '<div style="font-size:0.82rem;color:var(--muted);margin-bottom:2px;">' +
+            tkEsc(r.dosya || '') + ' · <b style="color:var(--text);">' +
+            tkEsc(r.sayfa || 'AC') + '</b> sayfası — ' + r.acAdet +
+            ' kayıt · OM: ' + r.omAdet + ' uçak</div>' +
+            '<div style="font-size:0.74rem;color:var(--muted);">' +
+            'OM verisi SHGM otomasyonundan geldiği için <b>doğru kabul edilir</b>; ' +
+            'fark çıkan satırlarda düzeltilecek olan AC sayfasıdır.</div>';
+
+    h += blok('MTOW farkı' +
+      (r.mtowBirim === 'ton' ? ' (AC sayfası ton tutuyor · yukarı yuvarlanır)' : ''),
+      r.mtow.map(function(x){
+        return sat(x, x.omGos, x.acGos) +
+               ' <span style="color:var(--muted);">' +
+               (x.fark > 0 ? '+' : '') + x.fark + ' ' + x.birim + '</span>' +
+               ' <b style="color:var(--accent);">→ AC\'ye ' + x.olmasi + ' ' +
+               x.birim + ' yaz</b>'; }),
+      'Bütün MTOW değerleri tutuyor.');
+
+    h += blok('Koltuk sayısı farkı', r.koltuk.map(function(x){
+      return sat(x, x.om, x.ac); }), 'Bütün koltuk sayıları tutuyor.');
+
+    h += blok('Operatör farkı', r.operator.map(function(x){
+      return sat(x, tkEsc(x.om), tkEsc(x.ac)); }), 'Bütün operatör adları tutuyor.');
+
+    h += blok('Uçak tipi farkı', r.tip.map(function(x){
+      return sat(x, tkEsc(x.om), tkEsc(x.ac)); }), 'Bütün tipler tutuyor.');
+
+    h += blok('AC sayfasında olmayan tescil', r.acdeYok.map(function(x){
+      return '<b>' + tkEsc(tescilYaz(x.reg) || x.reg) + '</b> — ' + tkEsc(x.firma); }),
+      'OM\'deki bütün uçaklar AC sayfasında var.');
+
+    h += blok('OM\'de olmayan tescil', r.omdeYok.map(function(x){
+      return '<b>' + tkEsc(tescilYaz(x.reg) || x.reg) + '</b> — ' + tkEsc(x.operator || '') +
+             ' <span style="color:var(--muted);">(satır ' + x.satir + ')</span>'; }),
+      'AC sayfasındaki bütün tesciller OM\'de var.');
+
+    /* Hangi sutun basliktan, hangisi bilinen yerlesimden geldi? */
+    var yerlesim = Object.keys(r.sutunKaynak).filter(function(a){
+      return r.sutunKaynak[a] === 'yerlesim'; });
+    if(yerlesim.length)
+      h += '<div style="margin-top:11px;font-size:0.74rem;color:var(--muted);">' +
+           'Başlıktan tanınmayan sütunlar bilinen yerleşimden alındı: <b>' +
+           yerlesim.join(', ') + '</b>.</div>';
+    var eksikS = ['operator','mtow','koltuk','tip'].filter(function(a){ return !r.sutunlar[a]; });
+    if(eksikS.length)
+      h += '<div style="margin-top:11px;font-size:0.76rem;color:var(--warning);">' +
+           'AC sayfasında şu sütunlar bulunamadı: <b>' + eksikS.join(', ') +
+           '</b> — o alanlar karşılaştırılmadı.</div>';
+
+    omOnay({ baslik:'OM ↔ FW (AC sayfası) karşılaştırması', metin:h,
+             evet:'Kapat', hayir:'' });
+  });
+}
+
+/* Ucus kayitlarina dayali ikinci kontrol — AC sayfasindan bagimsiz */
+function evUcusKarsilastirAc(){
+  var r = evFwKarsilastir();
+  function blok(baslik, satirlar, bos){
+    var h = '<div style="margin-top:12px;"><div style="font-size:0.72rem;' +
+            'font-weight:800;letter-spacing:.07em;text-transform:uppercase;' +
+            'color:var(--muted);margin-bottom:5px;">' + baslik +
+            ' <span style="color:var(--text);">' + satirlar.length + '</span></div>';
+    if(!satirlar.length)
+      return h + '<div style="font-size:0.8rem;color:#16a34a;">' + bos + '</div></div>';
+    return h + '<div style="font-size:0.78rem;line-height:1.7;max-height:190px;' +
+           'overflow:auto;border:1px solid var(--border);border-radius:7px;padding:7px 9px;">' +
+           satirlar.join('<br>') + '</div></div>';
+  }
+  var h = '<div style="font-size:0.82rem;color:var(--muted);margin-bottom:4px;">' +
+          r.ucusSayisi + ' uçuş kaydı · ' + r.tescilSayisi + ' tescil tarandı</div>';
+  h += blok('Operatör farkı', r.operator.map(function(x){
+      return '<b>' + tkEsc(x.reg) + '</b> — OM: ' + tkEsc(x.om) +
+             ' <span style="color:var(--danger);">≠</span> uçuş: ' + tkEsc(x.fw) +
+             ' <span style="color:var(--muted);">(' + x.adet + ' uçuş)</span>'; }),
+    'Operatör adlarının hepsi tutuyor.');
+  h += blok('Yolcu sayısı koltuğu aşıyor', r.pax.map(function(x){
+      return '<b>' + tkEsc(x.reg) + '</b> — UATR ' + tkEsc(String(x.uatr)) +
+             ': ' + x.pax + ' yolcu / ' + x.koltuk + ' koltuk'; }),
+    'Koltuk sayısını aşan uçuş yok.');
+  h += blok('Uçak listesinde olmayan tescil', r.kayitYok.map(function(x){
+      return '<b>' + tkEsc(x.reg) + '</b> — ' + tkEsc(x.operator) +
+             ' <span style="color:var(--muted);">(' + x.adet + ' uçuş)</span>'; }),
+    'Uçuşlardaki bütün tesciller uçak listesinde var.');
+  h += blok('OM\'de koltuk sayısı boş', r.koltukYok.map(function(x){
+      return '<b>' + tkEsc(x.reg) + '</b> — ' + tkEsc(x.firma); }),
+    'Hepsinde koltuk sayısı dolu.');
+  h += blok('OM\'de MTOW boş', r.mtowYok.map(function(x){
+      return '<b>' + tkEsc(x.reg) + '</b> — ' + tkEsc(x.firma); }),
+    'Hepsinde MTOW dolu.');
+  omOnay({ baslik:'OM ↔ uçuş kayıtları karşılaştırması', metin:h,
+           evet:'Kapat', hayir:'' });
+}
+
+/* ---- CAPRAZ OZET ----
+   UCAKLAR sekmesinde listelenen ucaklarin FIRMA bilgisi, FIRMALAR
+   sekmesinde ise aranan TESCILIN ucak bilgisi ustte gosterilir.
+   Boylece diger sekmeye gecmek gerekmez.                         */
+function evOzetKart(baslik, satirlar, renk){
+  return '<div style="flex:1 1 260px;min-width:240px;border:1px solid var(--border);' +
+         'border-left:3px solid ' + (renk || 'var(--accent)') + ';border-radius:8px;' +
+         'padding:8px 11px;background:var(--surface2);">' +
+         '<div style="font-size:0.68rem;font-weight:800;letter-spacing:.08em;' +
+         'text-transform:uppercase;color:var(--muted);margin-bottom:5px;">' + baslik + '</div>' +
+         satirlar.filter(Boolean).join('') + '</div>';
+}
+function evOzetSatir(etiket, deger){
+  if(deger == null || deger === '') return '';
+  return '<div style="display:grid;grid-template-columns:96px 1fr;gap:0 9px;' +
+         'font-size:0.77rem;line-height:1.6;">' +
+         '<span style="color:var(--muted);font-size:0.71rem;">' + etiket + '</span>' +
+         '<span>' + deger + '</span></div>';
+}
+function evOzetTarih(iso){
+  if(!iso) return '<span style="color:var(--muted);">—</span>';
+  var kalan = (typeof evKalanGun === 'function') ? evKalanGun(iso) : null;
+  var yazi = (typeof tkEvGunAy === 'function') ? tkEvGunAy(iso) : iso;
+  if(kalan === null) return tkEsc(String(iso));
+  var renk = kalan < 0 ? 'var(--danger)' : (kalan <= 30 ? 'var(--warning)' : 'var(--text)');
+  return '<span style="color:' + renk + ';">' + tkEsc(yazi) + '</span>' +
+         ' <span style="color:var(--muted);font-size:0.7rem;">' +
+         (kalan < 0 ? Math.abs(kalan) + ' gün geçti' : kalan + ' gün') + '</span>';
+}
+function evFirmaKarti(f){
+  if(!f) return '';
+  return evOzetKart('Firma · ' + tkEsc(f.kod || ''), [
+    evOzetSatir('Firma', '<b>' + tkEsc(f.ad || '—') + '</b>'),
+    evOzetSatir('Uyruk', tkEsc(f.uyruk || '—')),
+    evOzetSatir('İşl. ruhsatı', evOzetTarih(f.lisans)),
+    evOzetSatir('Yetki belgesi', evOzetTarih(f.otorite)),
+    evOzetSatir('Anlaşma', evOzetTarih(f.anlasma)),
+    evOzetSatir('Mali mes. sig.', evOzetTarih(f.sigorta)),
+    f.not ? evOzetSatir('Not', tkEsc(f.not)) : ''
+  ], '#7d91ff');
+}
+function evUcakKarti(u){
+  if(!u) return '';
+  return evOzetKart('Uçak · ' + tkEsc(tescilYaz(u.reg) || u.reg || ''), [
+    evOzetSatir('Tip', tkEsc((u.icao || '') + (u.tamTip ? ' · ' + u.tamTip : '')) || '—'),
+    evOzetSatir('Ülke', tkEsc(u.ulke || '—')),
+    evOzetSatir('Firma', tkEsc((u.firmaAd || '—') +
+                (u.firmaKod ? ' (' + u.firmaKod + ')' : ''))),
+    evOzetSatir('MTOW', u.mtow ? tkEsc(String(u.mtow)) + ' kg' : '—'),
+    evOzetSatir('Koltuk', u.koltuk ? tkEsc(String(u.koltuk)) : '—'),
+    evOzetSatir('Uçuşa elv.', evOzetTarih(u.aw)),
+    evOzetSatir('3. şahıs sig.', evOzetTarih(u.sigorta3))
+  ], '#22d3ee');
+}
+function evOzetCiz(liste, ara){
+  var kutu = document.getElementById('ev-ozet');
+  if(!kutu) return;
+  var kartlar = [];
+  if(_evSekme === 'firma'){
+    if(ara){
+      var bulunan = Object.keys(EVU).filter(function(rg){
+        return rg.toUpperCase().indexOf(ara) >= 0; }).slice(0, 3);
+      bulunan.forEach(function(rg){ kartlar.push(evUcakKarti(EVU[rg])); });
+    }
+  } else {
+    var kodlar = [], gor = {};
+    liste.forEach(function(k){
+      var kod = String(k.firmaKod || '').toUpperCase();
+      if(!kod || gor[kod]) return;
+      gor[kod] = 1; kodlar.push(kod);
+    });
+    if(kodlar.length && kodlar.length <= 3){
+      kodlar.forEach(function(kod){
+        var f = EVF[kod] || (typeof evFirmaBul === 'function' ? evFirmaBul(kod) : null);
+        if(f) kartlar.push(evFirmaKarti(f));
+      });
+    } else if(kodlar.length > 3){
+      kutu.innerHTML = '<div style="font-size:0.75rem;color:var(--muted);">' +
+        kodlar.length + ' farklı firma listeleniyor — firma bilgisini görmek için ' +
+        'aramayı daraltın (tescil ya da firma adı yazın).</div>';
+      return;
+    }
+  }
+  kartlar = kartlar.filter(Boolean);
+  kutu.innerHTML = kartlar.length
+    ? '<div style="display:flex;gap:10px;flex-wrap:wrap;">' + kartlar.join('') + '</div>'
+    : '';
+}
+
 function evRender(){
   var thead = document.getElementById('ev-thead');
   var tbody = document.getElementById('ev-tbody');
@@ -20128,6 +20500,16 @@ function evRender(){
   var liste = evKayitlar().filter(function(k){
     if(ara){
       var hepsi = sutunlar.map(function(s){ return k[s.a]; }).join(' ').toUpperCase();
+      /* FIRMALAR sekmesinde TESCIL yazilarak da aranabilir: o tescilin
+         bagli oldugu firma listede kalir. Boylece firma bilgisine
+         ulasmak icin once ucagi bulup kodunu ezberlemek gerekmez.   */
+      if(_evSekme === 'firma'){
+        var regler = Object.keys(EVU).filter(function(rg){
+          var uu = EVU[rg];
+          return String(uu.firmaKod || '').toUpperCase() === String(k.kod || '').toUpperCase();
+        }).join(' ').toUpperCase();
+        hepsi += ' ' + regler;
+      }
       if(hepsi.indexOf(ara) < 0) return false;
     }
     var d = k._durum.kod;
@@ -20145,6 +20527,8 @@ function evRender(){
 
   var bos = document.getElementById('ev-bos');
   if(bos) bos.style.display = liste.length ? 'none' : 'block';
+
+  try{ evOzetCiz(liste, ara); }catch(e){}
 
   tbody.innerHTML = liste.map(function(k){
     var hucre = sutunlar.map(function(s){
@@ -23055,7 +23439,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.55.0';
+const APP_SURUM = '9.59.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;

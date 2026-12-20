@@ -1,15 +1,9 @@
 {
-  "surum": "9.55.0",
+  "surum": "9.59.0",
   "tarih": "20.12.2026",
   "degisiklikler": [
-    "PERMİ GEÇERLİLİĞİ HER BACAK İÇİN AYRI HESAPLANIYOR. Türkiye'ye iniş yapan uçakta iniş saatine göre bir, kalkış saatine göre bir pencere açılıyor. MGLRY örneği: iniş 17 ARA 22:30 → 16DEC 22:30 – 20DEC 22:30 · kalkış 20 ARA 10:00 → 19DEC 10:00 – 23DEC 10:00",
-    "Permi ONAYLANDI işaretlendiği anda uçuşun o andaki iniş ve kalkış saatleri kaydediliyor. Pencere bu kaydedilmiş saatlere göre kuruluyor, uçuş sonradan kaydırılsa bile değişmiyor",
-    "Uçuş saati pencerenin dışına taşarsa uyarı veriliyor: hücrede ve permi penceresinde kırmızı 'PERMİ GEÇERLİLİK SAATİNİ AŞIYOR — PERMİ REVİZE EDİLMELİ'. Hangi bacağın taştığı ve yeni saatin ne olduğu ayrıca yazıyor. Örnek: kalkış 24 ARA 12:00'ye çekilirse kalkış penceresi (19DEC–23DEC) aşılır",
-    "PERMISSION penceresinde permi satırının altına REVİZE satırı eklendi: REVIZE BASVURULDU — REVIZE ONAYLANDI — [revize permi no kutusu] — 'permi no aynı' kutucuğu",
-    "SHGM'ye yapılan revizede permi numarası çoğu zaman aynı kaldığı için 'permi no aynı' kutucuğu numarayı asıl permiden kopyalıyor. FIC üzerinden güncellemede numara değişebildiği için ikinci kutuya farklı numara da yazılabiliyor",
-    "Her iki durumda da — ikinci numara girildiğinde (aynı numara olsa bile) ya da 'permi no aynı' işaretlendiğinde — permi revize edilmiş sayılıyor ve pencere artık ESKİ değil YENİ tarih/saat üzerinden kuruluyor; aşım uyarısı kalkıyor",
-    "Kutucuk geri alınırsa kopyalanan numara da siliniyor ve eski pencereye dönülüyor. Elle yazılmış bir numara varsa o kalıyor",
-    "Permi onayı kaldırılırsa kaydedilen saatler ve revize bilgisi temizleniyor",
-    "Üst satırdaki eski 'REVIZE BASVURULDU' düğmesi kaldırıldı — revize artık kendi satırında takip ediliyor. Durumu zaten 'revize' olarak kalmış eski kayıtlarda düğme görünmeye devam ediyor"
+    "MTOW ton karşılığı artık YUKARI yuvarlanıyor: OM'de 45132 kg yazıyorsa AC sayfasında 46 ton olmalı (önceki sürüm en yakına yuvarlayıp 45 diyordu). 45.132 tonluk bir uçak 45 tonluk sınıra sığmadığı için aşağı yuvarlamak gerçekte olmayan bir pay yaratıyordu",
+    "Rapor artık AC sayfasına yazılacak doğru değeri doğrudan söylüyor: '9H-BSH — OM 45132 kg (46 t) / AC 42 t (satır 13) −4 t → AC'ye 46 t yaz'. Satır numarası zaten yazdığı için gidip düzeltmek tek adım",
+    "Tam katlarda fazladan yukarı çıkılmıyor: 2000 kg → 2 ton, 45000 kg → 45 ton"
   ]
 }
