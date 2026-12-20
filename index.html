@@ -1254,6 +1254,8 @@ tr.tk-vurgu > td:first-child{ box-shadow:inset 2px 0 0 var(--accent); }
                   style="width:100%;padding:9px;border-radius:6px;border:1px solid var(--border);
                          background:var(--surface2);color:var(--text);font-size:0.85rem;
                          resize:vertical;font-family:inherit;"></textarea>
+        <div id="tk-not-yer" style="margin-top:7px;display:flex;align-items:center;
+                                    gap:6px;flex-wrap:wrap;"></div>
       </div>
       <div style="margin-top:14px;padding:10px 12px;background:var(--surface2);
                   border-radius:6px;border-left:3px solid var(--accent);">
@@ -10830,6 +10832,44 @@ function fuelOzet(alan){
   return p.join(' · ');
 }
 
+/* ============ MANUEL NOT + OTOMATIK METIN ============
+   Elle yazilan not eskiden HER ZAMAN basa konuyordu; kullanici notunu
+   sona ya da ortaya koyamiyordu. Artik yerini kendisi secer:
+     on     -> notum once   (varsayilan, eski davranis)
+     son    -> notum sonra
+     yalniz -> yalniz notum (otomatik metin hic yazilmaz)
+   Notun icinde {OTO} varsa otomatik metin TAM O NOKTAYA girer; boylece
+   not ortaya da konabilir. O zaman konum secimi dikkate alinmaz.     */
+var NOT_OTO_KALIP = /\{\s*OTO\s*\}/ig;
+
+function tkNotYeri(kaynak){
+  var y = kaynak && kaynak.notYer;
+  if(y === 'son' || y === 'yalniz' || y === 'on') return y;
+  if(kaynak && kaynak.otoGizle) return 'yalniz';   /* eski anahtar */
+  return 'on';
+}
+
+function tkNotSerbestMi(metin){
+  NOT_OTO_KALIP.lastIndex = 0;
+  return NOT_OTO_KALIP.test(String(metin == null ? '' : metin));
+}
+
+function tkNotBirlestir(elle, oto, yer){
+  elle = String(elle == null ? '' : elle).trim();
+  oto  = String(oto  == null ? '' : oto ).trim();
+  if(!elle) return oto;
+  if(tkNotSerbestMi(elle)){
+    NOT_OTO_KALIP.lastIndex = 0;
+    return elle.replace(NOT_OTO_KALIP, oto)
+               .replace(/\s{2,}/g, ' ')
+               .replace(/^[\s\/]+/, '').replace(/[\s\/]+$/, '')
+               .trim();
+  }
+  if(yer === 'yalniz' || !oto) return elle;
+  if(yer === 'son') return oto + ' / ' + elle;
+  return elle + ' / ' + oto;
+}
+
 function tkOzetUret(alan, kod){
   var a0 = kod ? tkAlanBul(kod) : null;
   /* A/C DOCS: once suresi dolan evrak kontrol edilir, sonra evrak ozeti.
@@ -10837,18 +10877,16 @@ function tkOzetUret(alan, kod){
   if(kod === 'fuel'){
     var elleF = (alan.not||'').trim();
     var ozF = fuelOzet(alan);
-    if(elleF && ozF) return elleF + ' / ' + ozF;
-    return elleF || ozF;
+    return tkNotBirlestir(elleF, ozF, tkNotYeri(alan));
   }
   if(kod === 'acdocs'){
     var elleA = (alan.not||'').trim();
     if(alan && alan._uatr){
       var yn = acYenilemeOzeti(alan._uatr, alan);
-      if(yn) return elleA ? (elleA + ' / ' + yn.yazi) : yn.yazi;
+      if(yn) return tkNotBirlestir(elleA, yn.yazi, tkNotYeri(alan));
     }
     var ozA = acDocsOzet(alan);
-    if(elleA && ozA) return elleA + ' / ' + ozA;
-    return elleA || ozA;
+    return tkNotBirlestir(elleA, ozA, tkNotYeri(alan));
   }
   /* Ucus iptal edildiyse hucrede iptal isi gorunur — memur neyin
      iptal edilecegini listeden degil, dogrudan hucreden okur.    */
@@ -10863,28 +10901,25 @@ function tkOzetUret(alan, kod){
     if(ipBekleyen.length) p.push(ipBekleyen.join(' VE ') + ' İPTAL EDİLECEK');
     if(ipBitti.length)    p.push(ipBitti.join(' VE ') + ' İPTAL EDİLDİ');
     var elleI = (alan.not||'').trim();
-    return elleI ? (elleI + ' / ' + p.join(' / ')) : p.join(' / ');
+    return tkNotBirlestir(elleI, p.join(' / '), tkNotYeri(alan));
   }
   /* TRANSFER: kendi motoru var — hucrede yalniz AKTIF talepler gorunur */
   if(a0 && a0.transfer){
     var elleT = (alan.not||'').trim();
     var ozT = trOzet(alan);
-    if(elleT && ozT) return elleT + ' / ' + ozT;
-    return elleT || ozT;
+    return tkNotBirlestir(elleT, ozT, tkNotYeri(alan));
   }
   /* Uc durumlu alanlar (SLOT, HANDLING): kalem adi + durum */
   if(a0 && a0.ucluSecim){
     var u = tkUcluOzet(kod, alan, tkAlanAp(alan));
     var elleU = (alan.not||'').trim();
-    if(elleU && u.yazi) return elleU + ' / ' + u.yazi;
-    return elleU || u.yazi;
+    return tkNotBirlestir(elleU, u.yazi, tkNotYeri(alan));
   }
   /* Tek secimli alanlar: ozet, secili kalemin adidir */
   if(a0 && a0.tekSecim){
     var sec  = tkSeciliAd(alan);
     var elle = (alan.not||'').trim();
-    if(elle && sec) return elle + ' / ' + sec;
-    return elle || sec;
+    return tkNotBirlestir(elle, sec, tkNotYeri(alan));
   }
   var geldi = [], eksik = [], istendi = [];
   (alan.items||[]).forEach(function(i){
@@ -10912,9 +10947,7 @@ function tkOzetUret(alan, kod){
   }
 
   var elle = (alan.not||'').trim();
-  if(elle && oto)  return elle + ' / ' + oto;
-  if(elle)         return elle;
-  return oto;
+  return tkNotBirlestir(elle, oto, tkNotYeri(alan));
 }
 
 /* ============================================================
@@ -11317,7 +11350,13 @@ function pmTarihUcusaYeter(uatr, iso){
   if(!iso) return false;
   var k = tkKayitAl(uatr);
   var gun = k._depISO || k._arrISO || '';
-  if(!gun) return (typeof pmTarihGecerliMi === 'function') ? pmTarihGecerliMi(iso) : false;
+  /* Kalkis belli degilse ucusa gore olculemez; bugune gore olculur ve
+     ayni yenileme payi aranir. Boylece 2 gun sonra bitecek bir evrak
+     "yetiyor" sayilmaz, 101 gun sonra bitecek olan uyari dogurmaz.  */
+  if(!gun){
+    var kalanB = (typeof evKalanGun === 'function') ? evKalanGun(iso) : null;
+    return (kalanB !== null) && (kalanB > TK_EVRAK_PAY_GUN);
+  }
   var fark = tkEvGunFark(gun, String(iso).slice(0,10));
   return (fark !== null) && (fark > TK_EVRAK_PAY_GUN);
 }
@@ -11459,6 +11498,25 @@ function pmOfltZincirMetni(uatr){
   return 'OFLT — KUYRUK OK' + SON;
 }
 
+/* Kalkis belli degilken hangi evrak gercekten uyari dogurur?
+   Yalniz BUGUN itibariyla bitmis olan ya da birkac gun icinde
+   bitecek olan. Ileri tarihli bir bitis (orn. 31 Mart) icin
+   simdiden "evrak bekleniyor" denmez.                            */
+function pmYakinEvrakAlarmi(uatr){
+  var pm = pmAl(uatr);
+  var yollar = ['firma.lisans','firma.otorite','firma.sigorta',
+                'ucak.aw','ucak.sigorta3'];
+  if(pm.opTipi === 'airtaxi') yollar.push('firma.anlasma');
+  for(var i=0;i<yollar.length;i++){
+    var iso = pmGecerliTarih(uatr, yollar[i]);
+    if(!iso) continue;                  /* tarih hic girilmemis: alarm degil */
+    if(tkGecmisMi(iso)) return true;
+    var kalan = (typeof evKalanGun === 'function') ? evKalanGun(iso) : null;
+    if(kalan !== null && kalan <= TK_EVRAK_PAY_GUN) return true;
+  }
+  return false;
+}
+
 function pmPermiKarar(uatr){
   /* Varsayilan KIRMIZI: siddeti acikca belirlenmemis her donus guvenli
      tarafta kalsin diye engel sayilir. */
@@ -11529,6 +11587,18 @@ function pmPermiKarar(uatr){
     return 'OPERATOR DEGISMIS: UCAK KAYDINDA ' + uyms.kayitli.toUpperCase() +
            ', UCUSTA ' + uyms.ucus.toUpperCase() +
            ' — YENI FIRMA KAYDI YAPILMADAN ESKI ONAY SAYILMAZ';
+  }
+
+  /* ---- 0.5) KALKIS BELLI DEGIL ----
+     Ucus gunu girilmeden evrak zinciri uyari vermez: hangi tarihe
+     yetmesi gerektigi bilinmeden "evrak bekleniyor" demek anlamsiz.
+     Bitmis ya da bitmek uzere olan evrak yine bildirilir — o, ucus
+     tarihinden bagimsizdir.                                       */
+  if(!pmUcusGunuBelliMi(uatr) && !pmYakinEvrakAlarmi(uatr) &&
+     (!pmAsamaTamamMi(uatr, 'firma') || !pmAsamaTamamMi(uatr, 'kuyruk') ||
+      !pmAsamaTamamMi(uatr, 'thirdp'))){
+    pmPermiKarar.seviye = 'notr';
+    return 'KALKIS BELLI OLUNCA EVRAK KONTROL EDILECEK';
   }
 
   /* ---- 1) FIRMA KAYDI ----
@@ -11730,8 +11800,9 @@ function pmPermiHucresi(uatr, alan){
     alan.not = '';
   }
   var elle = String((pm && pm.not) || '').trim();
-  /* Kullanici otomatik notu gizlemeyi secmisse yalniz kendi yazdigi kalir */
-  if(alan && alan.otoGizle){
+  var notYer = tkNotYeri(pm);
+  /* "Yalniz notum" secilmisse otomatik metin hic yazilmaz */
+  if(notYer === 'yalniz' || (alan && alan.otoGizle)){
     var elleR0 = tkElleRenk(alan);
     return { yazi: elle,
              renk: elleR0 || { bg:'transparent', fg:'var(--text)' },
@@ -11758,7 +11829,7 @@ function pmPermiHucresi(uatr, alan){
     oto = ofltYazi + (kalanOto ? ' / ' + kalanOto : '');
     if(sev !== 'kirmizi') sev = 'yesil';
   }
-  if(/^OK\b/i.test(elle)){
+  if(/^OK\b/i.test(elle) && !tkNotSerbestMi(elle) && notYer !== 'son'){
     var sade  = elle.replace(/[\s.,:;\-\/]*$/, '');
     var yalin = /^OK$/i.test(sade);
     /* Elle yazilan OK notu yesile ceker; ama permi engeli varsa kirmizi kalir */
@@ -11767,12 +11838,13 @@ function pmPermiHucresi(uatr, alan){
                    ((sev === 'kirmizi') ? { bg:'#dc2626', fg:'#fff1f0' }
                                         : { bg:'#16a34a', fg:'#f0fdf4' }) };
   }
-  var PM_RENK = { yesil:{ bg:'#16a34a', fg:'#f0fdf4' },
+  var PM_RENK = { notr:{ bg:'rgba(148,163,184,.20)', fg:'var(--text)' },
+                  yesil:{ bg:'#16a34a', fg:'#f0fdf4' },
                   sari:{ bg:'#eab308', fg:'#2b1a00' },      /* FIC permisi */
                   turuncu:{ bg:'#ea7317', fg:'#1f1300' },
                   kirmizi:{ bg:'#dc2626', fg:'#fff1f0' } };
   var elleRenk = tkElleRenk(alan);        /* elle secim otomatige baskindir */
-  return { yazi: elle ? (elle + ' / ' + oto) : oto,
+  return { yazi: tkNotBirlestir(elle, oto, notYer),
            renk: elleRenk || PM_RENK[sev] || pmKararRenk(oto),
            ipucu: (typeof pmPermiIpucu === 'function') ? pmPermiIpucu(uatr) : '' };
 }
@@ -11873,8 +11945,10 @@ function pmKararHucresi(uatr, alan){
      Eskiden yalnizca alan.not okunuyordu; MANUEL NOT'a yazilan hicbir
      sey hucreye yansimiyordu — otomatik uyari silinemiyordu.         */
   var pm = (typeof pmAl === 'function') ? pmAl(uatr) : null;
-  var elle = String((pm && pm.not) || '').trim();
-  if(!elle) elle = (alan && alan.not ? String(alan.not).trim() : '');
+  /* Notun hangi kayittan geldigi onemli: konum secimi onunla gelir */
+  var notKaynak = (pm && String(pm.not || '').trim()) ? pm : alan;
+  var elle = String((notKaynak && notKaynak.not) || '').trim();
+  var notYer = tkNotYeri(notKaynak);
 
   var oto = pmKararUret(uatr);
 
@@ -11885,7 +11959,7 @@ function pmKararHucresi(uatr, alan){
        "OK PERMI NO 140" -> "OK PERMI NO 140 / ICHAT FERRY UCUS YAPACAK..."
      Buyuk/kucuk harf farketmez. SONDAKI OK bu etkiyi YAPMAZ —
      "PERMI NO CAG140 OK" turuncu/kirmizi kalir.                        */
-  if(/^OK\b/i.test(elle)){
+  if(/^OK\b/i.test(elle) && !tkNotSerbestMi(elle) && notYer !== 'son'){
     var sade  = elle.replace(/[\s.,:;\-\/]*$/, '');
     var yalin = /^OK$/i.test(sade);                 /* not yalnizca "OK" mi */
     var tam   = oto ? (sade + (yalin ? ' ' : ' / ') + oto) : sade;
@@ -11900,7 +11974,7 @@ function pmKararHucresi(uatr, alan){
   }
   /* Renk HER ZAMAN otomatik karardan gelir; elle notun icindeki bir
      "OK" kelimesi hucreyi yesile cevirmez.                            */
-  return { yazi: elle ? (elle + ' / ' + oto) : oto, renk: pmKararRenk(oto) };
+  return { yazi: tkNotBirlestir(elle, oto, notYer), renk: pmKararRenk(oto) };
 }
 
 /* --------- TABLO --------- */
@@ -15665,10 +15739,16 @@ function trOzet(alan, hepsi){
   var acik = trTalepAcik(alan);
   var iki  = (acik.length > 1);
   var liste = (alan.transferler||[]).filter(function(t){ return hepsi || !trBittiMi(t); });
-  if(!liste.length){
-    return acik.map(function(kim){ return trKimAd(kim) + ' TRANSFER AYARLANACAK'; }).join('  |  ');
-  }
-  return liste.map(function(t){ return trKayitMetni(t, iki); }).filter(Boolean).join('  |  ');
+  /* "AYARLANACAK" yalniz HIC kaydi olmayan taraf icin yazilir.
+     Eskiden tamamlanmis kayitlar listeden dustugu icin liste bosaliyor,
+     kod "hic kayit yok" sanip sofor ve pickup bilgisi girilmis bitmis
+     bir transfere "EKIP TRANSFER AYARLANACAK" diyordu.              */
+  var kayitli = {};
+  (alan.transferler||[]).forEach(function(t){ kayitli[t.kim || 'ekip'] = true; });
+  var bekleyen = acik.filter(function(kim){ return !kayitli[kim]; })
+                     .map(function(kim){ return trKimAd(kim) + ' TRANSFER AYARLANACAK'; });
+  var satir = liste.map(function(t){ return trKayitMetni(t, iki); }).filter(Boolean);
+  return bekleyen.concat(satir).join('  |  ');
 }
 function trRenk(alan){
   if(!alan) return { bg:'transparent', fg:'var(--muted)' };
@@ -15685,8 +15765,12 @@ function trRenk(alan){
   var acik = trTalepAcik(alan);
   var hepsiL = alan.transferler || [];
   var liste  = hepsiL.filter(function(t){ return !trBittiMi(t); });
-  /* Talep acik ama hic kayit yok -> daha ayarlanmadi */
-  if(acik.length && !hepsiL.length) return TR_RENK.kirmizi;
+  /* Talebi acik ama HIC kaydi olmayan taraf varsa daha ayarlanmadi.
+     Tarafa gore bakilir: ekip tamamlanmisken yolcu talebi bos kalmissa
+     hucre yesile donmemeli.                                        */
+  var kayitliR = {};
+  hepsiL.forEach(function(t){ kayitliR[t.kim || 'ekip'] = true; });
+  if(acik.some(function(kim){ return !kayitliR[kim]; })) return TR_RENK.kirmizi;
   if(!hepsiL.length) return { bg:'transparent', fg:'var(--muted)' };
   /* Hepsi tamamlandiysa yesil — kirmizi degil */
   if(!liste.length) return TR_RENK.yesil;
@@ -16208,7 +16292,10 @@ function tkModalAc(uatr, alanKod){
   tkRenkKutulariCiz();
   tkModalOzetGuncelle();
   document.getElementById('tk-modal').style.display = 'flex';
-  document.getElementById('tk-modal-not').oninput = tkModalOzetGuncelle;
+  document.getElementById('tk-modal-not').oninput = function(){
+    tkModalOzetGuncelle(); tkNotYerCiz();
+  };
+  tkNotYerCiz();
 }
 
 /* ===== SERBEST SAAT GIRISI =====
@@ -16370,6 +16457,85 @@ function tkRenkKutulariCiz(){
   var cb = document.getElementById('tk-oto-gizle');
   if(cb) cb.checked = !!alan.otoGizle;
 }
+/* ---- MANUEL NOTUN YERI ----
+   Notun otomatik metne gore nereye gelecegini kullanici secer.
+   Not icinde {OTO} varsa yer zaten elle belirlenmistir; dugmeler
+   o zaman pasif olur.                                             */
+function tkNotHedef(){
+  if(!_tkAcik) return null;
+  if(_tkAcik.permi) return (typeof pmAl === 'function') ? pmAl(_tkAcik.uatr) : null;
+  var k = tkKayitAl(_tkAcik.uatr);
+  return (k && k.alanlar) ? k.alanlar[_tkAcik.alanKod] : null;
+}
+
+function tkNotYerSec(yer){
+  var h = tkNotHedef();
+  if(!h) return;
+  h.notYer = yer;
+  h.otoGizle = (yer === 'yalniz');
+  if(typeof tkDokunuldu === 'function') tkDokunuldu(_tkAcik.uatr);
+  tkNotYerCiz();
+  if(_tkAcik.permi){
+    if(typeof pmOzetGuncelle === 'function') pmOzetGuncelle(_tkAcik.uatr);
+  } else {
+    tkModalOzetGuncelle();
+  }
+  if(typeof tkRender === 'function') tkRender();
+}
+
+/* Imlecin bulundugu yere {OTO} koyar — notu ortaya yerlestirmek icin */
+function tkNotOtoEkle(){
+  var el = document.getElementById('tk-modal-not');
+  if(!el) return;
+  var b = (el.selectionStart == null) ? el.value.length : el.selectionStart;
+  var sn = (el.selectionEnd == null) ? b : el.selectionEnd;
+  var v = el.value;
+  el.value = v.slice(0, b) + '{OTO}' + v.slice(sn);
+  el.focus();
+  el.selectionStart = el.selectionEnd = b + 5;
+  if(el.oninput) el.oninput();
+  tkNotYerCiz();
+}
+
+function tkNotYerCiz(){
+  var kutu = document.getElementById('tk-not-yer');
+  if(!kutu) return;
+  var h  = tkNotHedef();
+  var el = document.getElementById('tk-modal-not');
+  var metin = el ? el.value : ((h && h.not) || '');
+  var serbest = (typeof tkNotSerbestMi === 'function') && tkNotSerbestMi(metin);
+  var yer = (typeof tkNotYeri === 'function') ? tkNotYeri(h) : 'on';
+  var SEC = [ { k:'on',     ad:'Notum önce'  },
+              { k:'son',    ad:'Notum sonra' },
+              { k:'yalniz', ad:'Yalnız notum'} ];
+  var g = '<span style="font-size:0.7rem;color:var(--muted);margin-right:2px;">' +
+          'Otomatik metne göre</span>';
+  SEC.forEach(function(x){
+    var aktif = (!serbest && yer === x.k);
+    g += '<button onclick="tkNotYerSec(\'' + x.k + '\')"' +
+         (serbest ? ' disabled' : '') +
+         ' style="padding:3px 10px;border-radius:5px;font-size:0.72rem;' +
+         'cursor:' + (serbest ? 'default' : 'pointer') + ';' +
+         'opacity:' + (serbest ? '.4' : '1') + ';' +
+         'border:1px solid ' + (aktif ? 'var(--accent)' : 'var(--border)') + ';' +
+         'background:' + (aktif ? 'rgba(125,145,255,.18)' : 'transparent') + ';' +
+         'color:var(--text);font-weight:' + (aktif ? '700' : '400') + ';">' +
+         x.ad + '</button>';
+  });
+  g += '<button onclick="tkNotOtoEkle()" title="Otomatik metni notun tam bu noktasına koyar"' +
+       ' style="padding:3px 10px;border-radius:5px;font-size:0.72rem;cursor:pointer;' +
+       'border:1px dashed var(--border);background:transparent;color:var(--muted);">' +
+       '{OTO} ekle</button>';
+  g += '<div style="flex-basis:100%;font-size:0.68rem;color:var(--muted);margin-top:3px;">' +
+       (serbest
+        ? 'Otomatik metin notundaki {OTO} yerine girecek — konum seçimi geçersiz.'
+        : 'Notu ortaya koymak için {OTO} ekle; otomatik metin tam oraya girer.') +
+       '</div>';
+  kutu.innerHTML = g;
+  var cb = document.getElementById('tk-oto-gizle');
+  if(cb) cb.checked = (!serbest && yer === 'yalniz');
+}
+
 function tkRenkSec(kod){
   if(!_tkAcik) return;
   var k = tkKayitAl(_tkAcik.uatr);
@@ -16378,13 +16544,12 @@ function tkRenkSec(kod){
   tkRenkKutulariCiz();
   tkModalOzetGuncelle();
 }
+/* Eski "otomatik notu gizle" kutusu ile yeni konum dugmeleri ayni
+   seyi anlatir; ikisi tek kaynaktan yurur.                          */
 function tkOtoGizleDegis(){
   if(!_tkAcik) return;
-  var k = tkKayitAl(_tkAcik.uatr);
-  var alan = k.alanlar[_tkAcik.alanKod];
   var cb = document.getElementById('tk-oto-gizle');
-  alan.otoGizle = !!(cb && cb.checked);
-  tkModalOzetGuncelle();
+  tkNotYerSec((cb && cb.checked) ? 'yalniz' : 'on');
 }
 
 /* Uc durumlu kalemde durum sec — ayni dugmeye tekrar basmak secimi kaldirir */
@@ -16908,10 +17073,17 @@ function pmFirmaEksikleri(uatr){
   function bak(yol, ad, gerekli){
     var deger = pmGecerliTarih(uatr, yol);
     if(!deger){ if(gerekli) eksik.push(ad + ' TARIHI YOK'); return; }
-    /* Tarih belli degilse: yalniz GECMIS evrak bildirilir */
+    /* Kalkis belli degilse: yalniz BITMIS ya da birkac gun icinde
+       bitecek evrak bildirilir. 31 Mart'ta bitecek bir evrak icin
+       simdiden uyari verilmez — ucus gunu belli olunca bakilir.   */
     if(!gunBelli){
-      if(tkGecmisMi(deger))
+      if(tkGecmisMi(deger)){
         eksik.push(ad + ' ' + tkEvGunAyEkli(deger) + ' BITTI');
+        return;
+      }
+      var kalanG = (typeof evKalanGun === 'function') ? evKalanGun(deger) : null;
+      if(kalanG !== null && kalanG <= TK_EVRAK_PAY_GUN)
+        eksik.push(ad + ' ' + tkEvGunAyEkli(deger) + ' BITIYOR');
       return;
     }
     if(!pmTarihUcusaYeter(uatr, deger)){
@@ -17535,6 +17707,7 @@ function acDocsModalAc(uatr){
   var notEl = document.getElementById('tk-modal-not');
   notEl.value = (k.alanlar['acdocs'] && k.alanlar['acdocs'].not) || '';
   notEl.oninput = function(){
+    tkNotYerCiz();
     k.alanlar['acdocs'].not = this.value;
     acModalOzet(uatr);
     if(typeof tkRender === 'function') tkRender();
@@ -17542,6 +17715,7 @@ function acDocsModalAc(uatr){
 
   acModalCiz(uatr);
   acModalOzet(uatr);
+  tkNotYerCiz();
   document.getElementById('tk-modal').style.display = 'flex';
 }
 
@@ -17748,9 +17922,10 @@ function pmModalAc(uatr){
     'UATR ' + uatr + (k.reg ? '  ·  ' + tescilYaz(k.reg) : '') + (k.operator ? '  ·  ' + k.operator : '');
   document.getElementById('tk-modal-not').value = pm.not || '';
   document.getElementById('tk-modal-not').oninput = function(){
-    pm.not = this.value; pmOzetGuncelle(uatr);
+    pm.not = this.value; pmOzetGuncelle(uatr); tkNotYerCiz();
     if(typeof tkRender === 'function') tkRender();
   };
+  tkNotYerCiz();
 
   pmModalCiz(uatr);
   pmOzetGuncelle(uatr);
@@ -20463,9 +20638,9 @@ function tkRender(sadeceGovde){
           var pmA = (typeof pmAl === 'function') ? pmAl(u) : null;
           var notA = String((alan && alan.not) || '').trim();
           var elleOkA = /^OK\b/i.test(notA);
-          ozet = notA ? (elleOkA ? notA + (/^OK$/i.test(notA) ? ' ' : ' / ') + ad.yazi
-                                 : notA + ' / ' + ad.yazi)
-                      : ad.yazi;
+          ozet = (notA && elleOkA && !tkNotSerbestMi(notA))
+                   ? notA + (/^OK$/i.test(notA) ? ' ' : ' / ') + ad.yazi
+                   : tkNotBirlestir(notA, ad.yazi, tkNotYeri(alan));
           renk = tkElleRenk(alan) ||
                  ((elleOkA && ad.renk.bg !== '#dc2626') ? { bg:'#16a34a', fg:'#f0fdf4' } : ad.renk);
           if(alan && alan.otoGizle) ozet = String(alan.not||'').trim();
@@ -22187,7 +22362,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.46.0';
+const APP_SURUM = '9.48.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;

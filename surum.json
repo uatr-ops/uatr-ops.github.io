@@ -1,15 +1,11 @@
 {
-  "surum": "9.46.0",
+  "surum": "9.48.0",
   "tarih": "20.12.2026",
   "degisiklikler": [
-    "ICAO üyesi olmayan tescilin üst uçuşunda SHGM otomasyon zinciri artık baştan işliyor: Firma Kaydı → (Air Taxi ise HMMS) → Kuyruk Kaydı + 3. Şahıs Sigorta → Münferit Permi. Önceden yalnız Overflight Permi aşaması görünüyordu",
-    "Münferit permi aynı zamanda geçiş iznidir (CAT… transit üst uçuş, CAG… Türkiye'ye genel havacılık), bu yüzden ayrıca Overflight Permi aşaması sorulmuyor — tek permi, tek numara",
-    "Hücre metni zincirin neresinde olunduğunu yazıyor: OTOMASYON KAYDI → FIRMA BASVURULDU → FIRMA OK - HMMS BASVUR → HMMS BASVURULDU → KUYRUK BASVUR → KUYRUK BASVURULDU, 3SAHIS SIGORTA BASVURULACAK/BASVURULDU → KUYRUK OK → OFLT PERMI BASVURULDU → OFLT PERMI OK [CAT185]",
-    "Firma evraklarının bir kısmı geldiyse eksikler hücrede sayılıyor: OTOMASYON KAYDI(RUHSAT, YETKI EKSIK). Hiç gelmediyse veya hepsi geldiyse liste yazılmıyor",
-    "Private firmada HMMS zincire girmiyor, firma kaydından sonra doğrudan kuyruk geliyor",
-    "ICAO üyesi tescillerde eski davranış aynen duruyor — yalnız Overflight Permi aşaması",
-    "YENİ: Permi numarası girilen HER uçuşta geçerlilik penceresi hesaplanıyor. Uçuş 10 Kasım 10:00 yerel ise permi 09NOV 10:00 – 13NOV 10:00 arası geçerli (uçuştan −24 saat / +72 saat). PERMISSION hücresinin üstüne gelince görünüyor",
-    "Permi kodunun harfi açıklanıyor: CAT… transit üst uçuş, CAG… Türkiye'ye genel havacılık uçuşu, FIC… ve HTKM… FIC onayı. CA-T144, FIC-144 gibi tireli yazımlar da tanınıyor",
-    "OMCL hücre ipuçları tarayıcının kendi kutusundan çıkarıldı. Artık bölümlenmiş, etiket/değer hizalı bir kart: Uçuş · Tescil · Firma · Operatör, Belgeler (bitiş tarihleri ve kalan gün), Aşamalar (tamam / bekleyen), Permi (numara ve geçerlilik). İç tanı satırları (\"[kutucuk: onaylandi]\") kaldırıldı"
+    "DÜZELTME: Kalkış belli değilken uzak tarihli evrak artık uyarı doğurmuyor. 31 Mart'ta bitecek bir ruhsat için CHECKLIST'e aylar öncesinden 'FIRMA BASVURULACAK EVRAKLAR BEKLENIYOR' yazılıyordu. Artık yalnız BİTMİŞ ya da 4 gün içinde bitecek evrak uyarı veriyor",
+    "Kalkış belli değilken evrak tarihi hiç girilmemişse hücre kırmızı uyarı yerine gri 'KALKIS BELLI OLUNCA EVRAK KONTROL EDILECEK' yazıyor — iş listesini kirletmiyor",
+    "Kalkış belli olan uçuşlarda eski davranış aynen duruyor: evrak uçuştan önce bitiyorsa uyarı veriyor",
+    "DÜZELTME: TRANSFER'de şoför, plaka ve pick-up bilgisi girilip 'müşteriye bildirildi' denmiş tamamlanmış bir transfer için hücre hâlâ 'EKIP TRANSFER AYARLANACAK' diyordu. Tamamlanan kayıtlar hücre listesinden düştüğü için kod 'hiç kayıt yok' sanıyordu. Artık 'AYARLANACAK' yalnız o taraf için HİÇ kaydı yoksa yazılıyor",
+    "TRANSFER renk mantığı da taraf bazına geçti: ekip transferi tamamlanmışken yolcu talebi hâlâ kayıtsızsa hücre yeşile dönmüyor, kırmızı kalıyor ve 'PAX TRANSFER AYARLANACAK' yazıyor"
   ]
 }
