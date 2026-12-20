@@ -1,12 +1,11 @@
 {
-  "surum": "9.40.0",
+  "surum": "9.44.0",
   "tarih": "20.12.2026",
   "degisiklikler": [
-    "DÜZELTME: FUEL hücresi kendi renklerini kullanıyor. GELDİ artık sarı — genel mantık onu 'geldi' sayıp yeşile çekiyordu. İstendi ve Konfirme yok turuncu, Konfirme ve yazdırıldı yeşil",
-    "FUEL hücresinde en geride olan kalem rengi belirliyor; bir kalem hâlâ istendi ise hücre yeşil görünmüyor",
-    "DÜZELTME: PERMISSION hücresinde elle seçilen renk koşulsuz eziliyordu — orada renk seçmek hiçbir işe yaramıyordu. Artık korunuyor",
-    "HOTEL hücresi dolu olduğunda lila renkte",
-    "Saat girişi artık serbest: 1045 · 10:45 · 10.45 · 13 · 191 · 930 hepsi anlaşılıyor (sırasıyla 10:45, 10:45, 10:45, 13:00, 19:10, 09:30). 24 saat esası, AM/PM yok; düz metin kutusu olduğu için kes-kopyala-yapıştır çalışıyor",
-    "Son FUEL durumunun adı 'Konfirme · yakıt yazdırıldı' oldu, hücrede 'YAKIT KONFIRME [14:30] YAZDIRILDI' yazıyor"
+    "DÜZELTME: Değişiklik yapılan CHECKLIST satırı artık vurgulanıyor. Mekanizma (tkSatirVurgula, tkVurguyuUygula ve tk-vurgu stili) zaten yazılmıştı ama hiçbir yerden çağrılmıyordu — bu yüzden defalarca denememe rağmen hiç görünmedi",
+    "Vurgu sadeleştirildi: üstten ve alttan çizgi kaldırıldı, mavi tonu düşürüldü, süre 2.2 saniyeden 1.8 saniyeye indi. Sadece sol kenarda ince bir çizgi kaldı",
+    "DÜZELTME: Kalkış tarihi belli olmayan uçuşlarda artık evrak bitiş uyarısı verilmiyor. Hangi tarihe yetmesi gerektiği bilinmeden 'yetmiyor' demek anlamsızdı. Yerine tek satır: 'KALKIS BELLI OLUNCA KONTROL ET'. Süresi zaten DOLMUŞ evrak yine bildiriliyor — o uçuş tarihinden bağımsız",
+    "DÜZELTME: Firma kaydı artık farklı yazımla da bulunuyor. 'DC Aviation Al Futtaim L.L.C.' ile 'DC AVIATION AL FUTTAIM LLC' aynı firma sayılıyor; noktalama ve şirket türü eki yüzünden firma bulunamıyor ve hücre firma yokmuş gibi davranıyordu",
+    "Firma bulunamadığında ipucu artık uçak kaydındaki firma adını ve kodunu yazıyor — hangi eşleşmenin tutmadığı görünsün"
   ]
 }

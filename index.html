@@ -281,16 +281,17 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(0,198,255,0.12)
 @media (prefers-reduced-motion: reduce){ .tk-unlem{animation:none;} }
 /* Kaydedilen ucusun satiri — bir kez yumusakca belirir ve soner.
    Eskiden dort kez yanip soniyordu, isildak gibi duruyordu.        */
+/* Degisen satir: kisa, sakin bir aydinlanma. Eskiden ustten ve alttan
+   cizgi + guclu mavi vardi, "isildak gibi" goruyordu.                */
 @keyframes tkSatirYanip{
-  0%   { background-color:rgba(96,165,250,.20); }
+  0%   { background-color:rgba(96,165,250,.13); }
+  70%  { background-color:rgba(96,165,250,.07); }
   100% { background-color:transparent; }
 }
-tr.tk-vurgu > td{
-  animation:tkSatirYanip 2.2s ease-out 1 both;
-  box-shadow:inset 0 1px 0 var(--accent), inset 0 -1px 0 var(--accent);
-}
-@media (prefers-reduced-motion: reduce){ tr.tk-vurgu > td{animation:none;
-  box-shadow:inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent);} }
+tr.tk-vurgu > td{ animation:tkSatirYanip 1.8s ease-out 1 both; }
+tr.tk-vurgu > td:first-child{ box-shadow:inset 2px 0 0 var(--accent); }
+@media (prefers-reduced-motion: reduce){
+  tr.tk-vurgu > td{ animation:none; background-color:rgba(96,165,250,.09); } }
 /* ==================== CIKIS PENCERESI ==================== */
 #cikis-katman{position:fixed;inset:0;z-index:10300;background:rgba(6,10,20,.72);
   backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:20px;
@@ -2275,29 +2276,56 @@ function omSizintiTemizle(){
     /* Permi gereken ust ucus CL'de KALIR — eski kural budur */
     if(typeof omPermiGerekli === 'function' && omPermiGerekli(k.reg||'')) return;
     if(String(k.remarks||'').trim()) return;
+    /* UZERINDE EN UFAK BIR IS VARSA DOKUNULMAZ.
+       Eskiden yalniz not / transfer / kalem durumu / permi no bakiliyordu;
+       elle secilen renk, evrak tarihleri, otomasyon asamalari ve yakit
+       saati gibi alanlar gorulmuyor ve o satirlar siliniyordu.        */
+    if(k._dokunuldu) return;
     var isVar = false;
     Object.keys(k.alanlar||{}).forEach(function(kod){
       var alan = k.alanlar[kod];
       if(!alan) return;
-      if(String(alan.not||'').trim()) isVar = true;
+      if(String(alan.not||'').trim())   isVar = true;
+      if(String(alan.ozet||'').trim())  isVar = true;
+      if(alan.renk)                     isVar = true;   /* elle secilen renk */
+      if(alan.otoGizle)                 isVar = true;
       if(alan.transferler && alan.transferler.length) isVar = true;
       (alan.items||[]).forEach(function(it){
-        if(it && it.durum && it.durum !== 'yok') isVar = true;
+        if(!it) return;
+        if(it.durum && it.durum !== 'yok') isVar = true;
+        if(String(it.saat||'').trim())     isVar = true;
       });
     });
     if(isVar) return;
+    /* PERMISSION penceresindeki her sey: permi/FIC numarasi, evrak
+       asamalari, bitis tarihleri, operator tipi, tescil grubu…       */
     var pm = k.pm || {};
-    if(pm.permiNo || pm.ficNo) return;
+    var pmDolu = Object.keys(pm).some(function(x){
+      var v = pm[x];
+      if(v === null || v === undefined || v === '' || v === false) return false;
+      if(typeof v === 'object') return Object.keys(v).length > 0;
+      return true;
+    });
+    if(pmDolu) return;
     silinecek.push(u);
   });
-  silinecek.forEach(function(u){ delete CHK[u]; });
-  if(silinecek.length){
+  /* SILMEK YERINE GIZLEMEK.
+     Satir CHK'de durur, yalnizca listede gosterilmez. Boylece ileride
+     uzerine bir sey yazilirsa kendiliginden geri gelir ve yanlis bir
+     karar veri kaybina donusmez. Daha once burada delete vardi ve
+     elle girilmis permi numarasi bu yolla kaybolmustu.              */
+  var yeniGizlenen = 0;
+  silinecek.forEach(function(u){
+    if(CHK[u] && !CHK[u]._gizli){ CHK[u]._gizli = true; yeniGizlenen++; }
+  });
+  if(yeniGizlenen){
     try{ save(); }catch(e){}
     try{ tkRender(); }catch(e){}
-    console.log('[TEMIZLIK] CHECKLIST\'ten ' + silinecek.length +
-                ' boş üst uçuş satırı kaldırıldı: ' + silinecek.join(', '));
+    console.log('[TEMIZLIK] ' + yeniGizlenen +
+                ' boş üst uçuş satırı CHECKLIST listesinden gizlendi (silinmedi): ' +
+                silinecek.join(', '));
   }
-  return silinecek.length;
+  return yeniGizlenen;
 }
 
 function omOfltAyir(){
@@ -2332,7 +2360,12 @@ let KARTLAR=[{"id": "1773089727500", "personelId": "1772982530064", "bas": "2026
   try{const s=localStorage.getItem('v5_u');if(s){const x=JSON.parse(s);if(x&&x.length>0)U=x;}}catch(e){}
   omOfltAyir();
   try{ setTimeout(function(){ var n = omSizintiTemizle();
-    if(n) toast(n + ' boş üst uçuş satırı CHECKLIST\'ten kaldırıldı', 'success', 7000);
+    /* Yalniz YENI gizlenen varsa ve oturumda bir kez haber verilir —
+       her aktarmada ayni uyariyi gormek gereksiz.                  */
+    if(n && !window._ofltGizleUyarildi){
+      window._ofltGizleUyarildi = true;
+      toast(n + ' boş üst uçuş satırı listeden gizlendi (silinmedi)', 'success', 6000);
+    }
   }, 2500); }catch(e){}
   try{const s=localStorage.getItem('v5_h');if(s){const x=JSON.parse(s);if(x&&x.length>0)H=x;}}catch(e){}
   try{const s=localStorage.getItem('v5_vt');if(s){const x=JSON.parse(s);if(x&&x.length>0)VT=x;}}catch(e){}
@@ -11577,6 +11610,25 @@ function pmPermiHucresi(uatr, alan){
   }
   var oto = pmPermiKarar(uatr);
   var sev = pmPermiKarar.seviye;          /* cagridan HEMEN sonra okunur */
+
+  /* OVERFLIGHT PERMISI ONAYLANDIYSA numarasiyla en basta yazar:
+     "CAT142 OFLT PERMI OK". Numara girilmemisse yalniz "OFLT PERMI OK". */
+  var ofltNo = String((pm && pm.ofltPermiNo) || '').trim().toUpperCase();
+  var ofltOnayli = false;
+  try{
+    ofltOnayli = pmOverflightMi(uatr) &&
+                 pmAsamaDurum(pm, 'overflight') === 'onaylandi';
+  }catch(e){}
+  if(ofltOnayli){
+    var ofltYazi = (ofltNo ? ofltNo + ' ' : '') + 'OFLT PERMI OK';
+    /* Otomatik metindeki "overflight permi alinacak" uyarisi artik
+       gecersiz — izin alindi, o cumle cikarilir.                    */
+    var kalanOto = String(oto || '').split(' / ')
+                     .filter(function(x){ return !/OVERFLIGHT PERM/i.test(x); })
+                     .join(' / ').trim();
+    oto = ofltYazi + (kalanOto ? ' / ' + kalanOto : '');
+    if(sev !== 'kirmizi') sev = 'yesil';
+  }
   if(/^OK\b/i.test(elle)){
     var sade  = elle.replace(/[\s.,:;\-\/]*$/, '');
     var yalin = /^OK$/i.test(sade);
@@ -14960,6 +15012,8 @@ function ofltPermiyiCLyeYaz(uatr, deger){
   if(!no || typeof CHK === 'undefined' || !CHK[no]) return;
   CHK[no].pm = CHK[no].pm || {};
   CHK[no].pm.permiNo = String(deger||'').trim().toUpperCase();
+  /* Permi numarasi yazilan satir bir daha otomatik gizlenmez */
+  if(typeof tkDokunuldu === 'function') tkDokunuldu(no);
   try{ save(); }catch(e){}
 }
 function ofltPermiyiCLdenOku(uatr){
@@ -16232,6 +16286,7 @@ function tkTekSec(idx){
 
 function tkDurumSec(idx, durum){
   var k = tkKayitAl(_tkAcik.uatr);
+  if(typeof tkDokunuldu === 'function') tkDokunuldu(_tkAcik.uatr);
   k.alanlar[_tkAcik.alanKod].items[idx].durum = durum;
   tkModalItemleriCiz();
   tkModalOzetGuncelle();
@@ -16248,8 +16303,23 @@ function tkItemEkle(){
   tkModalOzetGuncelle();
 }
 
+/* Kullanici bir kayda dokundu: artik otomatik temizlik onu gizlemez
+   ve daha once gizlenmisse listeye geri gelir.                      */
+function tkDokunuldu(uatr){
+  var no = String(uatr || '');
+  /* Degisiklik yapilan satir kisa sure vurgulanir. Mekanizma (tkSatirVurgula
+     + tkVurguyuUygula + tk-vurgu CSS'i) zaten vardi ama hicbir yerden
+     CAGRILMIYORDU; bu yuzden parlama hic gorunmuyordu.               */
+  if(no && typeof tkSatirVurgula === 'function') tkSatirVurgula(no);
+  var k = (typeof CHK !== 'undefined') ? CHK[no] : null;
+  if(!k) return;
+  k._dokunuldu = true;
+  if(k._gizli) delete k._gizli;
+}
+
 function tkModalOzetGuncelle(){
   var k = tkKayitAl(_tkAcik.uatr);
+  tkDokunuldu(_tkAcik.uatr);
   var alan = k.alanlar[_tkAcik.alanKod];
   alan.not = document.getElementById('tk-modal-not').value;
   var ozet = alan.otoGizle ? String(alan.not||'').trim()
@@ -16684,6 +16754,14 @@ function pmKoltukSayisi(uatr){
 
 /* Firma kaydi neden gecmedi?  Hucrede ve ipucunda yazilir — "neden
    kirmizi?" sorusu bir daha sorulmasin.                              */
+/* Ucusun gunu belli mi — TBA ve bos tarih "belli degil" sayilir */
+function pmUcusGunuBelliMi(uatr){
+  var k = tkKayitAl(uatr);
+  if(!k) return false;
+  var g = k._depISO || k._arrISO || '';
+  return !!(g && String(g).slice(0,4) >= '2000');
+}
+
 function pmFirmaEksikleri(uatr){
   var pm = pmAl(uatr);
   var k  = tkKayitAl(uatr);
@@ -16692,10 +16770,21 @@ function pmFirmaEksikleri(uatr){
   var f  = (typeof evFirmaBul === 'function') ? evFirmaBul(u.firmaKod, u.firmaAd) : null;
   if(!f) return ['FIRMA KAYDI YOK'];
   var airtaxi = (pm.opTipi === 'airtaxi');
+  /* KALKIS TARIHI BELLI DEGILSE evrak bitis uyarisi verilmez.
+     Hangi tarihe yetmesi gerektigi bilinmeden "yetmiyor" demek
+     anlamsiz; yerine tek bir hatirlatma yazilir. Zaten SURESI
+     DOLMUS evrak yine bildirilir — o, ucus tarihinden bagimsiz. */
+  var gunBelli = pmUcusGunuBelliMi(uatr);
   var eksik = [];
   function bak(yol, ad, gerekli){
     var deger = pmGecerliTarih(uatr, yol);
     if(!deger){ if(gerekli) eksik.push(ad + ' TARIHI YOK'); return; }
+    /* Tarih belli degilse: yalniz GECMIS evrak bildirilir */
+    if(!gunBelli){
+      if(tkGecmisMi(deger))
+        eksik.push(ad + ' ' + tkEvGunAyEkli(deger) + ' BITTI');
+      return;
+    }
     if(!pmTarihUcusaYeter(uatr, deger)){
       /* Tarih BUGUNE gore ileride ama UCUSA yetmiyorsa kafa karistirici
          olur ("111 gun var" ama kirmizi). Karsilastirma acikca yazilir. */
@@ -16709,6 +16798,7 @@ function pmFirmaEksikleri(uatr){
   bak('firma.lisans',  'RUHSAT',  true);
   bak('firma.otorite', 'YETKI',   true);
   bak('firma.anlasma', 'ANLASMA', airtaxi);   /* SGHA yalniz Air Taxi'de zorunlu */
+  if(!gunBelli && !eksik.length) eksik.push('KALKIS BELLI OLUNCA KONTROL ET');
   return eksik;
 }
 
@@ -16722,7 +16812,9 @@ function pmPermiIpucu(uatr){
   sat.push('Uçuş günü: ' + (gun ? tkEvGunAy(gun) : 'kayıtta tarih yok'));
   sat.push('Tescil: ' + (k.reg || '—') + (u ? '' : '  (uçak kayıtlarında YOK)'));
   sat.push('Firma: ' + (f ? (f.ad || f.kod) : '—') +
-           (f ? '' : '  (firma kaydı bulunamadı)'));
+           (f ? '' : '  (firma kaydı bulunamadı — uçak kaydındaki firma adı: "' +
+                     ((u && u.firmaAd) || '—') + '", kod: "' +
+                     ((u && u.firmaKod) || '—') + '")'));
   sat.push('Operatör: ' + (pm.opTipi === 'airtaxi' ? 'Air Taxi' : 'Private') +
            ' · Tescil ICAO üyesi: ' + (pm.icaoUye === false ? 'HAYIR' : 'evet'));
   sat.push('');
@@ -17555,6 +17647,17 @@ function pmModalCiz(uatr){
            'color:'+(aktif?dd.yazi:'var(--muted)')+';font-weight:'+(aktif?'700':'400')+';">'+
            dd.ad+'</button>';
     });
+    /* OVERFLIGHT PERMISI kendi numarasini tutar. Munferit permi ile
+       ayni kutu DEGILDIR — Man Adasi tescili gibi hallerde ikisi birden
+       gerekebiliyor ve numaralari farkli.                            */
+    if(a.kod === 'overflight'){
+      h += '<input type="text" id="pm-oflt-permi-no" placeholder="OFLT PERMİ NO (ör. CAT142)" ' +
+           'value="' + tkEsc(pm.ofltPermiNo || '') + '" ' +
+           'oninput="pmOfltPermiNoDegis(\'' + uatr + '\', this.value)" ' +
+           'style="margin-left:7px;width:170px;padding:3px 9px;border-radius:4px;' +
+           'border:1px solid var(--border);background:var(--surface2);color:var(--text);' +
+           'font-size:0.74rem;text-transform:uppercase;">';
+    }
     if(a.permiAsama){
       h += '<input type="text" id="pm-permi-no" placeholder="PERMİ NO (ör. CAG144)" ' +
            'value="' + tkEsc(pm.permiNo || '') + '" ' +
@@ -17709,7 +17812,18 @@ function pmAsamaDegis(uatr, kod, deger){
      karar tabloda eski haliyle kalir (bayat hucre).                     */
   if(typeof tkRender === 'function') tkRender();
 }
+/* Overflight permi numarasi — kendi alaninda durur */
+function pmOfltPermiNoDegis(uatr, deger){
+  var pm = pmAl(uatr);
+  if(!pm) return;
+  pm.ofltPermiNo = String(deger || '').trim().toUpperCase();
+  if(typeof tkDokunuldu === 'function') tkDokunuldu(uatr);
+  try{ save(); }catch(e){}
+  try{ tkRender(); }catch(e){}
+}
+
 function pmEvrakDegis(uatr, kod, durum){
+  if(typeof tkDokunuldu === 'function') tkDokunuldu(uatr);
   var pm = pmAl(uatr);
   pm.evraklar[kod] = durum;
   if(_tkAcik && _tkAcik.acdocs){ acModalCiz(uatr); acModalOzet(uatr); }
@@ -19365,13 +19479,20 @@ function evUcakBul(reg){
 function evFirmaBul(kod, ad){
   var a = evFirmaAnahtar(kod, ad);
   if(EVF[a]) return EVF[a];
-  var k = Object.keys(EVF), aday = [];
+  var k = Object.keys(EVF), aday = [], sadeAday = null;
   for(var i=0;i<k.length;i++){
     var f = EVF[k[i]];
     if(ad && evNrm(f.ad) === evNrm(ad)) return f;
     if(kod && evNrm(f.kod) === evNrm(kod)) aday.push(f);
+    /* SADELESTIRILMIS ESLESME: "DC Aviation Al Futtaim L.L.C." ile
+       "DC AVIATION AL FUTTAIM LLC" ayni firmadir. Noktalama ve sirket
+       turu eki yuzunden firma kaydi bulunamiyor, hucre de firma yokmus
+       gibi davraniyordu.                                            */
+    if(!sadeAday && ad && typeof firmaAyniMi === 'function' &&
+       f.ad && firmaAyniMi(f.ad, ad)) sadeAday = f;
   }
-  return aday.length ? aday[0] : null;
+  if(aday.length) return aday[0];
+  return sadeAday || null;
 }
 
 /* Bir ucagin EN KRITIK evrak durumu — ucak + bagli firma birlikte */
@@ -19767,7 +19888,11 @@ function tkListe(){
   }).filter(function(k){
     /* Iptal isi bitse bile satir KENDILIGINDEN dusmez — kullaniciya
        sorulur (tkIptalKaldirSor). Yalnizca onaylanmis kayitlar duser. */
-    return !k._iptalKaldirildi;
+    if(k._iptalKaldirildi) return false;
+    /* Gizlenmis bos ust ucus satiri gosterilmez. Satir SILINMEDI;
+       uzerine bir sey yazilirsa (tkDokunuldu) gizlilik kalkar.      */
+    if(k._gizli) return false;
+    return true;
   });
 }
 
@@ -19833,6 +19958,7 @@ function tkRender(sadeceGovde){
   var thead = document.getElementById('tk-thead');
   var tbody = document.getElementById('tk-tbody');
   if(!thead || !tbody) return;
+
 
   var S = tkSutunlar();
 
@@ -21732,7 +21858,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.40.0';
+const APP_SURUM = '9.44.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
