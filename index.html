@@ -20265,12 +20265,73 @@ function evKararAl(reg, alan){
   return (u && u._kr && u._kr[alan]) ? u._kr[alan] : null;
 }
 
-/* Bir fark icin karar: hangi taraf dogru? */
-function evKararVer(reg, alan, taraf, acDeger){
+/* Bir fark icin karar: hangi taraf dogru?
+     AC dogru  -> OM kaydi AC degeriyle guncellenir
+     OM dogru  -> AC SAYFASI OM degeriyle DUZELTILIR
+   Ikisi de yapilmazsa iki taraf farkli kalmaya devam eder; karar
+   vermek tek basina hicbir seyi duzeltmez.                        */
+async function evKararVer(reg, alan, taraf, acDeger){
   var u = EVU[reg];
   if(!u) return;
   u._kr = u._kr || {};
   u._kr[alan] = { t:taraf, ac:acDeger, g:todayStr() };
+
+  if(taraf === 'om'){
+    /* AC sayfasina yaz — satir numarasi ham veriden alinir */
+    var acSat = null;
+    ((_evAcHam && _evAcHam.satirlar) || []).forEach(function(x){
+      if(x.reg === reg) acSat = x;
+    });
+    if(!acSat){ evKarsilastirTazele(); return; }
+    var omDeger = (alan === 'koltuk') ? u.koltuk
+                : (alan === 'mtow')   ? u.mtow
+                : (alan === 'tip')    ? u.icao
+                : u.firmaAd;
+    u._kr[alan].durum = 'yaziliyor';
+    evKarsilastirTazele();
+    try{
+      var c = await uatrApi('omfwAcYaz', { yazilar:[
+        { reg:reg, satir:acSat.satir, alan:alan, deger:omDeger } ] });
+      if(c && c.ok && (c.yazilan || []).length){
+        u._kr[alan].durum = 'yazildi';
+        u._kr[alan].yeni  = c.yazilan[0].yeni;
+        /* Duzeltilen satir panelden tamamen kalkar; yazmanin gercekten
+           olup olmadigi yoksa belirsiz kalirdi — bildirimle soylenir. */
+        var AD = { koltuk:'koltuk', mtow:'MTOW', tip:'tip', operator:'operatör' };
+        if(typeof toast === 'function')
+          toast('AC sayfası düzeltildi — ' + (tescilYaz(reg) || reg) + ' ' +
+                (AD[alan] || alan) + ': ' + c.yazilan[0].eski + ' → ' +
+                c.yazilan[0].yeni + '  (satır ' + acSat.satir + ')', 'success');
+        /* Yerel kopyayi da guncelle ki satir tekrar fark gostermesin */
+        if(alan === 'koltuk')        acSat.koltuk   = parseInt(c.yazilan[0].yeni, 10) || 0;
+        else if(alan === 'mtow')     acSat.mtow     = parseInt(c.yazilan[0].yeni, 10) || 0;
+        else if(alan === 'tip')      acSat.tip      = String(c.yazilan[0].yeni).toUpperCase();
+        else if(alan === 'operator') acSat.operator = String(c.yazilan[0].yeni);
+        u._kr[alan].ac = (alan === 'koltuk') ? acSat.koltuk
+                       : (alan === 'mtow')   ? acSat.mtow
+                       : (alan === 'tip')    ? acSat.tip : acSat.operator;
+      } else {
+        var sebep = (c && c.atlanan && c.atlanan.length)
+                    ? c.atlanan[0].sebep : ((c && c.error) || 'yazılamadı');
+        u._kr[alan].durum = 'hata';
+        u._kr[alan].hata  = sebep;
+        if(typeof toast === 'function')
+          toast('AC sayfasına yazılamadı — ' + (tescilYaz(reg) || reg) + ': ' +
+                sebep, 'error');
+      }
+    }catch(e){
+      u._kr[alan].durum = 'hata';
+      u._kr[alan].hata  = (e && e.message) || String(e);
+      if(typeof toast === 'function')
+        toast('AC sayfasına yazılamadı — ' + (tescilYaz(reg) || reg) + ': ' +
+              u._kr[alan].hata, 'error');
+    }
+    try{ save(); }catch(e){}
+    evKarsilastirTazele();
+    try{ evRender(); }catch(e){}
+    return;
+  }
+
   if(taraf === 'ac'){
     /* AC dogru denmisse OM kaydi AC degeriyle guncellenir */
     if(alan === 'koltuk') u.koltuk = parseInt(acDeger, 10) || 0;
@@ -20412,11 +20473,23 @@ function evKarsilastirHtml(r){
     h += ' <span style="white-space:nowrap;display:inline-block;">' +
          dugme(x, 'om', 'OM doğru', '#16a34a') +
          dugme(x, 'ac', 'AC doğru', '#22d3ee') + '</span>';
-    if(k) h += ' <span style="color:var(--muted);font-size:0.7rem;">✓ ' +
-               (k.t === 'om' ? 'OM' : 'AC') + ' seçildi ' + tkEsc(k.g) +
-               ' <a href="#" onclick="event.preventDefault();evKararGeriAl(' +
-               evJsMetin(x.reg) + ',' + evJsMetin(x.alan) +
-               ')" style="color:var(--muted);">geri al</a></span>';
+    if(k){
+      var durumYazi, durumRenk;
+      if(k.durum === 'yaziliyor'){ durumYazi = 'AC sayfasına yazılıyor…';
+                                   durumRenk = 'var(--warning)'; }
+      else if(k.durum === 'yazildi'){ durumYazi = 'AC sayfası düzeltildi (' +
+                                   tkEsc(String(k.yeni)) + ')';
+                                   durumRenk = '#16a34a'; }
+      else if(k.durum === 'hata'){ durumYazi = 'AC sayfasına YAZILAMADI — ' +
+                                   tkEsc(String(k.hata || ''));
+                                   durumRenk = 'var(--danger)'; }
+      else { durumYazi = (k.t === 'om' ? 'OM' : 'AC') + ' seçildi ' + tkEsc(k.g);
+             durumRenk = 'var(--muted)'; }
+      h += ' <span style="color:' + durumRenk + ';font-size:0.7rem;">✓ ' + durumYazi +
+           ' <a href="#" onclick="event.preventDefault();evKararGeriAl(' +
+           evJsMetin(x.reg) + ',' + evJsMetin(x.alan) +
+           ')" style="color:var(--muted);">geri al</a></span>';
+    }
     return h + '</div>';
   }
   function blok(baslik, dizi, bos){
@@ -20453,9 +20526,9 @@ function evKarsilastirHtml(r){
           r.omAdet + ' uçak</div>' +
           '<div style="font-size:0.74rem;color:var(--muted);margin-top:3px;">' +
           'Hiçbir taraf peşinen doğru sayılmaz. Otomasyonu ve yazışmayı kontrol edip ' +
-          '<b>OM doğru</b> ya da <b>AC doğru</b> seç; <b>AC doğru</b> dersen OM kaydı ' +
-          'o değerle güncellenir. Karar kaydedilir, satır bir daha çıkmaz — AC sayfası ' +
-          'sonradan değişirse yeniden sorar.</div>' +
+          'seç: <b>AC doğru</b> dersen OM kaydı o değerle güncellenir, ' +
+          '<b>OM doğru</b> dersen <b>AC sayfası düzeltilir</b>. Her iki durumda da ' +
+          'iki taraf eşitlenir ve satır bir daha çıkmaz.</div>' +
           '<div style="margin-top:6px;"><label style="font-size:0.74rem;color:var(--muted);' +
           'cursor:pointer;"><input type="checkbox"' + (_evKararliGoster ? ' checked' : '') +
           ' onchange="evKararliGosterDegis()" style="vertical-align:-2px;margin-right:5px;">' +
@@ -23617,7 +23690,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.63.0';
+const APP_SURUM = '9.64.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;

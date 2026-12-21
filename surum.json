@@ -1,10 +1,12 @@
 {
-  "surum": "9.63.0",
+  "surum": "9.64.0",
   "tarih": "21.12.2026",
   "degisiklikler": [
-    "DÜZELTME: OM doğru / AC doğru düğmeleri tıklanamıyordu. Değer onclick içine çift tırnakla yazılıyor, öznitelik tam orada kapanıyordu — düğmeler çiziliyor ama tıklayınca hiçbir şey olmuyordu. Artık tek tırnakla ve doğru kaçışlamayla yazılıyor",
-    "Kesme işareti, çift tırnak, & ve < içeren firma adlarında da çalışıyor; değer bozulmadan OM kaydına yazılıyor",
-    "İki düğme artık satır sonunda bölünmüyor, yan yana duruyor",
-    "Bu yol artık gerçek tıklama testiyle korunuyor: düğme bulunuyor, tıklanıyor, OM kaydının değiştiği ve panelin yerinde tazelendiği doğrulanıyor"
+    "'OM doğru' artık AC SAYFASINI DÜZELTİYOR. Önceden yalnız kararı kaydediyordu, AC sayfasındaki yanlış değer olduğu gibi kalıyordu — T7VBL'de tipin hâlâ GL6T görünmesinin sebebi buydu. Artık OM değeri AC sayfasına yazılıyor ve iki taraf eşitleniyor",
+    "Böylece iki seçenek de farkı gerçekten kapatıyor: AC doğru → OM kaydı güncellenir, OM doğru → AC sayfası düzeltilir",
+    "Yazmadan önce o satırdaki tescil kontrol ediliyor. Sayfa kaymış ya da satır değişmişse yazılmıyor, sebebi bildiriliyor — yanlış uçağa yazma riski yok",
+    "MTOW yazarken kilogram tona çevriliyor ve yukarı yuvarlanıyor (45132 kg → 46 t), çünkü AC sayfası ton tutuyor",
+    "Düzeltilen satır panelden kaldığı için ne olduğu belirsiz kalıyordu; artık bildirim çıkıyor: 'AC sayfası düzeltildi — T7-VBL tip: GL6T → GLEX (satır 938)'. Yazılamazsa sebebiyle birlikte hata bildirimi veriyor",
+    "Apps Script tarafında yeni DENEME_15_acYaz() ile yazmanın çalışıp çalışmadığı veri değiştirmeden denenebiliyor (ilk kaydın koltuk değerini aynısıyla geri yazar)"
   ]
 }
