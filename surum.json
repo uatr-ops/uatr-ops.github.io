@@ -1,12 +1,10 @@
 {
-  "surum": "9.62.0",
+  "surum": "9.63.0",
   "tarih": "21.12.2026",
   "degisiklikler": [
-    "KARŞILAŞTIRMA ARTIK KARAR ARACI. Hiçbir taraf peşinen doğru sayılmıyor: SHGM otomasyonu da hatalı ya da eski olabiliyor (koltuğu 12 görünen uçak aslında 13 olabilir). Her fark satırında iki düğme var — OM doğru / AC doğru",
-    "AC doğru denince OM kaydı o değerle güncelleniyor; MTOW'da AC ton tuttuğu için kilograma çevriliyor ve yaklaşık olduğu işaretleniyor (tam değeri satırdan elle düzeltebilirsin). OM doğru denince OM değeri değişmiyor, yalnız karar kaydediliyor",
-    "Karar uçak kaydının içinde duruyor, ayrı bir belgeye gerek yok. Karara bağlanan satır listeden düşüyor; AC sayfası sonradan değişirse o satır yeniden soruluyor. Kararı geri almak için satırdaki 'geri al' yeterli. 'Karara bağlananları da göster' kutucuğuyla hepsi görülebiliyor",
-    "FİRMA ADI KARŞILAŞTIRMASI DÜZELTİLDİ — 58 operatör farkının bir kısmı sahteydi. Şirket türü listesinde AIR, JET, AVIATION, SERVICES gibi FİRMA ADININ PARÇASI olan kelimeler vardı ve her yerden atılıyordu: 'OYONN AIR' → 'OYONN' olurken 'OYONNAIR' → 'OYONNAIR' kalıyor, aynı firma fark sayılıyordu. 'JET 24 GMBH' ise sadece '24'e iniyordu",
-    "Liste yalnız hukuki şirket biçimleriyle sınırlandı (SRL, GMBH, LTD, LLC, AŞ…) ve bunlar artık yalnız adın SONUNDAN atılıyor. Ortadaki kelime adın parçası sayılıyor",
-    "Ön ek kuralı da sınırlandı: artan kısım üç harften uzunsa ayrı firma sayılıyor. 'AVCON JET AG' ile 'AVCON JET MALTA LTD' artık aynı şirket sayılmıyor, 'SERVICE' ile 'SERVICES' hâlâ aynı"
+    "DÜZELTME: OM doğru / AC doğru düğmeleri tıklanamıyordu. Değer onclick içine çift tırnakla yazılıyor, öznitelik tam orada kapanıyordu — düğmeler çiziliyor ama tıklayınca hiçbir şey olmuyordu. Artık tek tırnakla ve doğru kaçışlamayla yazılıyor",
+    "Kesme işareti, çift tırnak, & ve < içeren firma adlarında da çalışıyor; değer bozulmadan OM kaydına yazılıyor",
+    "İki düğme artık satır sonunda bölünmüyor, yan yana duruyor",
+    "Bu yol artık gerçek tıklama testiyle korunuyor: düğme bulunuyor, tıklanıyor, OM kaydının değiştiği ve panelin yerinde tazelendiği doğrulanıyor"
   ]
 }

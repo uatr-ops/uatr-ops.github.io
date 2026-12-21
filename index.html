@@ -20370,11 +20370,25 @@ function evKarsilastirTazele(){
   if(r) kutu.innerHTML = evKarsilastirHtml(r);
 }
 
+/* Bir degeri HTML onclick icinde GUVENLE kullanilabilir tek tirnakli
+   JS metnine cevirir. Eskiden JSON.stringify kullaniliyordu; o CIFT
+   tirnak uretiyor ve onclick="..." ozniteligini tam oracikta
+   kapatiyordu — dugmeler ciziliyor ama tiklandiginda hicbir sey
+   olmuyordu. Firma adlarinda kesme isareti de bulunabilir.        */
+function evJsMetin(v){
+  var t = String(v == null ? '' : v);
+  t = t.replace(/\\/g, '\\\\').replace(/'/g, "\\'");   /* JS kacisi   */
+  t = t.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+       .replace(/</g, '&lt;').replace(/>/g, '&gt;');           /* HTML kacisi */
+  return "'" + t + "'";
+}
+
 function evKarsilastirHtml(r){
   function dugme(x, taraf, etiket, renk){
     var secili = x.karar && x.karar.t === taraf;
-    return '<button onclick="evKararVer(\'' + x.reg + '\',\'' + x.alan + '\',\'' +
-           taraf + '\',' + JSON.stringify(String(x.acHam)) + ')" ' +
+    return '<button onclick="evKararVer(' + evJsMetin(x.reg) + ',' +
+           evJsMetin(x.alan) + ',' + evJsMetin(taraf) + ',' +
+           evJsMetin(x.acHam) + ')" ' +
            'style="margin-left:4px;padding:1px 7px;border-radius:4px;cursor:pointer;' +
            'font-size:0.7rem;font-family:inherit;border:1px solid ' +
            (secili ? renk : 'var(--border)') + ';background:' +
@@ -20394,12 +20408,15 @@ function evKarsilastirHtml(r){
     if(x.alan === 'mtow' && x.fark !== undefined)
       h += ' <span style="color:var(--muted);">' + (x.fark > 0 ? '+' : '') +
            x.fark + ' ' + x.birim + '</span>';
-    h += ' ' + dugme(x, 'om', 'OM doğru', '#16a34a') +
-              dugme(x, 'ac', 'AC doğru', '#22d3ee');
+    /* Iki dugme birlikte kalsin — satir sonunda bolunmesin */
+    h += ' <span style="white-space:nowrap;display:inline-block;">' +
+         dugme(x, 'om', 'OM doğru', '#16a34a') +
+         dugme(x, 'ac', 'AC doğru', '#22d3ee') + '</span>';
     if(k) h += ' <span style="color:var(--muted);font-size:0.7rem;">✓ ' +
                (k.t === 'om' ? 'OM' : 'AC') + ' seçildi ' + tkEsc(k.g) +
-               ' <a href="#" onclick="event.preventDefault();evKararGeriAl(\'' +
-               x.reg + '\',\'' + x.alan + '\')" style="color:var(--muted);">geri al</a></span>';
+               ' <a href="#" onclick="event.preventDefault();evKararGeriAl(' +
+               evJsMetin(x.reg) + ',' + evJsMetin(x.alan) +
+               ')" style="color:var(--muted);">geri al</a></span>';
     return h + '</div>';
   }
   function blok(baslik, dizi, bos){
@@ -23600,7 +23617,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.62.0';
+const APP_SURUM = '9.63.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
