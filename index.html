@@ -20453,52 +20453,122 @@ function evBekleyenOmKararlari(){
         farkli = !(typeof firmaAyniMi === 'function' && firmaAyniMi(omD, acD));
       else farkli = String(omD) !== String(acD);
       if(!farkli){ k.durum = 'yazildi'; return; }
+      /* Karar verildiginden beri AC degeri degistiyse karar bayat —
+         satir zaten karar verilmemis gibi listede gorunur, oradan
+         yeniden karara baglanmali. Korü korüne yazilmaz.           */
+      if(k.ac != null && String(k.ac) !== String(acD)) return;
       bekleyen.push({ reg:reg, alan:alan, satir:ac.satir, om:omD, ac:acD });
     });
   });
   return bekleyen;
 }
 
+/* Durum kutusu — islem bitince kaybolmaz, ekranda kalir.
+   Eskiden yalniz bir bildirim cikti ve kaybolurdu; yazilip
+   yazilmadigi anlasilmiyordu.                                    */
+var _evYazDurum = null;
+
 async function evBekleyenleriYaz(){
+  if(_evYazDurum && !_evYazDurum.bitti){
+    if(typeof toast === 'function') toast('Yazma zaten sürüyor', 'info');
+    return;
+  }
   var bekleyen = evBekleyenOmKararlari();
-  if(!bekleyen.length){ if(typeof toast === 'function')
-    toast('AC sayfasına yazılmamış karar yok', 'success'); return; }
-  if(typeof toast === 'function')
-    toast(bekleyen.length + ' karar AC sayfasına yazılıyor…', 'info');
-  var c;
-  try{
-    c = await uatrApi('omfwAcYaz', { yazilar: bekleyen.map(function(x){
-      return { reg:x.reg, satir:x.satir, alan:x.alan, deger:x.om }; }) });
-  }catch(e){
+  if(!bekleyen.length){
     if(typeof toast === 'function')
-      toast('Yazılamadı: ' + ((e && e.message) || e), 'error');
+      toast('AC sayfasına yazılmamış karar yok', 'success');
     return;
   }
-  if(!c || !c.ok){
-    if(typeof toast === 'function')
-      toast('Yazılamadı: ' + ((c && c.error) || 'bilinmeyen hata'), 'error');
-    return;
-  }
-  (c.yazilan || []).forEach(function(y){
-    var u = EVU[y.reg];
-    if(u && u._kr && u._kr[y.alan]){
-      u._kr[y.alan].durum = 'yazildi';
-      u._kr[y.alan].yeni  = y.yeni;
-    }
-    (_evAcHam.satirlar || []).forEach(function(x){
-      if(x.reg !== y.reg) return;
-      if(y.alan === 'koltuk')        x.koltuk   = parseInt(y.yeni,10) || 0;
-      else if(y.alan === 'mtow')     x.mtow     = parseInt(y.yeni,10) || 0;
-      else if(y.alan === 'tip')      x.tip      = String(y.yeni).toUpperCase();
-      else if(y.alan === 'operator') x.operator = String(y.yeni);
-    });
-  });
-  try{ save(); }catch(e){}
+
+  /* PARCALI GONDERIM: tek istekte 201 kayit gondermek istegi
+     dakikalarca askida birakiyor, kilit acilmiyor ve ikinci
+     deneme "Sayfa mesgul" ile donuyordu.                        */
+  var PARCA = 40;
+  _evYazDurum = { toplam:bekleyen.length, yazilan:0, atlanan:0,
+                  hata:'', bitti:false };
   evKarsilastirTazele();
-  if(typeof toast === 'function')
-    toast((c.yazilan || []).length + ' karar AC sayfasına yazıldı' +
-          ((c.atlanan || []).length ? ' · ' + c.atlanan.length + ' atlandı' : ''),
-          'success');
+
+  for(var i = 0; i < bekleyen.length; i += PARCA){
+    var dilim = bekleyen.slice(i, i + PARCA);
+    var c;
+    try{
+      c = await uatrApi('omfwAcYaz', { yazilar: dilim.map(function(x){
+        return { reg:x.reg, satir:x.satir, alan:x.alan, deger:x.om }; }) });
+    }catch(e){
+      _evYazDurum.hata = (e && e.message) || String(e);
+      break;
+    }
+    if(!c || !c.ok){
+      _evYazDurum.hata = (c && c.error) || 'bilinmeyen hata';
+      break;
+    }
+    (c.yazilan || []).forEach(function(y){
+      var u = EVU[y.reg];
+      if(u && u._kr && u._kr[y.alan]) u._kr[y.alan].durum = 'yazildi';
+    });
+    _evYazDurum.yazilan += (c.yazilan || []).length;
+    _evYazDurum.atlanan += (c.atlanan || []).length;
+    evKarsilastirTazele();
+  }
+
+  _evYazDurum.bitti = true;
+  try{ save(); }catch(e){}
+
+  /* GERCEGI SAYFADAN TEYIT ET: yerel kopyaya guvenmek yerine
+     AC sayfasi yeniden okunur. Boylece "yazildi mi" sorusunun
+     cevabi tahmin degil, sayfanin kendisi olur.                 */
+  _evYazDurum.teyit = 'okunuyor';
+  evKarsilastirTazele();
+  var taze = await evAcVeriAl();
+  _evYazDurum.teyit = (taze && !taze.hata) ? 'tamam' : 'okunamadi';
+  _evYazDurum.kalan = evBekleyenOmKararlari().length;
+  evKarsilastirTazele();
+
+  if(typeof toast === 'function'){
+    if(_evYazDurum.hata) toast('Yazma durdu: ' + _evYazDurum.hata, 'error');
+    else toast(_evYazDurum.yazilan + ' karar AC sayfasına yazıldı', 'success');
+  }
+}
+
+function evYazDurumHtml(){
+  var d = _evYazDurum;
+  if(!d) return '';
+  var yuzde = d.toplam ? Math.round(d.yazilan / d.toplam * 100) : 0;
+  var renk = d.hata ? 'var(--danger)'
+           : (d.bitti && d.teyit === 'tamam') ? 'var(--success)' : 'var(--accent)';
+  var h = '<div style="margin-top:9px;padding:9px 11px;border-radius:8px;' +
+          'border:1px solid ' + renk + ';background:rgba(255,255,255,.03);' +
+          'font-size:0.79rem;">';
+  if(!d.bitti){
+    h += '<b>AC sayfasına yazılıyor…</b> ' + d.yazilan + ' / ' + d.toplam +
+         ' (%' + yuzde + ')' +
+         '<div style="margin-top:6px;height:6px;border-radius:3px;' +
+         'background:rgba(255,255,255,.10);overflow:hidden;">' +
+         '<div style="height:100%;width:' + yuzde + '%;background:' + renk +
+         ';transition:width .3s;"></div></div>' +
+         '<div style="margin-top:5px;color:var(--muted);font-size:0.73rem;">' +
+         'Pencereyi kapatma, 40\'lık paketler hâlinde gidiyor.</div>';
+  } else if(d.hata){
+    h += '<b style="color:var(--danger);">Yazma durdu — ' + d.hata + '</b>' +
+         '<div style="margin-top:4px;">' + d.yazilan + ' / ' + d.toplam +
+         ' karar yazıldı. Kalan ' + (d.toplam - d.yazilan) +
+         ' karar hâlâ bekliyor; tekrar yazabilirsin.</div>';
+  } else {
+    h += '<b style="color:var(--success);">✓ ' + d.yazilan +
+         ' karar AC sayfasına yazıldı</b>' +
+         (d.atlanan ? ' · ' + d.atlanan + ' atlandı (satırdaki tescil değişmiş)' : '');
+    if(d.teyit === 'tamam')
+      h += '<div style="margin-top:4px;color:var(--muted);">' +
+           'AC sayfası yeniden okundu — bekleyen karar: ' + (d.kalan || 0) + '</div>';
+    else if(d.teyit === 'okunamadi')
+      h += '<div style="margin-top:4px;color:var(--warning);">' +
+           'Yazma bitti ama AC sayfası teyit için yeniden okunamadı.</div>';
+  }
+  h += ' <button onclick="_evYazDurum=null;evKarsilastirTazele();" ' +
+       'style="margin-left:6px;padding:2px 8px;border-radius:5px;cursor:pointer;' +
+       'font-size:0.72rem;font-family:inherit;border:1px solid var(--border);' +
+       'background:transparent;color:var(--muted);">kapat</button>';
+  return h + '</div>';
 }
 
 var _evKararliGoster = false;
@@ -20586,8 +20656,15 @@ function evKarsilastirHtml(r){
             (kararli ? ' <span style="color:var(--muted);font-weight:400;' +
                        'text-transform:none;letter-spacing:0;">· ' + kararli +
                        ' karara bağlandı</span>' : '') + '</div>';
-    if(!gosterilecek.length)
+    if(!gosterilecek.length){
+      /* Karara baglanmis ama hala farkli satirlar varken "hepsi
+         tutuyor" demek yaniltiyordu — fark duruyor, yalniz gizli. */
+      if(kararli) return h + '<div style="font-size:0.8rem;color:var(--muted);">' +
+        'Karar verilmemiş fark yok · ' + kararli +
+        ' satır karara bağlı (hâlâ farklı, yukarıdaki kutudan yazılabilir).' +
+        '</div></div>';
       return h + '<div style="font-size:0.8rem;color:#16a34a;">' + bos + '</div></div>';
+    }
     return h + '<div style="font-size:0.78rem;line-height:1.6;max-height:230px;' +
            'overflow:auto;border:1px solid var(--border);border-radius:7px;' +
            'padding:7px 9px;">' + gosterilecek.map(satir).join('') + '</div></div>';
@@ -20638,6 +20715,7 @@ function evKarsilastirHtml(r){
          'background:var(--warning);color:#2b1a00;font-weight:700;">' +
          'Hepsini AC sayfasına yaz</button></div>';
   }
+  h += evYazDurumHtml();
 
   h += blok('MTOW farkı' + (r.mtowBirim === 'ton' ? ' (AC ton tutuyor · yukarı yuvarlanır)' : ''),
             r.mtow, 'Bütün MTOW değerleri tutuyor.');
@@ -23795,7 +23873,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.65.0';
+const APP_SURUM = '9.66.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;

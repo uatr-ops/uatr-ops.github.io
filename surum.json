@@ -1,10 +1,14 @@
 {
-  "surum": "9.65.0",
+  "surum": "9.66.0",
   "tarih": "21.12.2026",
   "degisiklikler": [
-    "Daha önce 'OM doğru' dediğin ama AC sayfasına yazılmamış kararlar bulunuyor. O kararlar kayıtlı oldukları için satırları listeden düşüyordu — yani düzeltilmemiş oldukları hâlde görünmüyorlardı, askıda kalmışlardı",
-    "Karşılaştırma penceresinin başında sarı bir kutu çıkıyor: 'N karar AC sayfasına yazılmamış — 12 MTOW, 5 koltuk…' ve tek düğmeyle hepsi birden AC sayfasına yazılıyor",
-    "Yazmadan önce her biri yeniden karşılaştırılıyor: değer bu arada zaten tutuyorsa yazılmıyor, yalnız hâlâ farklı olanlar gönderiliyor",
-    "'AC doğru' dediğin kararlar bu listeye girmiyor — onlarda OM kaydı zaten o anda güncellenmişti, iki taraf eşitti"
+    "AC sayfasına yazma hızlandırıldı. Önceden her kayıt için ayrı okuma ve yazma yapılıyordu — 201 kayıt 603 ayrı Google Sheets çağrısı demekti, dakikalarca sürüyor ve kilidi tutuyordu. Artık sütun bir kerede okunuyor, her sütuna tek seferde yazılıyor: yaklaşık 12 çağrı",
+    "'Sayfa meşgul, tekrar dene' hatasının sebebi buydu: ilk tıklama hâlâ çalışırken ikincisi kilide çarpıyordu",
+    "Yazma işi 40'lık paketlere bölündü. Her paketten sonra ilerleme çubuğu güncelleniyor — 'AC sayfasına yazılıyor… 80 / 201 (%40)'",
+    "Sonuç artık kaybolan bir bildirim değil, pencerede kalan bir kutu: kaç karar yazıldı, kaç tanesi atlandı, hata varsa ne olduğu ve kaç karar beklemeye devam ettiği",
+    "Yazma bitince AC sayfası yeniden okunup teyit ediliyor. 'Yazıldı mı?' sorusunun cevabı tahmin değil, sayfanın kendisi",
+    "Hata hâlinde iş yarıda kesiliyor ama o ana kadar yazılanlar korunuyor; kalan karar sayısı gösteriliyor ve tekrar denenebiliyor",
+    "Karar verildikten sonra AC değeri değişmişse o karar bayat sayılıyor ve körü körüne yazılmıyor — satır listede yeniden görünüyor",
+    "'Bütün MTOW değerleri tutuyor' yazısı düzeltildi: karara bağlanmış ama hâlâ farklı satırlar varken bu yanıltıyordu. Artık 'Karar verilmemiş fark yok · 132 satır karara bağlı (hâlâ farklı)' yazıyor"
   ]
 }
