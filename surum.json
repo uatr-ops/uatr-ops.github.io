@@ -1,12 +1,10 @@
 {
-  "surum": "9.64.0",
+  "surum": "9.65.0",
   "tarih": "21.12.2026",
   "degisiklikler": [
-    "'OM doğru' artık AC SAYFASINI DÜZELTİYOR. Önceden yalnız kararı kaydediyordu, AC sayfasındaki yanlış değer olduğu gibi kalıyordu — T7VBL'de tipin hâlâ GL6T görünmesinin sebebi buydu. Artık OM değeri AC sayfasına yazılıyor ve iki taraf eşitleniyor",
-    "Böylece iki seçenek de farkı gerçekten kapatıyor: AC doğru → OM kaydı güncellenir, OM doğru → AC sayfası düzeltilir",
-    "Yazmadan önce o satırdaki tescil kontrol ediliyor. Sayfa kaymış ya da satır değişmişse yazılmıyor, sebebi bildiriliyor — yanlış uçağa yazma riski yok",
-    "MTOW yazarken kilogram tona çevriliyor ve yukarı yuvarlanıyor (45132 kg → 46 t), çünkü AC sayfası ton tutuyor",
-    "Düzeltilen satır panelden kaldığı için ne olduğu belirsiz kalıyordu; artık bildirim çıkıyor: 'AC sayfası düzeltildi — T7-VBL tip: GL6T → GLEX (satır 938)'. Yazılamazsa sebebiyle birlikte hata bildirimi veriyor",
-    "Apps Script tarafında yeni DENEME_15_acYaz() ile yazmanın çalışıp çalışmadığı veri değiştirmeden denenebiliyor (ilk kaydın koltuk değerini aynısıyla geri yazar)"
+    "Daha önce 'OM doğru' dediğin ama AC sayfasına yazılmamış kararlar bulunuyor. O kararlar kayıtlı oldukları için satırları listeden düşüyordu — yani düzeltilmemiş oldukları hâlde görünmüyorlardı, askıda kalmışlardı",
+    "Karşılaştırma penceresinin başında sarı bir kutu çıkıyor: 'N karar AC sayfasına yazılmamış — 12 MTOW, 5 koltuk…' ve tek düğmeyle hepsi birden AC sayfasına yazılıyor",
+    "Yazmadan önce her biri yeniden karşılaştırılıyor: değer bu arada zaten tutuyorsa yazılmıyor, yalnız hâlâ farklı olanlar gönderiliyor",
+    "'AC doğru' dediğin kararlar bu listeye girmiyor — onlarda OM kaydı zaten o anda güncellenmişti, iki taraf eşitti"
   ]
 }

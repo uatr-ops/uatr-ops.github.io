@@ -20417,6 +20417,90 @@ function evAcFarklar(){
   return r;
 }
 
+/* ---- AC'YE YAZILMAMIS "OM DOGRU" KARARLARI ----
+   "OM dogru" secenegi once yalniz karar kaydediyordu, AC sayfasina
+   yazmiyordu. O kararlar kayitli oldugu icin satirlari listeden de
+   dusuyor — yani askida kaliyorlar. Burasi onlari bulur ve topluca
+   AC sayfasina gonderir. Yeni kararlar zaten yazildigi icin
+   durum='yazildi' tasir; tasimayanlar eski kararlardir.           */
+function evBekleyenOmKararlari(){
+  var bekleyen = [];
+  if(!_evAcHam) return bekleyen;
+  var acHarita = {};
+  (_evAcHam.satirlar || []).forEach(function(x){ acHarita[x.reg] = x; });
+  var tonMu = (_evAcHam.mtowBirim === 'ton');
+
+  Object.keys(EVU).forEach(function(reg){
+    var u = EVU[reg];
+    if(!u || !u._kr) return;
+    var ac = acHarita[reg];
+    if(!ac) return;
+    ['mtow','koltuk','tip','operator'].forEach(function(alan){
+      var k = u._kr[alan];
+      if(!k || k.t !== 'om' || k.durum === 'yazildi') return;
+      var omD = (alan === 'koltuk') ? (parseInt(u.koltuk,10) || 0)
+              : (alan === 'mtow')   ? (parseInt(u.mtow,10) || 0)
+              : (alan === 'tip')    ? String(u.icao || '').toUpperCase()
+              : String(u.firmaAd || '');
+      var acD = (alan === 'koltuk') ? (parseInt(ac.koltuk,10) || 0)
+              : (alan === 'mtow')   ? (parseInt(ac.mtow,10) || 0)
+              : (alan === 'tip')    ? String(ac.tip || '').toUpperCase()
+              : String(ac.operator || '');
+      /* Hala farkli mi? Ayniysa yazmaya gerek yok                  */
+      var farkli;
+      if(alan === 'mtow') farkli = (tonMu ? Math.ceil(omD/1000) : omD) !== acD;
+      else if(alan === 'operator')
+        farkli = !(typeof firmaAyniMi === 'function' && firmaAyniMi(omD, acD));
+      else farkli = String(omD) !== String(acD);
+      if(!farkli){ k.durum = 'yazildi'; return; }
+      bekleyen.push({ reg:reg, alan:alan, satir:ac.satir, om:omD, ac:acD });
+    });
+  });
+  return bekleyen;
+}
+
+async function evBekleyenleriYaz(){
+  var bekleyen = evBekleyenOmKararlari();
+  if(!bekleyen.length){ if(typeof toast === 'function')
+    toast('AC sayfasına yazılmamış karar yok', 'success'); return; }
+  if(typeof toast === 'function')
+    toast(bekleyen.length + ' karar AC sayfasına yazılıyor…', 'info');
+  var c;
+  try{
+    c = await uatrApi('omfwAcYaz', { yazilar: bekleyen.map(function(x){
+      return { reg:x.reg, satir:x.satir, alan:x.alan, deger:x.om }; }) });
+  }catch(e){
+    if(typeof toast === 'function')
+      toast('Yazılamadı: ' + ((e && e.message) || e), 'error');
+    return;
+  }
+  if(!c || !c.ok){
+    if(typeof toast === 'function')
+      toast('Yazılamadı: ' + ((c && c.error) || 'bilinmeyen hata'), 'error');
+    return;
+  }
+  (c.yazilan || []).forEach(function(y){
+    var u = EVU[y.reg];
+    if(u && u._kr && u._kr[y.alan]){
+      u._kr[y.alan].durum = 'yazildi';
+      u._kr[y.alan].yeni  = y.yeni;
+    }
+    (_evAcHam.satirlar || []).forEach(function(x){
+      if(x.reg !== y.reg) return;
+      if(y.alan === 'koltuk')        x.koltuk   = parseInt(y.yeni,10) || 0;
+      else if(y.alan === 'mtow')     x.mtow     = parseInt(y.yeni,10) || 0;
+      else if(y.alan === 'tip')      x.tip      = String(y.yeni).toUpperCase();
+      else if(y.alan === 'operator') x.operator = String(y.yeni);
+    });
+  });
+  try{ save(); }catch(e){}
+  evKarsilastirTazele();
+  if(typeof toast === 'function')
+    toast((c.yazilan || []).length + ' karar AC sayfasına yazıldı' +
+          ((c.atlanan || []).length ? ' · ' + c.atlanan.length + ' atlandı' : ''),
+          'success');
+}
+
 var _evKararliGoster = false;
 function evKararliGosterDegis(){
   _evKararliGoster = !_evKararliGoster;
@@ -20533,6 +20617,27 @@ function evKarsilastirHtml(r){
           'cursor:pointer;"><input type="checkbox"' + (_evKararliGoster ? ' checked' : '') +
           ' onchange="evKararliGosterDegis()" style="vertical-align:-2px;margin-right:5px;">' +
           'karara bağlananları da göster (' + r.kararli + ')</label></div>';
+
+  /* Daha once "OM dogru" denip AC'ye yazilmamis kararlar */
+  var bekleyen = evBekleyenOmKararlari();
+  if(bekleyen.length){
+    var ozet = {};
+    bekleyen.forEach(function(x){ ozet[x.alan] = (ozet[x.alan] || 0) + 1; });
+    var AD2 = { mtow:'MTOW', koltuk:'koltuk', tip:'tip', operator:'operatör' };
+    h += '<div style="margin-top:9px;padding:8px 11px;border-radius:8px;' +
+         'border:1px solid var(--warning);background:rgba(234,179,8,.10);' +
+         'font-size:0.79rem;">' +
+         '<b>' + bekleyen.length + ' karar AC sayfasına yazılmamış</b> — ' +
+         Object.keys(ozet).map(function(a2){
+           return ozet[a2] + ' ' + (AD2[a2] || a2); }).join(', ') +
+         '. Bunlar "OM doğru" dediğin ama AC sayfasına yazma özelliği ' +
+         'gelmeden önce verilmiş kararlar.' +
+         ' <button onclick="evBekleyenleriYaz()" style="margin-left:6px;' +
+         'padding:3px 10px;border-radius:5px;cursor:pointer;font-size:0.74rem;' +
+         'font-family:inherit;border:1px solid var(--warning);' +
+         'background:var(--warning);color:#2b1a00;font-weight:700;">' +
+         'Hepsini AC sayfasına yaz</button></div>';
+  }
 
   h += blok('MTOW farkı' + (r.mtowBirim === 'ton' ? ' (AC ton tutuyor · yukarı yuvarlanır)' : ''),
             r.mtow, 'Bütün MTOW değerleri tutuyor.');
@@ -23690,7 +23795,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.64.0';
+const APP_SURUM = '9.65.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
