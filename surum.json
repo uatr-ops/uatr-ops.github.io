@@ -1,14 +1,12 @@
 {
-  "surum": "9.66.0",
+  "surum": "9.67.0",
   "tarih": "21.12.2026",
   "degisiklikler": [
-    "AC sayfasına yazma hızlandırıldı. Önceden her kayıt için ayrı okuma ve yazma yapılıyordu — 201 kayıt 603 ayrı Google Sheets çağrısı demekti, dakikalarca sürüyor ve kilidi tutuyordu. Artık sütun bir kerede okunuyor, her sütuna tek seferde yazılıyor: yaklaşık 12 çağrı",
-    "'Sayfa meşgul, tekrar dene' hatasının sebebi buydu: ilk tıklama hâlâ çalışırken ikincisi kilide çarpıyordu",
-    "Yazma işi 40'lık paketlere bölündü. Her paketten sonra ilerleme çubuğu güncelleniyor — 'AC sayfasına yazılıyor… 80 / 201 (%40)'",
-    "Sonuç artık kaybolan bir bildirim değil, pencerede kalan bir kutu: kaç karar yazıldı, kaç tanesi atlandı, hata varsa ne olduğu ve kaç karar beklemeye devam ettiği",
-    "Yazma bitince AC sayfası yeniden okunup teyit ediliyor. 'Yazıldı mı?' sorusunun cevabı tahmin değil, sayfanın kendisi",
-    "Hata hâlinde iş yarıda kesiliyor ama o ana kadar yazılanlar korunuyor; kalan karar sayısı gösteriliyor ve tekrar denenebiliyor",
-    "Karar verildikten sonra AC değeri değişmişse o karar bayat sayılıyor ve körü körüne yazılmıyor — satır listede yeniden görünüyor",
-    "'Bütün MTOW değerleri tutuyor' yazısı düzeltildi: karara bağlanmış ama hâlâ farklı satırlar varken bu yanıltıyordu. Artık 'Karar verilmemiş fark yok · 132 satır karara bağlı (hâlâ farklı)' yazıyor"
+    "OM ↔ FW karşılaştırmasında gruplu karar. Her fark bloğunun başında 'aynı olanları grupla' bağlantısı var; aynı değer çiftini paylaşan uçaklar tek satırda toplanıyor: 'OM CL30 → AC CL35 · 23 uçak' gibi",
+    "Grubun yanındaki 'OM doğru (23)' ya da 'AC doğru (23)' düğmesiyle 23 uçak tek tıklamayla karara bağlanıyor",
+    "'tescilleri gör' bağlantısı grubun içindeki tescilleri açıyor — karar vermeden önce hangi uçaklar olduğu görülebiliyor",
+    "Gruplar kalabalıktan aza doğru sıralı; tekrar yoksa bağlantı hiç çıkmıyor",
+    "Grup kararı AC sayfasına hemen yazmıyor, beklemeye alıyor. Birkaç grup kararı verip hepsini üstteki kutudan 40'lık paketler hâlinde tek seferde yazabilirsin",
+    "'AC doğru' grup kararı yazma gerektirmiyor — OM kayıtları doğrudan AC değeriyle güncelleniyor"
   ]
 }

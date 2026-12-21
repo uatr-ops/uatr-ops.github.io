@@ -20463,6 +20463,68 @@ function evBekleyenOmKararlari(){
   return bekleyen;
 }
 
+/* ---- GRUPLU KARAR ----
+   306 farki tek tek tiklamak uzun surer. Ayni deger ciftini
+   paylasan satirlar (ornegin "OM CL30 / AC CL35" olan 23 ucak)
+   tek karara baglanabilsin diye gruplanir. Grup karari yalniz
+   kaydedilir; AC sayfasina yazma yine ustteki kutudan, 40'lik
+   paketler halinde yapilir.                                      */
+var _evGrupAcik = {};
+
+function evGrupDegis(alan){
+  _evGrupAcik[alan] = !_evGrupAcik[alan];
+  evKarsilastirTazele();
+}
+
+function evGruplar(dizi){
+  var harita = {}, sira = [];
+  dizi.forEach(function(x){
+    var ad = String(x.omGos) + ' \u2192 ' + String(x.acGos);
+    if(!harita[ad]){ harita[ad] = { om:x.omGos, ac:x.acGos, satirlar:[] };
+                     sira.push(ad); }
+    harita[ad].satirlar.push(x);
+  });
+  return sira.map(function(ad){ return harita[ad]; })
+             .sort(function(a, b){ return b.satirlar.length - a.satirlar.length; });
+}
+
+function evGrupKarar(alan, omGos, acGos, taraf){
+  var dizi = evAcFarklar()[alan] || [];
+  var sayi = 0;
+  dizi.forEach(function(x){
+    if(x.karar) return;
+    if(String(x.omGos) !== String(omGos) || String(x.acGos) !== String(acGos)) return;
+    var u = EVU[x.reg];
+    if(!u) return;
+    sayi++;
+    if(taraf === 'ac'){
+      /* AC dogru — OM kaydi AC degeriyle guncellenir, yazma gerekmez */
+      if(alan === 'koltuk') u.koltuk = parseInt(x.acHam, 10) || 0;
+      else if(alan === 'mtow'){
+        var t = parseInt(x.acHam, 10) || 0;
+        u.mtow = (_evAcHam && _evAcHam.mtowBirim === 'ton') ? t * 1000 : t;
+        u._mtowYaklasik = !!(_evAcHam && _evAcHam.mtowBirim === 'ton');
+      }
+      else if(alan === 'tip')  u.icao    = String(x.acHam || '').trim().toUpperCase();
+      else                     u.firmaAd = String(x.acHam || '').trim();
+    }
+    u._kr = u._kr || {};
+    u._kr[alan] = { t:taraf, ac:x.acHam, g:todayStr() };
+  });
+  try{ save(); }catch(e){}
+  evKarsilastirTazele();
+  try{ evRender(); }catch(e){}
+  if(typeof toast === 'function')
+    toast(sayi + ' uçak karara bağlandı' +
+      (taraf === 'om' ? ' — AC sayfasına yazmak için üstteki kutuyu kullan'
+                      : ' — OM kayıtları güncellendi'), 'success');
+}
+
+function evGrupListeDegis(kimlik){
+  var e = document.getElementById(kimlik);
+  if(e) e.style.display = (e.style.display === 'none') ? '' : 'none';
+}
+
 /* Durum kutusu — islem bitince kaybolmaz, ekranda kalir.
    Eskiden yalniz bir bildirim cikti ve kaybolurdu; yazilip
    yazilmadigi anlasilmiyordu.                                    */
@@ -20646,6 +20708,40 @@ function evKarsilastirHtml(r){
     }
     return h + '</div>';
   }
+  function grupSatir(alan, g){
+    var kimlik = 'evg-' + alan + '-' +
+                 String(g.om).replace(/[^A-Za-z0-9]/g, '') + '-' +
+                 String(g.ac).replace(/[^A-Za-z0-9]/g, '');
+    var h = '<div style="padding:5px 0;border-bottom:1px solid var(--border);">' +
+      '<b style="color:#16a34a;">OM ' + tkEsc(String(g.om)) + '</b>' +
+      ' <span style="color:var(--muted);">\u2192</span> ' +
+      '<b style="color:var(--danger);">AC ' + tkEsc(String(g.ac)) + '</b>' +
+      ' <span style="color:var(--text);font-weight:700;">· ' +
+      g.satirlar.length + ' uçak</span>' +
+      ' <span style="white-space:nowrap;display:inline-block;">' +
+      '<button onclick="evGrupKarar(' + evJsMetin(alan) + ',' +
+        evJsMetin(String(g.om)) + ',' + evJsMetin(String(g.ac)) +
+        ",'om')\" style=\"margin-left:6px;padding:2px 8px;border-radius:5px;" +
+        'cursor:pointer;font-size:0.72rem;font-family:inherit;' +
+        'border:1px solid #16a34a;background:transparent;color:#16a34a;">' +
+        'OM doğru (' + g.satirlar.length + ')</button>' +
+      '<button onclick="evGrupKarar(' + evJsMetin(alan) + ',' +
+        evJsMetin(String(g.om)) + ',' + evJsMetin(String(g.ac)) +
+        ",'ac')\" style=\"margin-left:4px;padding:2px 8px;border-radius:5px;" +
+        'cursor:pointer;font-size:0.72rem;font-family:inherit;' +
+        'border:1px solid #22d3ee;background:transparent;color:#22d3ee;">' +
+        'AC doğru (' + g.satirlar.length + ')</button></span>' +
+      ' <a href="#" onclick="event.preventDefault();evGrupListeDegis(' +
+        evJsMetin(kimlik) + ')" style="color:var(--muted);font-size:0.72rem;">' +
+        'tescilleri gör</a>' +
+      '<div id="' + kimlik + '" style="display:none;margin-top:4px;' +
+        'font-size:0.72rem;color:var(--muted);line-height:1.5;">' +
+        g.satirlar.map(function(x){
+          return tkEsc(tescilYaz(x.reg) || x.reg); }).join(' · ') +
+      '</div></div>';
+    return h;
+  }
+
   function blok(baslik, dizi, bos){
     var gosterilecek = _evKararliGoster ? dizi : dizi.filter(function(x){ return !x.karar; });
     var kararli = dizi.length - dizi.filter(function(x){ return !x.karar; }).length;
@@ -20665,9 +20761,24 @@ function evKarsilastirHtml(r){
         '</div></div>';
       return h + '<div style="font-size:0.8rem;color:#16a34a;">' + bos + '</div></div>';
     }
+    var alan = gosterilecek[0].alan;
+    var gruplar = evGruplar(gosterilecek);
+    /* Gruplama ancak gercekten tekrar varsa ise yarar */
+    if(gosterilecek.length >= 5 && gruplar.length < gosterilecek.length){
+      h += '<div style="margin:-2px 0 5px;font-size:0.73rem;">' +
+           '<a href="#" onclick="event.preventDefault();evGrupDegis(' +
+           evJsMetin(alan) + ')" style="color:var(--accent);">' +
+           (_evGrupAcik[alan]
+              ? '\u25be tek tek göster'
+              : '\u25b8 aynı olanları grupla (' + gruplar.length + ' grup)') +
+           '</a></div>';
+    }
+    var govde = (_evGrupAcik[alan] && gruplar.length < gosterilecek.length)
+      ? gruplar.map(function(g){ return grupSatir(alan, g); }).join('')
+      : gosterilecek.map(satir).join('');
     return h + '<div style="font-size:0.78rem;line-height:1.6;max-height:230px;' +
            'overflow:auto;border:1px solid var(--border);border-radius:7px;' +
-           'padding:7px 9px;">' + gosterilecek.map(satir).join('') + '</div></div>';
+           'padding:7px 9px;">' + govde + '</div></div>';
   }
   function duzBlok(baslik, satirlar, bos){
     var h = '<div style="margin-top:12px;"><div style="font-size:0.72rem;' +
@@ -23873,7 +23984,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.66.0';
+const APP_SURUM = '9.67.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
