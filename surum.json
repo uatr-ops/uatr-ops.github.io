@@ -1,9 +1,8 @@
 {
-  "surum": "9.68.0",
+  "surum": "9.69.0",
   "tarih": "21.12.2026",
   "degisiklikler": [
-    "Vardiyaları Çek sonucunda artık arka ucun HANGİ sayfadan okuduğu yazıyor: 'Kaynak sayfa: CALISMA PROGRAMI 2026 · Gelen aylar: 12/2026'",
-    "Roster ekranında açık olan ay gelen veride yoksa net bir uyarı çıkıyor: '1/2027 açık ama gelen veride o ay yok. Arka uç yalnız CALISMA PROGRAMI 2026 sayfasını döndürüyor.' Böylece eksiğin tabloda mı yoksa arka uçta mı olduğu tek bakışta görülüyor",
-    "Yardım metinlerindeki sabit '2026' ifadeleri kaldırıldı — yıl değiştiğinde yanıltmasın diye"
+    "Aktarma özetindeki overflight sayısı düzeltildi. Hiçbir şey değişmese bile her aktarmada '347 overflight kaydedildi' yazıyordu: sayaç, kaydın CHECKLIST'te olup olmadığına bakıyordu — permi gerektirmeyen üst uçuşun CHECKLIST kaydı hiç oluşmadığı için hepsi her seferinde 'yeni' sayılıyordu",
+    "Artık sayı tahminden değil, gerçekten yapılan işten geliyor: üst uçuş ancak CHECKLIST ya da UÇUŞLAR tarafında bir alanı fiilen değiştiyse sayılıyor. Değişen bir şey yoksa satır hiç çıkmıyor"
   ]
 }

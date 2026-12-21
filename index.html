@@ -9794,11 +9794,11 @@ function gsOnaylaVeEkle(){
   /* Ozet YALNIZ bu aktarmada degisenleri sayar. Eskiden overflight ve
      iptal kayitlarinin TAMAMI sayiliyordu; hicbir sey degismese bile
      her aktarmada "371 overflight · 324 ucus CNX" yaziyordu.       */
-  var _ozetYeni = 0, _ozetGuncel = 0, _ozetUst = 0;
+  var _ozetYeni = 0, _ozetGuncel = 0;
   seciliNormal.forEach(function(x){
+    if(x._overflight) return;            /* ust ucusu gsUygula sayar */
     var d = gsDurumBul(x).durum;
     if(d !== 'yeni' && d !== 'degisti') return;
-    if(x._overflight){ _ozetUst++; return; }
     if(d === 'yeni') _ozetYeni++; else _ozetGuncel++;
   });
   /* Elle aktarmada da manuel degisiklikler KORUNUR. Eskiden bu yol
@@ -9811,7 +9811,11 @@ function gsOnaylaVeEkle(){
   /* Overflight CHECKLIST'e YAZILMAZ, ayri listede tutulur.
      Iptal kaydi SILINMEZ, CNX olarak isaretlenir. Iki metin de
      eski davranistan kalmaydi ve yanlis anlasiliyordu.            */
-  if(_ozetUst)    _par.push(_ozetUst + ' overflight kaydedildi');
+  /* Sayi gsUygula'dan gelir: gercekten yazilan/degisen ust ucus.
+     Eskiden gsDurumBul'a sorulurdu — permi gerektirmeyen ust ucusun
+     CHECKLIST kaydi hic olusmadigi icin hepsi her seferinde "yeni"
+     sayiliyor ve degisen bir sey yokken "347 overflight" yaziyordu. */
+  if(_say.oflt)   _par.push(_say.oflt + ' overflight kaydedildi');
   /* Zaten CNX olan kayit yeniden sayilmaz — yalniz bu aktarmada
      iptale dusenler bildirilir.                                  */
   if(_say.yeniIptal) _par.push(_say.yeniIptal + ' uçuş CNX olarak işaretlendi');
@@ -10062,8 +10066,14 @@ function gsUygula(liste, sessiz){
     ofltler.forEach(o=>{
       /* CHECKLIST'e yalnizca permi gerektirenler girer (eski kural),
          UCUSLAR sekmesine hepsi girer.                              */
-      if(o._permiGerek && typeof omOverflightYaz==='function' && omOverflightYaz(o)) ofltSayi++;
-      try{ omOfltUcusYaz(o); }catch(e){ console.warn('OFLT uçuş yazılamadı:', e); }
+      /* Ust ucus iki yere yazilir: permi gerekiyorsa CHECKLIST'e,
+         her halukarda UCUSLAR listesine. Sayaca girmesi icin
+         ikisinden BIRINDE gercekten bir sey degismis olmali.      */
+      var _d1 = (o._permiGerek && typeof omOverflightYaz === 'function')
+                ? omOverflightYaz(o) : '';
+      var _d2 = '';
+      try{ _d2 = omOfltUcusYaz(o); }catch(e){ console.warn('OFLT uçuş yazılamadı:', e); }
+      if(_d1 || _d2) ofltSayi++;
     });
     liste=liste.filter(u=>!u._overflight);
   }
@@ -15410,6 +15420,12 @@ function omOfltUcusYaz(o){
     return String(u.uatr||'').replace(/\D/g,'') === uatr;
   });
   var kayit = mevcut || { id:'oflt'+uatr, _olusturma:(typeof todayStr==='function'?todayStr():'') };
+  /* Yazmadan onceki hali — sonunda gercekten bir sey degisti mi diye
+     bakilir. Eskiden "yazildi" demek yetiyordu ve hicbir sey
+     degismese bile her aktarmada butun ust ucuslar sayiliyordu.   */
+  var _once = mevcut ? JSON.stringify([kayit.ucusNo, kayit.reg, kayit.operator,
+    kayit.tarih, kayit.saat, kayit.pax, kayit.ekip, kayit._from, kayit._to,
+    kayit._iptal || false, kayit._fw || null]) : null;
 
   /* Elle girilmis kayitlarda kullanicinin yazdigi uzerine yazma:
      yalnizca FW'de dolu olan alanlar guncellenir.                */
@@ -15444,8 +15460,11 @@ function omOfltUcusYaz(o){
   if(arrIso && sta && typeof isoToDisplay === 'function')
     kayit.fwKarsi = (isoToDisplay(arrIso)||'') + ' ' + sta;
 
-  if(!mevcut) UO.push(kayit);
-  return !mevcut;
+  if(!mevcut){ UO.push(kayit); return 'yeni'; }
+  var _sonra = JSON.stringify([kayit.ucusNo, kayit.reg, kayit.operator,
+    kayit.tarih, kayit.saat, kayit.pax, kayit.ekip, kayit._from, kayit._to,
+    kayit._iptal || false, kayit._fw || null]);
+  return (_once !== _sonra) ? 'degisti' : '';
 }
 
 /* Hizmet tipi degisen ucus FW'de yaziliysa FW'yi de cevir.
@@ -21467,6 +21486,12 @@ function omOverflightYaz(o){
      geri acilir. Yalnizca elle girilen bilgi (I) kayitlari korunur —
      onlar FW'de yoktur, kullanicinin kendi kayitlaridir.             */
   if(k.status === 'I') return false;
+  /* Yazmadan onceki hali — asagida gercekten bir sey degisti mi diye
+     bakilir. Eskiden kosulsuz true donuyordu, bu yuzden hicbir sey
+     degismese bile her aktarmada butun ust ucuslar sayiliyordu.    */
+  var _yeniKayit = (k.status !== 'O');
+  var _once = JSON.stringify([k.status, k.reg, k.operator, k.ap,
+                              k.arr, k.dep, k._arrISO, k._depISO]);
   k.status   = 'O';
   k.reg      = o.reg || k.reg;
   k.operator = o.op  || k.operator;
@@ -21482,7 +21507,10 @@ function omOverflightYaz(o){
   /* Overflight uyarisi artik elle not olarak yazilmaz; PERMISSION ve
      A/C DOCS hucrelerinin karari zaten bunu soyluyor (pmKararUret).
      Eski kayitlardaki not pmKararHucresi icinde temizleniyor.         */
-  return true;
+  if(_yeniKayit) return 'yeni';
+  var _sonra = JSON.stringify([k.status, k.reg, k.operator, k.ap,
+                               k.arr, k.dep, k._arrISO, k._depISO]);
+  return (_once !== _sonra) ? 'degisti' : '';
 }
 
 /* ==================== TAKIP — KAYIT TURETME ====================
@@ -24006,7 +24034,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.68.0';
+const APP_SURUM = '9.69.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
