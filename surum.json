@@ -1,12 +1,9 @@
 {
-  "surum": "9.67.0",
+  "surum": "9.68.0",
   "tarih": "21.12.2026",
   "degisiklikler": [
-    "OM ↔ FW karşılaştırmasında gruplu karar. Her fark bloğunun başında 'aynı olanları grupla' bağlantısı var; aynı değer çiftini paylaşan uçaklar tek satırda toplanıyor: 'OM CL30 → AC CL35 · 23 uçak' gibi",
-    "Grubun yanındaki 'OM doğru (23)' ya da 'AC doğru (23)' düğmesiyle 23 uçak tek tıklamayla karara bağlanıyor",
-    "'tescilleri gör' bağlantısı grubun içindeki tescilleri açıyor — karar vermeden önce hangi uçaklar olduğu görülebiliyor",
-    "Gruplar kalabalıktan aza doğru sıralı; tekrar yoksa bağlantı hiç çıkmıyor",
-    "Grup kararı AC sayfasına hemen yazmıyor, beklemeye alıyor. Birkaç grup kararı verip hepsini üstteki kutudan 40'lık paketler hâlinde tek seferde yazabilirsin",
-    "'AC doğru' grup kararı yazma gerektirmiyor — OM kayıtları doğrudan AC değeriyle güncelleniyor"
+    "Vardiyaları Çek sonucunda artık arka ucun HANGİ sayfadan okuduğu yazıyor: 'Kaynak sayfa: CALISMA PROGRAMI 2026 · Gelen aylar: 12/2026'",
+    "Roster ekranında açık olan ay gelen veride yoksa net bir uyarı çıkıyor: '1/2027 açık ama gelen veride o ay yok. Arka uç yalnız CALISMA PROGRAMI 2026 sayfasını döndürüyor.' Böylece eksiğin tabloda mı yoksa arka uçta mı olduğu tek bakışta görülüyor",
+    "Yardım metinlerindeki sabit '2026' ifadeleri kaldırıldı — yıl değiştiğinde yanıltmasın diye"
   ]
 }

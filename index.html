@@ -1467,7 +1467,7 @@ tr.tk-vurgu > td:first-child{ animation:tkSatirYanipIlk .55s ease-in-out 3;
 <div class="card">
     <div class="card-title">📊 Google Sheets'ten Uçuş Aktar</div>
     <p style="font-size:0.8rem;color:var(--muted);margin-bottom:12px;">
-      Uçuşlar FLIGHT WATCH 2026'dan, giriş yaptığınız hesapla güvenli bağlantı üzerinden çekilir; adres girmeniz gerekmez.<br>
+      Uçuşlar FLIGHT WATCH dosyasından, giriş yaptığınız hesapla güvenli bağlantı üzerinden çekilir; adres girmeniz gerekmez.<br>
       Saat UTC+3'e çevrilir. TECH tespiti otomatik yapılır (5 saat kural).
     </p>
     <div style="display:flex;gap:8px;margin-bottom:10px;align-items:center;flex-wrap:wrap;">
@@ -1514,7 +1514,7 @@ tr.tk-vurgu > td:first-child{ animation:tkSatirYanipIlk .55s ease-in-out 3;
       <span>📋 Turkey Roster — Google Sheets'ten Vardiya Aktar</span>
     </div>
     <p style="font-size:0.8rem;color:var(--muted);margin-bottom:10px;">
-      Vardiyalar Turkey Roster tablosundan (CALISMA PROGRAMI 2026), giriş yaptığınız hesapla güvenli bağlantı üzerinden çekilir; adres girmeniz gerekmez.
+      Vardiyalar Turkey Roster tablosundan, giriş yaptığınız hesapla güvenli bağlantı üzerinden çekilir; adres girmeniz gerekmez.
     </p>
     <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
       <button class="btn btn-primary" onclick="rosterGSSyncBaslat()">📥 Vardiyaları Çek</button>
@@ -23915,7 +23915,29 @@ function rosterGSSyncBaslat(){
       const perMap={};
       liste.forEach(v=>{const p=P.find(x=>x.id===v.personelId);if(p){perMap[p.ad]=(perMap[p.ad]||0)+1;}});
       const ozet=Object.entries(perMap).map(([a,n])=>a+': '+n).join(' | ');
-      durum.innerHTML='<span style="color:var(--success)">'+liste.length+' giriş okundu — '+Object.keys(perMap).length+' personel</span><br><small style="color:var(--muted)">'+ozet+'</small>';
+      /* Arka uc TEK bir sayfa dondurur. Hangi sayfa oldugu gorunmezse
+         "2027 vardiyalari gelmedi" sorusunun cevabi bulunamiyor:
+         sayfa CALISMA PROGRAMI 2026 ise 2027 hic gelmez.           */
+      const sayfaAd=String((parsed&&parsed.sheetName)||'').trim();
+      const aylar=(window._rosterTani&&window._rosterTani.bloklar||[])
+                  .map(b=>String(b.etiket).split(' ')[0]);
+      let ek='<div style="margin-top:5px;font-size:0.74rem;color:var(--muted);">'+
+             '<strong>Kaynak sayfa:</strong> '+(sayfaAd||'(ad bildirilmedi)')+
+             ' &nbsp;·&nbsp; <strong>Gelen aylar:</strong> '+(aylar.join(', ')||'yok')+'</div>';
+      /* Roster ekraninda acik olan ay geldi mi? */
+      const istenen=(typeof CM!=='undefined'&&typeof CY!=='undefined')
+                    ? (CM+1)+'/'+CY : null;
+      if(istenen&&aylar.indexOf(istenen)<0){
+        ek+='<div style="margin-top:5px;padding:7px 10px;border-radius:7px;'+
+            'border:1px solid var(--warning);background:rgba(234,179,8,.10);'+
+            'font-size:0.76rem;"><strong>Roster ekranında '+istenen+
+            ' açık ama gelen veride o ay yok.</strong> '+
+            (sayfaAd?('Arka uç yalnız <b>'+sayfaAd+'</b> sayfasını döndürüyor. '+
+             'Başka bir yılın vardiyaları için arka uçtaki sayfa adının '+
+             'değişmesi gerekir.'):'Arka ucun hangi sayfayı döndürdüğü bildirilmedi.')+
+            '</div>';
+      }
+      durum.innerHTML='<span style="color:var(--success)">'+liste.length+' giriş okundu — '+Object.keys(perMap).length+' personel</span><br><small style="color:var(--muted)">'+ozet+'</small>'+ek;
       window._rosterGSListe=liste;
       onizleme.style.display='block';
       onizleme.innerHTML=rosterOnizlemeHTML(liste);
@@ -23984,7 +24006,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.67.0';
+const APP_SURUM = '9.68.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
