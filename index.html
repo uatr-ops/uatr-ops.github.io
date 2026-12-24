@@ -20284,6 +20284,17 @@ function evKararAl(reg, alan){
   return (u && u._kr && u._kr[alan]) ? u._kr[alan] : null;
 }
 
+/* OM tarafindaki degeri evAcFarklar'daki omHam ile AYNI bicimde verir.
+   Karar bayatlamis mi diye bakarken iki yanin ayni bicimde olmasi sart:
+   "glex" ile "GLEX" farkli gorunurse karar bos yere bayat sayilir.   */
+function evOmNorm(alan, u){
+  if(!u) return null;
+  if(alan === 'koltuk')   return parseInt(u.koltuk, 10) || 0;
+  if(alan === 'mtow')     return parseInt(u.mtow, 10) || 0;
+  if(alan === 'tip')      return String(u.icao || '').trim().toUpperCase();
+  return String(u.firmaAd || '').trim();
+}
+
 /* Bir fark icin karar: hangi taraf dogru?
      AC dogru  -> OM kaydi AC degeriyle guncellenir
      OM dogru  -> AC SAYFASI OM degeriyle DUZELTILIR
@@ -20293,7 +20304,16 @@ async function evKararVer(reg, alan, taraf, acDeger){
   var u = EVU[reg];
   if(!u) return;
   u._kr = u._kr || {};
-  u._kr[alan] = { t:taraf, ac:acDeger, g:todayStr() };
+  /* AC'ye yazilacak HAM deger — "AC dogru" dalinda u degistirilmeden
+     once alinmali.                                                */
+  var omDeger = (alan === 'koltuk') ? u.koltuk
+              : (alan === 'mtow')   ? u.mtow
+              : (alan === 'tip')    ? u.icao
+              : u.firmaAd;
+  /* Karar anindaki IKI degeri de sakla: biri sonradan degisirse
+     karar bayatlar ve satir yeniden sorulur. OM tarafi, evAcFarklar
+     icindeki omHam ile ayni bicimde saklanir ki karsilastirma tutsun. */
+  u._kr[alan] = { t:taraf, ac:acDeger, om:evOmNorm(alan, u), g:todayStr() };
 
   if(taraf === 'om'){
     /* AC sayfasina yaz — satir numarasi ham veriden alinir */
@@ -20302,10 +20322,6 @@ async function evKararVer(reg, alan, taraf, acDeger){
       if(x.reg === reg) acSat = x;
     });
     if(!acSat){ evKarsilastirTazele(); return; }
-    var omDeger = (alan === 'koltuk') ? u.koltuk
-                : (alan === 'mtow')   ? u.mtow
-                : (alan === 'tip')    ? u.icao
-                : u.firmaAd;
     u._kr[alan].durum = 'yaziliyor';
     evKarsilastirTazele();
     try{
@@ -20363,6 +20379,9 @@ async function evKararVer(reg, alan, taraf, acDeger){
     }
     else if(alan === 'tip')      u.icao = String(acDeger || '').trim().toUpperCase();
     else if(alan === 'operator') u.firmaAd = String(acDeger || '').trim();
+    /* OM artik AC degerinde — karar da bu hali tasimali ki sonradan
+       OM elle degistirilirse satir yeniden sorulsun.              */
+    u._kr[alan].om = evOmNorm(alan, u);
   }
   try{ save(); }catch(e){}
   evKarsilastirTazele();
@@ -20392,8 +20411,15 @@ function evAcFarklar(){
 
   function ekle(dizi, kayit){
     var k = evKararAl(kayit.reg, kayit.alan);
-    /* Karar varsa ve AC degeri o gunden beri DEGISMEDIYSE satir gizlenir */
-    if(k && String(k.ac) === String(kayit.acHam)){ r.kararli++; kayit.karar = k; }
+    /* Satir ancak karardan bu yana IKI TARAF DA degismediyse gizlenir.
+       Eskiden yalniz AC tarafina bakiliyordu: "AC dogru" denip OM o
+       degere cekildikten sonra kullanici OM'yi elle duzeltse bile
+       (8 iken dogrusunun 10 oldugunu ogrenip yazsa) satir gizli
+       kaliyor ve bir daha sorulmuyordu.                            */
+    var acAyni = String(k && k.ac) === String(kayit.acHam);
+    /* Eski kararlarda om alani yok — onlarda yalniz AC'ye bakilir */
+    var omAyni = !k || k.om == null || String(k.om) === String(kayit.omHam);
+    if(k && acAyni && omAyni){ r.kararli++; kayit.karar = k; }
     dizi.push(kayit);
   }
 
@@ -20476,6 +20502,7 @@ function evBekleyenOmKararlari(){
          satir zaten karar verilmemis gibi listede gorunur, oradan
          yeniden karara baglanmali. Korü korüne yazilmaz.           */
       if(k.ac != null && String(k.ac) !== String(acD)) return;
+      if(k.om != null && String(k.om) !== String(omD)) return;
       bekleyen.push({ reg:reg, alan:alan, satir:ac.satir, om:omD, ac:acD });
     });
   });
@@ -20528,7 +20555,7 @@ function evGrupKarar(alan, omGos, acGos, taraf){
       else                     u.firmaAd = String(x.acHam || '').trim();
     }
     u._kr = u._kr || {};
-    u._kr[alan] = { t:taraf, ac:x.acHam, g:todayStr() };
+    u._kr[alan] = { t:taraf, ac:x.acHam, om:evOmNorm(alan, u), g:todayStr() };
   });
   try{ save(); }catch(e){}
   evKarsilastirTazele();
@@ -24034,7 +24061,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.69.0';
+const APP_SURUM = '9.70.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;

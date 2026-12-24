@@ -1,8 +1,10 @@
 {
-  "surum": "9.69.0",
-  "tarih": "21.12.2026",
+  "surum": "9.70.0",
+  "tarih": "24.12.2026",
   "degisiklikler": [
-    "Aktarma özetindeki overflight sayısı düzeltildi. Hiçbir şey değişmese bile her aktarmada '347 overflight kaydedildi' yazıyordu: sayaç, kaydın CHECKLIST'te olup olmadığına bakıyordu — permi gerektirmeyen üst uçuşun CHECKLIST kaydı hiç oluşmadığı için hepsi her seferinde 'yeni' sayılıyordu",
-    "Artık sayı tahminden değil, gerçekten yapılan işten geliyor: üst uçuş ancak CHECKLIST ya da UÇUŞLAR tarafında bir alanı fiilen değiştiyse sayılıyor. Değişen bir şey yoksa satır hiç çıkmıyor"
+    "Karar verilmiş bir satır, OM tarafındaki değer sonradan elle değiştirilirse YENİDEN soruluyor. Önceden karar yalnız AC değerine bağlıydı: 'AC doğru' deyip OM o değere çekildikten sonra kullanıcı OM'yi düzeltse bile satır gizli kalıyor ve bir daha sorulmuyordu",
+    "Karar artık iki tarafın da o andaki değerini saklıyor; hangisi değişirse değişsin karar bayat sayılıyor ve satır listeye geri geliyor",
+    "Bekleyen yazma listesi de aynı kuralı uyguluyor: karardan sonra OM değişmişse o satır körü körüne AC sayfasına yazılmıyor, önce yeniden karara bağlanması bekleniyor",
+    "Eski kararlar (OM değeri saklanmadan verilmiş olanlar) eskisi gibi çalışmaya devam ediyor"
   ]
 }
