@@ -1565,9 +1565,12 @@ tr.tk-vurgu > td:first-child{ animation:tkSatirYanipIlk .55s ease-in-out 3;
         <button class="btn btn-outline" onclick="evUcusKarsilastirAc()"
                 title="Uçuş kayıtlarındaki operatör ve yolcu bilgisini uçak listesiyle karşılaştırır">🛫 Uçuşlarla karşılaştır</button>
         <button class="btn btn-outline" onclick="evYeniKayit()">➕ Elle ekle</button>
+        <button class="btn btn-outline" id="ev-filtre-dugme" onclick="evFiltreAcKapa()">⚙️ Filtre</button>
         <button class="btn btn-outline" id="ev-liste-dugme" onclick="evListeAcKapa()">▼ Listeyi gizle</button>
       </div>
     </div>
+    <div id="ev-filtre" style="display:none;margin-bottom:12px;padding:12px 14px;
+         border:1px solid var(--border);border-radius:9px;background:var(--surface2);"></div>
     <div id="ev-liste">
       <div id="ev-uyari" style="margin-bottom:10px;"></div>
       <div id="ev-ozet" style="margin-bottom:10px;"></div>
@@ -20171,6 +20174,9 @@ function evSekme(ad){
     if(b) b.classList.toggle('active', x === ad);
   });
   _evSira = { alan: (ad === 'ucak' ? 'reg' : 'kod'), yon:1 };
+  /* Sekmenin alanlari farkli: panel yeniden cizilir, tarih alani
+     secimi de o sekmenin alanlarina gore suzulur.                */
+  try{ evFiltreCiz(); }catch(e){}
   evRender();
 }
 
@@ -20178,6 +20184,240 @@ function evSirala(alan){
   if(_evSira.alan === alan) _evSira.yon = -_evSira.yon;
   else _evSira = { alan:alan, yon:1 };
   evRender();
+}
+
+/* ==================== VERI SEKMESI FILTRESI ====================
+   Iki sekmenin ayri durumu var: ucak filtresi firma listesine,
+   firma filtresi ucak listesine uygulanmaz.                       */
+var _evFiltre = {
+  acik: false,
+  ucak:  { mtowMin:'', mtowMax:'', kolMin:'', kolMax:'',
+           tarihKip:'', gun:'', bas:'', son:'' },
+  firma: { tarihKip:'', gun:'', bas:'', son:'' }
+};
+
+/* Hangi tarih alanlari var — sekmeye gore */
+function evTarihAlanlari(){
+  return (_evSekme === 'firma')
+    ? [ {a:'lisans',  ad:'İşl. ruhsatı'},   {a:'otorite', ad:'Yetki belgesi'},
+        {a:'anlasma', ad:'Anlaşma'},        {a:'sigorta', ad:'Mali mes. sigorta'} ]
+    : [ {a:'aw',      ad:'Uçuşa elverişlilik'}, {a:'sigorta3', ad:'3. şahıs sigorta'} ];
+}
+
+function evFiltreDurum(){
+  return (_evSekme === 'firma') ? _evFiltre.firma : _evFiltre.ucak;
+}
+
+/* Kac filtre etkin? Rozet ve "temizle" dugmesi icin */
+function evFiltreSayisi(){
+  var f = evFiltreDurum(), n = 0;
+  if(_evSekme !== 'firma'){
+    if(f.mtowMin !== '' || f.mtowMax !== '') n++;
+    if(f.kolMin  !== '' || f.kolMax  !== '') n++;
+    if(msDegerler('ev-f-tip').length) n++;
+  } else {
+    if(msDegerler('ev-f-uyruk').length) n++;
+  }
+  if(msDegerler('ev-f-alan').length) n++;
+  if(f.tarihKip === 'gun' && f.gun !== '') n++;
+  if(f.tarihKip === 'aralik' && (f.bas || f.son)) n++;
+  return n;
+}
+
+function evFiltreAcKapa(){
+  _evFiltre.acik = !_evFiltre.acik;
+  evFiltreCiz();
+}
+
+function evFiltreTemizle(){
+  var f = evFiltreDurum();
+  Object.keys(f).forEach(function(k){ f[k] = ''; });
+  ['ev-f-tip','ev-f-uyruk','ev-f-alan'].forEach(function(id){
+    if(_msDurum[id]) _msDurum[id].secili = {};
+  });
+  evFiltreCiz();
+  evRender();
+}
+
+function evFiltreGir(alan, deger){
+  evFiltreDurum()[alan] = deger;
+  evRender();
+  evFiltreRozet();
+}
+
+/* Kalan gun dugmeleri: 7 / 15 / 30 / 60. Ayni dugmeye basmak kaldirir. */
+function evFiltreGun(n){
+  var f = evFiltreDurum();
+  if(f.tarihKip === 'gun' && String(f.gun) === String(n)){ f.tarihKip = ''; f.gun = ''; }
+  else { f.tarihKip = 'gun'; f.gun = n; f.bas = ''; f.son = ''; }
+  evFiltreCiz();
+  evRender();
+}
+
+function evFiltreAralik(hangi, deger){
+  var f = evFiltreDurum();
+  f[hangi] = deger;
+  if(f.bas || f.son) f.tarihKip = 'aralik';
+  else if(f.tarihKip === 'aralik') f.tarihKip = '';
+  if(f.tarihKip === 'aralik') f.gun = '';
+  evRender();
+  evFiltreRozet();
+}
+
+function evFiltreRozet(){
+  var d = document.getElementById('ev-filtre-dugme');
+  if(!d) return;
+  var n = evFiltreSayisi();
+  d.textContent = n ? ('⚙️ Filtre (' + n + ')') : '⚙️ Filtre';
+  d.style.borderColor = n ? 'var(--accent)' : '';
+  d.style.color       = n ? 'var(--accent)' : '';
+}
+
+/* Panelin kendisi. Sekmeye gore farkli alanlar cizilir.          */
+function evFiltreCiz(){
+  var kap = document.getElementById('ev-filtre');
+  if(!kap) return;
+  kap.style.display = _evFiltre.acik ? 'block' : 'none';
+  evFiltreRozet();
+  if(!_evFiltre.acik) return;
+
+  var f = evFiltreDurum(), firmaMi = (_evSekme === 'firma');
+  var kutu = 'padding:6px 8px;border-radius:6px;border:1px solid var(--border);' +
+             'background:var(--surface);color:var(--text);font-size:0.8rem;';
+  var etiket = 'font-size:0.7rem;color:var(--muted);text-transform:uppercase;' +
+               'letter-spacing:.4px;display:block;margin-bottom:4px;';
+  var grup = 'display:flex;flex-direction:column;min-width:0;';
+
+  function sayiCifti(ad, birim, altA, altB, deg1, deg2){
+    return '<div style="' + grup + '"><span style="' + etiket + '">' + ad +
+      (birim ? ' <span style="text-transform:none;">(' + birim + ')</span>' : '') +
+      '</span><div style="display:flex;gap:5px;align-items:center;">' +
+      '<input type="number" inputmode="numeric" placeholder="en az" value="' + deg1 + '"' +
+      ' oninput="evFiltreGir(\'' + altA + '\', this.value)" style="' + kutu + 'width:88px;">' +
+      '<span style="color:var(--muted);font-size:0.8rem;">–</span>' +
+      '<input type="number" inputmode="numeric" placeholder="en çok" value="' + deg2 + '"' +
+      ' oninput="evFiltreGir(\'' + altB + '\', this.value)" style="' + kutu + 'width:88px;">' +
+      '</div></div>';
+  }
+
+  var h = '<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start;">';
+
+  if(!firmaMi){
+    h += sayiCifti('MTOW', 'kg', 'mtowMin', 'mtowMax', f.mtowMin, f.mtowMax);
+    h += sayiCifti('Koltuk', '', 'kolMin', 'kolMax', f.kolMin, f.kolMax);
+    h += '<div style="' + grup + 'width:190px;"><span style="' + etiket +
+         '">Uçak tipi</span><div id="ev-f-tip"></div></div>';
+  } else {
+    h += '<div style="' + grup + 'width:190px;"><span style="' + etiket +
+         '">Uyruk</span><div id="ev-f-uyruk"></div></div>';
+  }
+
+  h += '<div style="' + grup + 'width:210px;"><span style="' + etiket +
+       '">Tarih alanı</span><div id="ev-f-alan"></div></div>';
+
+  /* Kalan gun — bitise N gun kalanlar (suresi dolmuslar da dahil) */
+  h += '<div style="' + grup + '"><span style="' + etiket + '">Bitişe kalan</span>' +
+       '<div style="display:flex;gap:4px;">';
+  [7, 15, 30, 60].forEach(function(n){
+    var etkin = (f.tarihKip === 'gun' && String(f.gun) === String(n));
+    h += '<button type="button" onclick="evFiltreGun(' + n + ')" style="' + kutu +
+         'cursor:pointer;font-family:inherit;min-width:42px;' +
+         (etkin ? 'border-color:var(--accent);color:var(--accent);font-weight:700;' : '') +
+         '">' + n + 'g</button>';
+  });
+  h += '</div></div>';
+
+  /* Tarih araligi */
+  h += '<div style="' + grup + '"><span style="' + etiket + '">Tarih aralığı</span>' +
+       '<div style="display:flex;gap:5px;align-items:center;">' +
+       '<input type="date" value="' + (f.bas || '') + '"' +
+       ' onchange="evFiltreAralik(\'bas\', this.value)" style="' + kutu + '">' +
+       '<span style="color:var(--muted);font-size:0.8rem;">–</span>' +
+       '<input type="date" value="' + (f.son || '') + '"' +
+       ' onchange="evFiltreAralik(\'son\', this.value)" style="' + kutu + '">' +
+       '</div></div>';
+
+  h += '<div style="' + grup + 'justify-content:flex-end;"><span style="' + etiket +
+       '">&nbsp;</span><button type="button" onclick="evFiltreTemizle()" style="' + kutu +
+       'cursor:pointer;font-family:inherit;color:var(--muted);">Temizle</button></div>';
+  h += '</div>';
+
+  h += '<div style="margin-top:8px;font-size:0.72rem;color:var(--muted);">' +
+       'Tarih alanı seçilmezse koşul <b>bütün tarih alanlarına</b> uygulanır — ' +
+       'biri bile tutarsa kayıt listede kalır. “Bitişe kalan” süresi dolmuşları da ' +
+       'kapsar. Tek bir değeri bulmak için en az ve en çok kutularına aynı sayıyı yaz.' +
+       '</div>';
+
+  kap.innerHTML = h;
+
+  /* Coklu secimler — secenekler mevcut veriden turetilir */
+  if(!firmaMi){
+    var tipler = {};
+    Object.keys(EVU).forEach(function(r){
+      var t = String(EVU[r].icao || '').trim().toUpperCase();
+      if(t) tipler[t] = (tipler[t] || 0) + 1;
+    });
+    msKur('ev-f-tip', 'Tüm tipler',
+      Object.keys(tipler).sort().map(function(t){
+        return { d:t, ad:t + ' (' + tipler[t] + ')' }; }),
+      function(){ evRender(); evFiltreRozet(); });
+  } else {
+    var uyruklar = {};
+    Object.keys(EVF).forEach(function(k){
+      var u = String(EVF[k].uyruk || '').trim();
+      if(u) uyruklar[u] = (uyruklar[u] || 0) + 1;
+    });
+    msKur('ev-f-uyruk', 'Tüm uyruklar',
+      Object.keys(uyruklar).sort(function(a, b){ return a.localeCompare(b, 'tr'); })
+        .map(function(u){ return { d:u, ad:u + ' (' + uyruklar[u] + ')' }; }),
+      function(){ evRender(); evFiltreRozet(); });
+  }
+
+  msKur('ev-f-alan', 'Tüm tarih alanları',
+    evTarihAlanlari().map(function(x){ return { d:x.a, ad:x.ad }; }),
+    function(){ evRender(); evFiltreRozet(); });
+}
+
+/* Kayit filtreden geciyor mu? */
+function evFiltreGecer(k){
+  var f = evFiltreDurum();
+
+  if(_evSekme !== 'firma'){
+    var mt = parseInt(k.mtow, 10) || 0;
+    if(f.mtowMin !== '' && (!mt || mt < parseInt(f.mtowMin, 10))) return false;
+    if(f.mtowMax !== '' && (!mt || mt > parseInt(f.mtowMax, 10))) return false;
+
+    var ko = parseInt(k.koltuk, 10) || 0;
+    if(f.kolMin !== '' && (!ko || ko < parseInt(f.kolMin, 10))) return false;
+    if(f.kolMax !== '' && (!ko || ko > parseInt(f.kolMax, 10))) return false;
+
+    if(!suzgecUyar('ev-f-tip', String(k.icao || '').trim().toUpperCase())) return false;
+  } else {
+    if(!suzgecUyar('ev-f-uyruk', String(k.uyruk || '').trim())) return false;
+  }
+
+  /* Tarih kosulu — secili alanlardan BIRI tutarsa yeter */
+  if(f.tarihKip){
+    var secili = msDegerler('ev-f-alan');
+    var alanlar = evTarihAlanlari().map(function(x){ return x.a; });
+    if(secili.length) alanlar = alanlar.filter(function(a){ return secili.indexOf(a) >= 0; });
+    var tutan = false;
+    for(var i = 0; i < alanlar.length; i++){
+      var ts = k[alanlar[i]];
+      if(!ts) continue;
+      if(f.tarihKip === 'gun'){
+        var kalan = evKalanGun(ts);
+        if(kalan !== null && kalan <= parseInt(f.gun, 10)){ tutan = true; break; }
+      } else {
+        var g = String(ts).slice(0, 10);
+        if(f.bas && g < f.bas) continue;
+        if(f.son && g > f.son) continue;
+        tutan = true; break;
+      }
+    }
+    if(!tutan) return false;
+  }
+  return true;
 }
 
 function evKayitlar(){
@@ -21107,6 +21347,7 @@ function evRender(){
     if(suz === 'dolmus'   && d !== 'dolmus') return false;
     if(suz === 'yaklasan' && d !== 'sari' && d !== 'turuncu') return false;
     if(suz === 'sorunlu'  && ['dolmus','sari','turuncu'].indexOf(d) < 0) return false;
+    if(!evFiltreGecer(k)) return false;
     return true;
   });
 
@@ -21120,6 +21361,7 @@ function evRender(){
   if(bos) bos.style.display = liste.length ? 'none' : 'block';
 
   try{ evOzetCiz(liste, ara); }catch(e){}
+  try{ evFiltreRozet(); }catch(e){}
 
   tbody.innerHTML = liste.map(function(k){
     var hucre = sutunlar.map(function(s){
@@ -24061,7 +24303,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.70.0';
+const APP_SURUM = '9.71.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
