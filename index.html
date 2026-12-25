@@ -3319,10 +3319,13 @@ function havalimanıGuncelle(){
   h.sehir=document.getElementById('he-sehir').value.trim();
   save();closeModal('havalimanı-edit-modal');renderAirportGrid();refreshSelects();toast('Güncellendi','success');
 }
-function havalimanıSilOnay(){
+async function havalimanıSilOnay(){
   const id=document.getElementById('he-id').value;
   const h=H.find(x=>x.id===id);
-  if(!confirm(`${h.icao} silinsin mi?`))return;
+  if(!await omOnay({ baslik:'Havalimanı silinsin mi?', tehlike:true,
+      metin:'<b>' + h.icao + '</b>' + (h.ad ? ' — ' + h.ad : '') + ' listeden kalkacak.',
+      ayrinti:'Bu havalimanına bağlı uçuş kayıtları silinmez.',
+      evet:'Sil', hayir:'Vazgeç' })) return;
   H=H.filter(x=>x.id!==id);
   save();closeModal('havalimanı-edit-modal');renderAirportGrid();refreshSelects();toast('Silindi','warning');
 }
@@ -3404,9 +3407,12 @@ function vardiyaTanimGuncelle(){
   if(!validTime(vt.bas)||!validTime(vt.bit)){toast('Saat formatı SS:DD olmalı','danger');return;}
   save();closeModal('vt-edit-modal');renderVardiyaTanimList();refreshVardiyaSelects();toast('Güncellendi','success');
 }
-function vardiyaTanimSil(){
+async function vardiyaTanimSil(){
   const id=document.getElementById('vte-id').value;
-  if(!confirm('Bu vardiya tanımı silinsin mi?'))return;
+  if(!await omOnay({ baslik:'Vardiya tanımı silinsin mi?', tehlike:true,
+      metin:'Bu vardiya tanımı listeden kalkacak.',
+      ayrinti:'Daha önce bu vardiyayla girilmiş roster kayıtları değişmez.',
+      evet:'Sil', hayir:'Vazgeç' })) return;
   VT=VT.filter(x=>x.id!==id);
   save();closeModal('vt-edit-modal');renderVardiyaTanimList();refreshVardiyaSelects();toast('Silindi','warning');
 }
@@ -3639,9 +3645,12 @@ function personelGuncelle(){
   p.istifaTarih=p.pasif?getDateVal('pe-istifa-tarih'):'';
   save();closeModal('personel-edit-modal');renderPersonelTable();refreshSelects();renderRoster();toast('Güncellendi','success');
 }
-function personelSil(id){
+async function personelSil(id){
   const p=P.find(x=>x.id===id);
-  if(!confirm(`${p.ad} ${p.soyad} silinsin mi?`))return;
+  if(!await omOnay({ baslik:'Personel silinsin mi?', tehlike:true,
+      metin:'<b>' + p.ad + ' ' + p.soyad + '</b> personel listesinden kalkacak.',
+      ayrinti:'Bu kişiye atanmış uçuşlar atamasız kalır.',
+      evet:'Sil', hayir:'Vazgeç' })) return;
   P=P.filter(x=>x.id!==id);
   V=V.filter(x=>x.personelId!==id);
   KARTLAR=KARTLAR.filter(x=>x.personelId!==id);
@@ -3968,7 +3977,7 @@ function renderPersonelTable(){
 // ============================================================
 // AUTO OFF
 // ============================================================
-function autoOFF(){
+async function autoOFF(){
   const dim=new Date(CY,CM+1,0).getDate();
   const ayAdi=`${String(CM+1).padStart(2,'0')}.${CY}`;
   // Önce kaç kayıt eklenecek, say — kullanıcı onaylamadan hiçbir şey yazma
@@ -3983,9 +3992,11 @@ function autoOFF(){
   }
   if(!eklenecek.length){ toast(ayAdi+' ayında boş gün kalmamış, eklenecek OFF yok','info'); return; }
   const kisiSay=new Set(eklenecek.map(x=>x.personelId)).size;
-  if(!confirm(ayAdi+' ayında boş kalan TÜM günlere OFF yazılacak.\n\n'+
-              eklenecek.length+' kayıt, '+kisiSay+' personel.\n\n'+
-              'Devam edilsin mi?')) return;
+  if(!await omOnay({ baslik:'Boş günlere OFF yazılsın mı?',
+      metin:'<b>' + ayAdi + '</b> ayında boş kalan bütün günlere OFF yazılacak.',
+      ayrinti:'<b>' + eklenecek.length + '</b> kayıt · <b>' + kisiSay + '</b> personel. ' +
+              'Geri almak için ↩ Geri kullanılabilir.',
+      evet:'Yaz', hayir:'Vazgeç' })) return;
   pushUndo();
   eklenecek.forEach(x=>V.push(x));
   save();renderAll();toast(`${eklenecek.length} OFF eklendi — geri almak için ↩ Geri`,'success',6000);
@@ -6382,7 +6393,7 @@ function ucakGuncellePfx(pfx, forceUpdate=false){
   return true;
 }
 // Tek butonla her iki bacağı güncelle
-function ucakGuncelleHepsi(){
+async function ucakGuncelleHepsi(){
   const leg2Panel=document.getElementById('ue-leg2-panel');
   const leg2Gorünür=leg2Panel.style.display!=='none';
   const leg2DisableCb=document.getElementById('ue-leg2-disable-cb');
@@ -6497,7 +6508,10 @@ function ucakGuncelleHepsi(){
 
   // ── DURUM C: "Tek Bacak" checkbox işaretli → 2. bacağı sil ──
   if(leg2Gorünür && leg2Disable && u2){
-    if(!confirm(`"${u2.ucusNo}" 2. bacak silinecek. Emin misiniz?`)){
+    if(!await omOnay({ baslik:'2. bacak silinsin mi?', tehlike:true,
+        metin:'<b>' + (u2.ucusNo || '') + '</b> ikinci bacağı silinecek.',
+        ayrinti:'“Tek bacak” işaretini kaldırırsanız bacak geri gelmez, yeniden girilmesi gerekir.',
+        evet:'Sil', hayir:'Vazgeç' })){
       leg2DisableCb.checked=false;
       ueLeg2DisableToggle();
       return;
@@ -6641,21 +6655,26 @@ function ucakGuncelleHepsi(){
 // Geriye dönük uyumluluk
 function ucakGuncelle(){ ucakGuncelleHepsi(); }
 function ucakGuncelle2(){ ucakGuncelleHepsi(); }
-function ucakSilOnay(){
+async function ucakSilOnay(){
   const id1=document.getElementById('ue-id').value;
   const id2=document.getElementById('ue2-id').value;
   const leg2Var=document.getElementById('ue-leg2-panel').style.display!=='none'&&id2;
   const leg2Disable=document.getElementById('ue-leg2-disable-cb')?.checked;
   // id2 boşsa (yeni eklenen henüz kaydedilmemiş 2. bacak) sadece 1. bacağı sil
   const msg=leg2Var&&!leg2Disable?'Her iki bacak da silinecek. Emin misiniz?':'Bu uçuş kaydı silinsin mi?';
-  if(!confirm(msg))return;
+  if(!await omOnay({ baslik:'Uçuş silinsin mi?', tehlike:true,
+      metin:String(msg).replace(/\n/g, '<br>'),
+      evet:'Sil', hayir:'Vazgeç' })) return;
   const silinecekler=new Set([id1,(leg2Var&&!leg2Disable)?id2:null].filter(Boolean));
   U=U.filter(u=>!silinecekler.has(u.id));
   save();closeModal('ucak-edit-modal');renderAll();toast('Silindi','warning');
 }
-function ucakDirektSil(id){
+async function ucakDirektSil(id){
   const u=U.find(x=>x.id===id);if(!u)return;
-  if(!confirm(`${ucGosterAd(u)} silinsin mi?`))return;
+  if(!await omOnay({ baslik:'Uçuş silinsin mi?', tehlike:true,
+      metin:'<b>' + ucGosterAd(u) + '</b> kaydı silinecek.',
+      ayrinti:'Bu işlem geri alınamaz.',
+      evet:'Sil', hayir:'Vazgeç' })) return;
   U=U.filter(x=>x.id!==id);
   save();renderAll();toast('Uçuş silindi','warning');
 }
@@ -7425,9 +7444,12 @@ function disaAktar(){
   a.download=`ops_v6_${new Date().toISOString().slice(0,10)}.json`;
   a.click();toast('Veriler indirildi!','success');
 }
-function iceAktar(input){
+async function iceAktar(input){
   if(!input.files[0])return;
-  if(!confirm('Mevcut tüm veriler silinecek. Emin misin?')){input.value='';return;}
+  if(!await omOnay({ baslik:'Yedekten geri yükle', tehlike:true,
+      metin:'Şu anki <b>bütün veriler</b> silinecek ve yedekteki hâliyle değişecek.',
+      ayrinti:'Uçuşlar, roster, checklist ve ayarlar dahil. Bu işlem geri alınamaz.',
+      evet:'Geri yükle', hayir:'Vazgeç' })){ input.value=''; return; }
   const reader=new FileReader();
   reader.onload=e=>{
     try{
@@ -7490,10 +7512,16 @@ function iceAktarUygula(manuelKoru){
   }
   save();renderAll();toast(`Veriler yüklendi!${manuelKoru?' (Manuel değişiklikler korundu)':''}`,'success');
 }
-function tumVerileriSil(){
+async function tumVerileriSil(){
   if(!_yoneticiMi){ toast('Toplu veri silme yetkisi yalnızca yöneticidedir.','danger'); return; }
-  if(!confirm('TÜM veriler silinecek!'))return;
-  if(!confirm('Son kez: eminmisin?'))return;
+  if(!await omOnay({ baslik:'Bütün veriler silinsin mi?', tehlike:true,
+      metin:'Uçuşlar, roster, checklist, personel ve ayarların <b>tamamı</b> silinecek.',
+      ayrinti:'Bu işlem geri alınamaz. Devam etmeden önce yedek aldığınızdan emin olun.',
+      evet:'Devam et', hayir:'Vazgeç' })) return;
+  if(!await omOnay({ baslik:'Son onay', tehlike:true,
+      metin:'Gerçekten bütün verileri silmek istiyor musun?',
+      ayrinti:'Bundan sonra geri dönüş yok.',
+      evet:'Evet, hepsini sil', hayir:'Vazgeç' })) return;
   P=[];V=[];U=[];H=[];VT=[];KARTLAR=[];
   save();initDefaultVT();renderAll();toast('Tüm veriler silindi','warning');
 }
@@ -8915,8 +8943,10 @@ function kartKaydet(){
   } else toast('Kart kaydedildi','success');
 }
 
-function kartSil(kid){
-  if(!confirm('Bu kart kaydı silinsin mi?'))return;
+async function kartSil(kid){
+  if(!await omOnay({ baslik:'Kart kaydı silinsin mi?', tehlike:true,
+      metin:'Bu apron kart kaydı silinecek.',
+      evet:'Sil', hayir:'Vazgeç' })) return;
   KARTLAR=KARTLAR.filter(x=>x.id!==kid);
   saveKartlar();
   renderKartTakip();
@@ -13196,28 +13226,37 @@ function trSaatBul(metin){
   return '';
 }
 
-/* ---- Tek bir transfer kaydinin hucre metni ---- */
+/* ---- Tek bir transfer kaydinin hucre metni ----
+   BIR kayit, IKI bacakli olabilir (CIFT YON: gelis + kalkis). Eskiden
+   her bacak kendi basina "EKIP – LYTROS – CIFT YON – ..." diye
+   yaziliyor, hucreye bakan kisi IKI AYRI transfer talebi var saniyordu.
+   Artik "KIM – FIRMA – TIP" bir kere basa yazilir, bacaklar arkasina
+   " | " ile eklenir:
+     EKIP – LYTROS – CIFT YON – ARR ARAC DETAYI: 42 SD 417 … | KALKIŞ PICK UP SOR
+   Gercekten iki AYRI talep varsa onlari trOzet numaralandirir.        */
 function trKayitMetni(tr, ikiBolum){
   var f = tr.firma || '';
   var n = String(tr.not||'').trim();
   var KIM = trKimAd(tr.kim);
-  /* EKIP ve PAX bolumleri birlikte acikken her satir hangi bolume ait
-     oldugunu yazar; tek bolum acikken yazmaz, hucre uzamasin.       */
   /* EKIP mi PAX mi HER ZAMAN yazilir. Eskiden yalniz iki bolum birden
-     acikken yaziliyordu; tek bolum acikken hucreye bakan kisi transferin
-     kim icin oldugunu goremiyordu.                                     */
-  var ON = KIM + ' – ';
+     acikken yaziliyordu (ikiBolum parametresi); tek bolum acikken
+     hucreye bakan kisi transferin kim icin oldugunu goremiyordu.
+     Parametre, eski cagri yerleri bozulmasin diye duruyor.           */
   /* Not (otel adi, ozel aciklama) SONA eklenir — eskiden basa geliyor ve
      "ROX HOTEL – TRAVIS – TALEP MAILI ATILDI" gibi, once otel sonra firma
      okunuyordu. Alisilmis dizilim: KIM – FIRMA – ASAMA – NOT.          */
   var SON = n ? ' – ' + n : '';
-  var p = [];
+  var tt0   = TR_TIP.find(function(x){ return x.kod === tr.tip; });
+  var tipAd = tt0 ? tt0.uzun : 'ÇİFT YÖN';
+  /* Kaydin basi — KIM – FIRMA – TIP. Kayit basina BIR KERE yazilir ve
+     hangi talebin hangisi oldugunu tek bakista soyler.               */
+  var BAS = KIM + (f ? ' – ' + f : '') + ' – ' + tipAd;
 
   if(tr.tip === 'ek'){
-    if(!tr.asama) return ON + (f ? f + 'TAN AYARLA' : 'EK TRANSFER') + SON;
-    if(tr.asama === 'talep')    return ON + f + ' – TALEP MAILI ATILDI' + SON;
-    if(tr.asama === 'konfirme') return ON + f + ' – KONFIRME' + SON;
-    return ON + f + ' – ' + (String(tr.aracNot||'').trim() || 'ARAC DETAYI GELDI') + SON;
+    if(!tr.asama) return KIM + ' – ' + tipAd + (f ? ' – ' + f + 'TAN AYARLA' : '') + SON;
+    if(tr.asama === 'talep')    return BAS + ' – TALEP MAILI ATILDI' + SON;
+    if(tr.asama === 'konfirme') return BAS + ' – KONFIRME' + SON;
+    return BAS + ' – ' + (String(tr.aracNot||'').trim() || 'ARAC DETAYI GELDI') + SON;
   }
 
   /* --- Ana transfer (GELIS / ARR bacagi) ---
@@ -13227,46 +13266,44 @@ function trKayitMetni(tr, ikiBolum){
   var ciftYonlu = trKalkisVar(tr.tip);
   var ARR = ciftYonlu ? 'ARR ' : '';
   var DEP = ciftYonlu ? 'DEP ' : '';
+  /* bacak[] — BAS bilgisini (KIM/FIRMA/TIP) TEKRARLAMAZ.
+     Not (otel adi vb.) gelis bacaginin sonuna gelir: dizilim
+     KIM – FIRMA – TIP – ASAMA – NOT olarak korunur.            */
+  var bacak = [];
   if(!tr.asama){
-    /* Not SONA — yukaridaki dizilim kuralinin disinda kalmisti:
-       "ROX HOTEL – EKIP TRANSFER AYARLANACAK – TRAVIS" cikiyordu.  */
-    p.push(KIM + ' TRANSFER AYARLANACAK' + (f ? ' – ' + f : '') + SON);
+    bacak.push('TRANSFER AYARLANACAK' + SON);
   } else if(tr.asama === 'talep'){
-    p.push(ON + f + ' - ' + ARR + 'TALEP MAILI ATILDI' + SON);
+    bacak.push(ARR + 'TALEP MAILI ATILDI' + SON);
   } else if(tr.asama === 'konfirme'){
-    p.push(ON + f + ' – ' + ARR + 'KONFIRME' + SON);
+    bacak.push(ARR + 'KONFIRME' + SON);
   } else {
     var aracM = String(tr.aracNot||'').trim();
-    p.push(ON + f + ' – ' +
-           (aracM ? ARR + 'ARAC DETAYI: ' + aracM : ARR + 'ARAC DETAYI GELDI') +
-           (trBildirimVar(tr.tip) && tr.bildirildi ? ' – EKIBE/OPERATORE BILDIRILDI' : '') + SON);
+    bacak.push((aracM ? ARR + 'ARAC DETAYI: ' + aracM : ARR + 'ARAC DETAYI GELDI') +
+               (trBildirimVar(tr.tip) && tr.bildirildi ? ' – EKIBE/OPERATORE BILDIRILDI' : '') + SON);
   }
 
-  /* --- PICK UP / KALKIS ISLEMLERI --- */
+  /* --- PICK UP / KALKIS ISLEMLERI — ayni kaydin ikinci bacagi --- */
   if(trPickupVar(tr.tip)){
     var kk = tr.kalkis || {};
-    var tt = TR_TIP.find(function(x){ return x.kod === tr.tip; });
-    var tipAd = tt ? tt.uzun : 'ÇİFT YÖN';
     /* TEK YON'de "KALKIŞ" ibaresi yazilmaz — kalkis bacagi yoktur */
     var PU = ciftYonlu ? 'KALKIŞ PICK UP' : 'PICK UP';
     if(kk.detayDurum){
       var saat0 = trSaatBul(kk.pickupNot);
-      var g = ON + f + ' – ' + DEP + 'PICK UP ' + (saat0 ? saat0 + 'LT' : '') + ' – ' +
+      var g = DEP + 'PICK UP ' + (saat0 ? saat0 + 'LT' : '') + ' – ' +
               (String(kk.detayNot||'').trim() || DEP + 'ARAC SOFOR DETAYI');
       if(kk.detayDurum === 'bildirildi') g += ' – MÜŞTERİYE BİLDİRİLDİ';
-      p.push(g);
+      bacak.push(g);
     } else if(kk.pickupDurum){
       var saat = trSaatBul(kk.pickupNot);
       var bildirildi = (kk.pickupDurum === 'bildirildi');
-      p.push(ON + f + ' – ' + (bildirildi ? '' : tipAd + ' - ') +
-             PU + ' ' + (saat ? saat + 'LT ' : '') + f + "'E " +
-             (bildirildi ? 'BILDIRILDI' : 'BILDIR'));
+      bacak.push(PU + ' ' + (saat ? saat + 'LT ' : '') + f + "'E " +
+                 (bildirildi ? 'BILDIRILDI' : 'BILDIR'));
     } else if(kk.sor && ciftYonlu){
-      p.push(ON + f + ' – ' + tipAd + ' - KALKIŞ PICK UP SOR' +
-             (String(kk.sorNot||'').trim() ? ' – ' + String(kk.sorNot).trim() : ''));
+      bacak.push('KALKIŞ PICK UP SOR' +
+                 (String(kk.sorNot||'').trim() ? ' – ' + String(kk.sorNot).trim() : ''));
     }
   }
-  return p.join(' | ');
+  return BAS + ' – ' + bacak.join(' | ');
 }
 
 /* Bir kaydin "bitmis" sayilip sayilmayacagi — hucrede aktifler gosterilir */
@@ -15563,20 +15600,43 @@ function omOnay(ayar){
   be.textContent = ayar.evet  || 'Evet';
   bh.textContent = ayar.hayir || 'Hayır';
   be.className = 'btn ' + (ayar.tehlike ? 'btn-danger' : 'btn-primary');
+  bh.style.display = '';
   openModal('om-onay-modal');
   setTimeout(function(){ try{ be.focus(); }catch(e){} }, 40);
   return new Promise(function(coz){ OM_ONAY_COZ = coz; });
 }
+/* Tek dugmeli BILGI penceresi — tarayicinin alert'i yerine.
+   Ayni pencereyi kullanir, "Hayir" dugmesi gizlenir.             */
+function omBilgi(ayar){
+  ayar = ayar || {};
+  var mo = document.getElementById('om-onay-modal');
+  if(!mo){ window.alert(String(ayar.metin || '').replace(/<[^>]+>/g, '')); 
+           return Promise.resolve(true); }
+  document.getElementById('om-onay-baslik').textContent = ayar.baslik || 'Bilgi';
+  document.getElementById('om-onay-metin').innerHTML    = ayar.metin   || '';
+  document.getElementById('om-onay-ayrinti').innerHTML  = ayar.ayrinti || '';
+  var be = document.getElementById('om-onay-evet');
+  var bh = document.getElementById('om-onay-hayir');
+  be.textContent = ayar.tamam || 'Tamam';
+  be.className = 'btn ' + (ayar.tehlike ? 'btn-danger' : 'btn-primary');
+  bh.style.display = 'none';
+  openModal('om-onay-modal');
+  setTimeout(function(){ try{ be.focus(); }catch(e){} }, 40);
+  return new Promise(function(coz){ OM_ONAY_COZ = coz; });
+}
+
 function omOnayKapat(cevap){
+  /* Bilgi penceresi "Hayir"i gizlemis olabilir — geri ac */
+  var bh = document.getElementById('om-onay-hayir');
+  if(bh) bh.style.display = '';
   closeModal('om-onay-modal');
   var c = OM_ONAY_COZ; OM_ONAY_COZ = null;
   if(c) c(!!cevap);
 }
 document.addEventListener('keydown', function(e){
-  var mo = document.getElementById('om-onay-modal');
-  if(!mo || mo.style.display === 'none' || !mo.classList.contains('active')){
-    if(!mo || getComputedStyle(mo).display === 'none') return;
-  }
+  /* OM_ONAY_COZ dolu ise pencere zaten aciktir — ayrica gorunurluk
+     denetlemek gereksiz ve kirilgandi (sinif/CSS durumuna baglydi,
+     bazi durumlarda ENTER ve ESC hic islemiyordu).                */
   if(!OM_ONAY_COZ) return;
   if(e.key === 'Enter'){ e.preventDefault(); e.stopPropagation(); omOnayKapat(true); }
   else if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); omOnayKapat(false); }
@@ -16867,7 +16927,13 @@ function trOzet(alan, hepsi){
   var bekleyen = acik.filter(function(kim){ return !kayitli[kim]; })
                      .map(function(kim){ return trKimAd(kim) + ' TRANSFER AYARLANACAK'; });
   var satir = liste.map(function(t){ return trKayitMetni(t, iki); }).filter(Boolean);
-  return bekleyen.concat(satir).join('  |  ');
+  var hepsiSatir = bekleyen.concat(satir);
+  if(hepsiSatir.length < 2) return hepsiSatir.join('');
+  /* BIRDEN COK AYRI TALEP. Ayni kaydin iki bacagi " | " ile ayrilir;
+     ayri talepler bundan acikca farkli gorunmeli, yoksa iki bacakli
+     tek bir talep iki talep saniliyor. Her talep numaralanir ve
+     aralarina kalin ayrac konur: 1) …  ‖  2) …                     */
+  return hepsiSatir.map(function(s, i){ return (i + 1) + ') ' + s; }).join('  ‖  ');
 }
 function trRenk(alan){
   if(!alan) return { bg:'transparent', fg:'var(--muted)' };
@@ -19733,7 +19799,13 @@ function pmTarihDegis(uatr, kod, deger){
   PERMI_TARIH.forEach(function(x){ if(x.kod === kod) t = x; });
   /* Kisayol kabul edilir: 8 / 8.12 / 8.12.27 */
   var iso = (typeof tkTarihGir === 'function') ? tkTarihGir(ham) : '';
-  if(ham && !iso){ alert('Tarih anlaşılmadı: ' + ham + '\n\nÖrnek: 8 · 8.12 · 08.12.2027'); return; }
+  if(ham && !iso){
+    omBilgi({ baslik:'Tarih okunamadı',
+      metin:'<b>' + tkEsc(ham) + '</b> bir tarihe çevrilemedi.',
+      ayrinti:'Şöyle yazabilirsiniz: <b>8</b> · <b>8.12</b> · <b>08.12.2027</b> · ' +
+              '<b>8 Aralık 2027</b>' });
+    return;
+  }
   var gg = iso ? (typeof tkTarihKutuya === 'function' ? tkTarihKutuya(iso) : ham) : '';
   pm.tarihler[kod] = gg;
   /* Duzenleme acikken ucak / firma kaydina da yazilir */
@@ -22505,7 +22577,11 @@ function evKayitKaydet(anahtar, firmaMi, alanlar){
   });
 
   if(firmaMi){
-    if(!o.kod && !o.ad){ alert('Firma kodu ya da adı gerekli.'); return; }
+    if(!o.kod && !o.ad){
+      omBilgi({ baslik:'Eksik bilgi', metin:'Firma kodu ya da adından biri gerekli.',
+        ayrinti:'İkisinden en az biri dolu olmalı, yoksa kayıt bulunamaz.' });
+      return;
+    }
     var ya = evFirmaAnahtar(o.kod, o.ad);
     if(anahtar && anahtar !== ya) delete EVF[anahtar];
     /* Elle duzenlendi: sonraki Excel aktarimlari bu kaydin tarihlerini
@@ -22515,7 +22591,11 @@ function evKayitKaydet(anahtar, firmaMi, alanlar){
     EVF[ya] = o;
   } else {
     o.reg = evNrm(o.reg).replace(/[^A-Z0-9]/g,'');
-    if(!o.reg){ alert('Tescil gerekli.'); return; }
+    if(!o.reg){
+      omBilgi({ baslik:'Eksik bilgi', metin:'Tescil gerekli.',
+        ayrinti:'Uçak kaydı tescille bulunuyor, boş bırakılamaz.' });
+      return;
+    }
     if(anahtar && anahtar !== o.reg) delete EVU[anahtar];
     o.tamTip = [o.uretici, o.tipAd, o.model].filter(Boolean).join(' ');
     if(!o.icao) o.icao = evIcaoKod(o.uretici, o.tipAd, o.model);
@@ -22526,8 +22606,11 @@ function evKayitKaydet(anahtar, firmaMi, alanlar){
   evKaydet(); evPencereKapat(); evRender();
 }
 
-function evKayitSil(anahtar, firmaMi){
-  if(!confirm('Bu kayıt silinsin mi?\n\nSilinen kayıt geri alınamaz.')) return;
+async function evKayitSil(anahtar, firmaMi){
+  if(!await omOnay({ baslik:'Kayıt silinsin mi?', tehlike:true,
+      metin:'<b>' + evEsc(anahtar) + '</b> kaydı silinecek.',
+      ayrinti:'Bu işlem geri alınamaz.',
+      evet:'Sil', hayir:'Vazgeç' })) return;
   if(firmaMi) delete EVF[anahtar]; else delete EVU[anahtar];
   evKaydet(); evPencereKapat(); evRender();
 }
@@ -23744,28 +23827,31 @@ function tkSayacGuncelle(){
    P ve C secildiginde kayit ana listeden KALKAR. Bu yuzden once onay
    sorulur; vazgecilirse kutu eski degerine doner. Kayit silinmez,
    arsive tasinir ve oradan tekrar A / I / O yapilabilir.              */
-function tkStatusDegis(uatr, yeni, el){
+async function tkStatusDegis(uatr, yeni, el){
   var k = tkKayitAl(uatr);
   var eski = k.status || 'A';
   if(yeni === eski) return;
 
   if(TK_GIZLI.indexOf(yeni) >= 0){
     var ad = (yeni === 'P') ? 'PASİF' : 'İPTAL';
-    var soru = (yeni === 'P')
-      ? 'UATR ' + uatr + ' PASİF yapılacak.\n\nTakip listesinden kalkacak, ama silinmeyecek.\n' +
-        '“🗄️ Pasif / iptal kayıtlar” bölümünden bulup tekrar aktif edebilirsiniz.\n\nDevam edilsin mi?'
-      : 'UATR ' + uatr + ' İPTAL (C) olarak işaretlenecek.\n\nTakip listesinden kalkacak, ama silinmeyecek.\n' +
-        '“🗄️ Pasif / iptal kayıtlar” bölümünden tekrar A, I veya O yapabilirsiniz.\n\nDevam edilsin mi?';
+    var metin = (yeni === 'P')
+      ? 'UATR <b>' + uatr + '</b> <b>PASİF</b> yapılacak.'
+      : 'UATR <b>' + uatr + '</b> <b>İPTAL (C)</b> olarak işaretlenecek.';
+    var ayrinti = 'Takip listesinden kalkacak ama <b>silinmeyecek</b>. ' +
+      '“🗄️ Pasif / iptal kayıtlar” bölümünden bulup tekrar ' +
+      (yeni === 'P' ? 'aktif edebilirsiniz.' : 'A, I ya da O yapabilirsiniz.');
     /* FIC permisi var ve otomasyon kaydi bitmediyse ayrica hatirlatilir */
     if(typeof pmFicBekliyorMu === 'function' && pmFicBekliyorMu(uatr)){
       var eksF = (typeof pmFicEksikAsamalar === 'function')
                  ? pmFicEksikAsamalar(uatr).join(', ') : '';
-      soru = 'DİKKAT: UATR ' + uatr + ' için FIC permisi alınmış ve otomasyon kaydı ' +
-             'henüz tamamlanmadı' + (eksF ? ' (' + eksF + ' eksik)' : '') + '.\n\n' +
-             'Bu kayıt normalde otomasyon süreci bitene kadar OMCL\'de kalır.\n\n' +
-             soru;
+      ayrinti = '<b style="color:var(--danger);">DİKKAT:</b> Bu uçuş için FIC permisi ' +
+        'alınmış ve otomasyon kaydı henüz tamamlanmadı' +
+        (eksF ? ' (' + eksF + ' eksik)' : '') + '. Bu kayıt normalde otomasyon ' +
+        'süreci bitene kadar OMCL’de kalır.<br><br>' + ayrinti;
     }
-    if(!confirm(soru)){ if(el) el.value = eski; return; }
+    if(!await omOnay({ baslik: ad + ' yapılsın mı?', tehlike:true,
+        metin: metin, ayrinti: ayrinti,
+        evet: ad + ' yap', hayir:'Vazgeç' })){ if(el) el.value = eski; return; }
     k._eskiStatus = eski;
     k._degisim = new Date().toISOString().slice(0,10);
   }
@@ -24015,8 +24101,12 @@ function tkKayitFormu(uatr){
   var dugmeler = [{ ad: duzenle ? '💾 KAYDET' : 'EKLE', sinif:'btn-success',
                     islev:function(){ tkKayitFormuKaydet(duzenle ? uatr : null); } },
                   { ad:'İPTAL', sinif:'btn-outline', islev:evPencereKapat }];
-  if(duzenle) dugmeler.push({ ad:'🗑️ Kaydı sil', sinif:'btn-danger', islev:function(){
-      if(!confirm('“' + uatr + '” kaydı tamamen silinsin mi?\n\nBu işlem geri alınamaz.')) return;
+  if(duzenle) dugmeler.push({ ad:'🗑️ Kaydı sil', sinif:'btn-danger', islev:async function(){
+      if(!await omOnay({ baslik:'Kayıt silinsin mi?', tehlike:true,
+          metin:'<b>' + uatr + '</b> kaydı tamamen silinecek.',
+          ayrinti:'Bu işlem geri alınamaz. Kaydı saklamak istiyorsanız silmek yerine ' +
+                  'PASİF yapabilirsiniz.',
+          evet:'Sil', hayir:'Vazgeç' })) return;
       delete CHK[uatr];
       if(typeof save === 'function') save();
       evPencereKapat(); tkRender();
@@ -24051,7 +24141,7 @@ function tkYeniTipDegisti(){
   yaz('tky-l-baslik', bilgi ? 'Konu başlığı'         : 'Operatör / başlık');
 }
 
-function tkKayitFormuKaydet(mevcutNo){
+async function tkKayitFormuKaydet(mevcutNo){
   var al = function(id){ var e = document.getElementById(id); return e ? e.value.trim() : ''; };
   var st = al('tky-st') || 'A';
   var no = mevcutNo;
@@ -24065,14 +24155,27 @@ function tkKayitFormuKaydet(mevcutNo){
       while(CHK[onek + '-' + n]) n++;
       no = onek + '-' + n;
     }
-    if(CHK[no] && !confirm('“' + no + '” zaten kayıtlı.\n\nÜzerine yazılsın mı?')) return;
+    if(CHK[no] && !await omOnay({ baslik:'Kayıt zaten var', tehlike:true,
+        metin:'<b>' + no + '</b> zaten kayıtlı.',
+        ayrinti:'Devam ederseniz mevcut kaydın üstüne yazılır.',
+        evet:'Üstüne yaz', hayir:'Vazgeç' })) return;
   }
 
   /* Tarihler kisayoldan cozulur; bos birakilirsa temizlenir */
   var basISO = tkTarihGir(al('tky-bas'));
   var bitISO = tkTarihGir(al('tky-bit'));
-  if(al('tky-bas') && !basISO){ alert('Başlangıç tarihi anlaşılmadı: ' + al('tky-bas')); return; }
-  if(al('tky-bit') && !bitISO){ alert('Bitiş tarihi anlaşılmadı: ' + al('tky-bit')); return; }
+  if(al('tky-bas') && !basISO){
+    omBilgi({ baslik:'Tarih okunamadı',
+      metin:'Başlangıç tarihi çevrilemedi: <b>' + tkEsc(al('tky-bas')) + '</b>',
+      ayrinti:'Şöyle yazabilirsiniz: <b>8</b> · <b>8.12</b> · <b>08.12.2027</b>' });
+    return;
+  }
+  if(al('tky-bit') && !bitISO){
+    omBilgi({ baslik:'Tarih okunamadı',
+      metin:'Bitiş tarihi çevrilemedi: <b>' + tkEsc(al('tky-bit')) + '</b>',
+      ayrinti:'Şöyle yazabilirsiniz: <b>8</b> · <b>8.12</b> · <b>08.12.2027</b>' });
+    return;
+  }
 
   var k = tkKayitAl(no);
   k.status   = st;
@@ -25348,7 +25451,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.79.0';
+const APP_SURUM = '9.81.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;

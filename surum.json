@@ -1,13 +1,10 @@
 {
-  "surum": "9.79.0",
+  "surum": "9.81.0",
   "tarih": "25.12.2026",
   "degisiklikler": [
-    "GCR slot mesajı artık HER ZAMAN tescille kuruluyor, çağrı adıyla asla. Uçuş SSR81YI çağrı adıyla uçsa bile slot ICABD ile isteniyor — çağrı adlı GCR biçimi farklı olduğu için karıştırılmamalı",
-    "Kaydedilen slotun kontrolü de yalnız tescile bakıyor: çağrı adıyla kaydedilmiş bir slot artık uyarı veriyor",
-    "KAYITLI ONAYLI SLOT kutusunun en üstünde havalimanı yazıyor — slotun hangi istasyona ait olduğu bir bakışta görünüyor",
-    "Permi numarasının üçüncü harfi yazılırken kontrol ediliyor: Türkiye'ye iniş yapan uçuşa CAT (transit üst uçuş) numarası girilirse, üst uçuşa CAG (Türkiye'ye iniş) numarası girilirse uyarı çıkıyor. CA ile başlayıp üçüncü harfi T ya da G olmayan numaralar da bildiriliyor",
-    "Uyarı kaydetmeyi beklemeden, numara yazılırken çıkıyor; kayıtlı numara zaten yanlışsa pencere açılır açılmaz görünüyor. Revize permi numarası da aynı şekilde kontrol ediliyor",
-    "FIC ve HTKM numaralarında tür harfi olmadığı için kontrol edilmiyor",
-    "SLOT/PPR ve diğer kalem pencerelerinde satır aralıkları açıldı — kalemler birbirine çok yakın duruyordu, seçerken zorlanılıyordu"
+    "TRANSFER hücresi: bir talebin iki bacağı artık 'EKIP – LYTROS – ÇİFT YÖN' başlığını iki kere yazmıyor. Baş bilgisi talep başına bir kere geçiyor, kalkış bacağı arkasına ' | ' ile ekleniyor",
+    "Talep tipi (ÇİFT YÖN / TEK YÖN / TAHSİS / EK TRANSFER) artık her kaydın başında, firmadan hemen sonra yazıyor",
+    "Hücrede birden çok AYRI talep varsa numaralanıyor ve aralarına kalın ayraç konuyor: 1) …  ‖  2) …   Aynı kaydın iki bacağı ise ince ' | ' ile ayrılıyor; ikisi karışmıyor",
+    "Not (otel adı vb.) geliş bacağının sonunda kalıyor — dizilim KİM – FİRMA – TİP – AŞAMA – NOT"
   ]
 }
