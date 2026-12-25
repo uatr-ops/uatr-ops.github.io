@@ -1,17 +1,14 @@
 {
-  "surum": "9.73.0",
+  "surum": "9.74.0",
   "tarih": "25.12.2026",
   "degisiklikler": [
-    "GCR slot mesajı artık OM içinde üretiliyor. OMCL'de SLOT/PPR hücresine tıklayınca açılan pencerenin altında yeni bir bölüm var: SLOT OLUŞTUR · REVİZE SLOT OLUŞTUR · İPTAL MESAJI",
-    "Mesaj uçağın koltuk sayısı ve ICAO tipini uçak listesinden, tarifeyi uçuş kaydından alıyor. Hiçbir şey elle girilmiyor",
-    "Saat dönüşümü otomatik: OM yerel saat (UTC+3) gösterir, GCR mesajı UTC ister — 10:40 LT mesaja 0740 olarak giriyor",
-    "Konaklama 9 günü aşmıyorsa tek satır turnaround, aşıyorsa aynı mesajda ayrı geliş/gidiş satırları üretiliyor",
-    "Servis tipi her bacak için ayrı: yolcu varsa D, ferry ise P, teknik iniş X",
-    "Koordineli olmayan meydanda mesaj üretilmiyor, meydan oluru gerektiği söyleniyor",
-    "Onaylı slot kaydedilebiliyor: koordinatörden gelen mailin tamamı yapıştırılıyor, yalnız slot satırları ve slot kimlikleri ayıklanıyor. X / D / U / C blokları iptal ya da red sayıldığı için kaydedilmiyor; K (kabul) H'den, H de N/R'den öncelikli",
-    "Revize mesajı onaylı slota dayanıyor: fark 30 dakikanın altındaysa 'değişiklik yok' diyor, üstündeyse C (iptal) ve R (yeni talep) satırlarını üretiyor",
-    "Uçak alanı revizede onaylı slottaki değerle aynı tutuluyor — koltuk sayısı sonradan değişse bile koordinatör C ve R satırlarında aynı değeri görmeli, yoksa talep reddedilir",
-    "Yalnız bir bacak değişiyorsa değişmeyenin onaylı slotu SI satırıyla hatırlatılıyor, koordinatör onu iptal etmesin diye",
-    "İptal mesajı onaylı slotla birebir aynı detayı taşıyor, konu satırına CNX öneki ekleniyor"
+    "Durum süzgeci (Tümü / Süresi dolmuş + yaklaşanlar / …) araç çubuğundan filtre paneline taşındı ve kısaldı; artık etkin filtre sayısına da dahil",
+    "Çoklu seçim kutularına arama eklendi: uçak tipine GL yazınca yalnız GLEX, GL6T, GL7T, GLF5, GLF6 kalıyor. Arama açıkken 'Tümü' düğmesi yalnız görünenleri seçiyor. Seçenek sayısı sekizden azsa arama kutusu çıkmıyor",
+    "Tarih aralığı kutuları gün.ay.yıl oldu ve uygulamanın akıllı tarih yazımını tanıyor: 9 · 9,3 · 9,3,27 · 03Mar27 · 4 Eylül 2027 · 2027-03-09",
+    "Okunamayan ya da takvimde olmayan tarih (31.02 gibi) kabul edilmiyor, eski değer korunuyor ve uyarı veriliyor",
+    "Alan başlıkları (MTOW, KOLTUK, BİTİŞE KALAN, TARİH ARALIĞI, DURUM, UÇAK TİPİ, TARİH ALANI) ortalanıp yuvarlak köşeli kutuya alındı — MTOW ile KOLTUK kutuları artık birbirine karışmıyor",
+    "FİRMALAR sekmesinde firma adına tıklayınca o firmanın uçakları hemen altında açılıyor (tescil, ICAO, MTOW, koltuk, uçuşa elverişlilik, 3. şahıs sigorta); tekrar tıklayınca kapanıyor",
+    "UÇAKLAR sekmesinde tescile tıklayınca o uçağın uçuşları açılıyor (UATR, tip, tarih, saat, meydan, uçuş no, PAX) — en yeniden eskiye, en çok 25 kayıt",
+    "Firma adına ya da tescile ÇİFT tıklayınca DÜZENLE penceresi açılıyor"
   ]
 }

@@ -469,6 +469,27 @@ tr.tk-vurgu > td:first-child{ animation:tkSatirYanipIlk .55s ease-in-out 3;
 .ms-panel .ms-sat > span{
   flex:1 1 auto; text-align:left; direction:ltr; white-space:nowrap;
 }
+/* Coklu secim icinde ARAMA — listede gezinmek yerine yazarak suzme */
+.ms-ara{ padding:0 2px 6px; }
+.ms-panel .ms-ara input{
+  width:100%; box-sizing:border-box; padding:5px 8px;
+  border-radius:5px; border:1px solid var(--border);
+  background:var(--surface2); color:var(--text);
+  font-size:0.76rem; font-family:inherit;
+}
+.ms-panel .ms-ara input:focus{ outline:none; border-color:var(--accent); }
+.ms-bos{ padding:8px 7px; font-size:0.76rem; color:var(--muted); }
+
+/* Filtre panelindeki alan basliklari — yuvarlak kose kutu icinde,
+   ortalanmis. MTOW ile KOLTUK kutulari yan yanayken karisiyordu.   */
+.fl-grup{ display:flex; flex-direction:column; min-width:0; }
+.fl-bas{
+  display:block; text-align:center; font-size:0.68rem; font-weight:700;
+  letter-spacing:.5px; text-transform:uppercase; color:var(--muted);
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:999px; padding:3px 12px; margin-bottom:6px;
+  white-space:nowrap;
+}
 </style>
 
 <!-- Firebase SDK -->
@@ -1552,14 +1573,7 @@ tr.tk-vurgu > td:first-child{ animation:tkSatirYanipIlk .55s ease-in-out 3;
         <input type="text" id="ev-ara" placeholder="Tescil, firma, tip ara…" oninput="evRender()"
                style="padding:7px 10px;border-radius:6px;border:1px solid var(--border);
                       background:var(--surface2);color:var(--text);font-size:0.82rem;width:210px;">
-        <select id="ev-suzgec" onchange="evRender()"
-                style="padding:7px 10px;border-radius:6px;border:1px solid var(--border);
-                       background:var(--surface2);color:var(--text);font-size:0.82rem;">
-          <option value="tumu">Tümü</option>
-          <option value="sorunlu">Süresi dolmuş + yaklaşanlar</option>
-          <option value="dolmus">Sadece süresi dolmuş</option>
-          <option value="yaklasan">Sadece yaklaşanlar</option>
-        </select>
+        <!-- durum süzgeci filtre paneline taşındı -->
         <button class="btn btn-outline" onclick="evKarsilastirAc()"
                 title="FLIGHT WATCH'un AC sayfasındaki MTOW, koltuk ve operatör bilgisini OM ile karşılaştırır">🔍 AC sayfasıyla karşılaştır</button>
         <button class="btn btn-outline" onclick="evUcusKarsilastirAc()"
@@ -6846,7 +6860,7 @@ function msSec(id, deger, acik){
 function msHepsi(id, hepsiMi){
   var d = _msDurum[id]; if(!d) return;
   d.secili = {};
-  if(hepsiMi) d.secenekler.forEach(function(o){ d.secili[o.d] = true; });
+  if(hepsiMi) msGorunenler(id).forEach(function(o){ d.secili[o.d] = true; });
   msCiz(id);
   if(typeof d.degisti === 'function') d.degisti();
 }
@@ -6886,9 +6900,24 @@ function msCiz(id){
           '<div class="ms-panel"' + (acik ? '' : ' style="display:none;"') + '>' +
           '<div class="ms-ust">' +
           '<button type="button" onclick="msHepsi(\'' + id + '\',true)">Tümü</button>' +
-          '<button type="button" onclick="msHepsi(\'' + id + '\',false)">Temizle</button></div>' +
-          '<div class="ms-liste">';
-  d.secenekler.forEach(function(o){
+          '<button type="button" onclick="msHepsi(\'' + id + '\',false)">Temizle</button></div>';
+  /* ARAMA: secenek sayisi fazlaysa listede gezinmek yerine yazarak suz.
+     "Tümü" dugmesi arama varken YALNIZ gorunenleri secer.            */
+  var ara = String(d.ara || '');
+  if(d.secenekler.length >= 8){
+    h += '<div class="ms-ara"><input type="text" value="' + tkEsc(ara) + '"' +
+         ' placeholder="Ara…" oninput="msAraDegis(\'' + id + '\', this.value)"' +
+         ' onclick="event.stopPropagation()"></div>';
+  }
+  h += '<div class="ms-liste">';
+  var sz = ara.trim().toLocaleUpperCase('tr');
+  var gorunen = d.secenekler.filter(function(o){
+    if(!sz) return true;
+    return (String(o.ad) + ' ' + String(o.d)).toLocaleUpperCase('tr').indexOf(sz) >= 0;
+  });
+  if(!gorunen.length)
+    h += '<div class="ms-bos">eşleşen yok</div>';
+  gorunen.forEach(function(o){
     var dv = String(o.d).replace(/\\/g,'\\\\').replace(/'/g, "\\'");
     /* <label> kullanilmiyor: uygulamanin form bicimi etiketlere sabit
        genislik ve saga yaslama veriyor, secenek yazilari kayiyordu.  */
@@ -6899,6 +6928,30 @@ function msCiz(id){
          '<span>' + tkEsc(o.ad) + '</span></div>';
   });
   kap.innerHTML = h + '</div></div>';
+  /* Yeniden cizimde imlec arama kutusunda kalsin */
+  if(d._odak){
+    var inp = kap.querySelector('.ms-ara input');
+    if(inp){ inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+    d._odak = false;
+  }
+}
+
+function msAraDegis(id, deger){
+  var d = _msDurum[id]; if(!d) return;
+  d.ara = deger;
+  d._odak = true;
+  msCiz(id);
+}
+
+/* "Tümü" arama varken yalniz GORUNENLERI secer — 300 tipin hepsini
+   secmek isteyen kimse yok, aranan grubu secmek isteniyor. */
+function msGorunenler(id){
+  var d = _msDurum[id]; if(!d) return [];
+  var sz = String(d.ara || '').trim().toLocaleUpperCase('tr');
+  if(!sz) return d.secenekler.slice();
+  return d.secenekler.filter(function(o){
+    return (String(o.ad) + ' ' + String(o.d)).toLocaleUpperCase('tr').indexOf(sz) >= 0;
+  });
 }
 
 function filterUcaklar(list,pfx){
@@ -20775,6 +20828,15 @@ function evSirala(alan){
 /* ==================== VERI SEKMESI FILTRESI ====================
    Iki sekmenin ayri durumu var: ucak filtresi firma listesine,
    firma filtresi ucak listesine uygulanmaz.                       */
+/* Durum suzgeci (tumu / sorunlu / dolmus / yaklasan) — eskiden arac
+   cubugundaki <select> idi, artik filtre panelinde ve burada tutulur. */
+var _evDurumSuz = 'tumu';
+function evDurumSuzgec(v){
+  _evDurumSuz = v || 'tumu';
+  evRender();
+  evFiltreRozet();
+}
+
 var _evFiltre = {
   /* Varsayilan ACIK: panel ancak cizildiginde gorunur ve eskiden
      yalnizca dugmeye basilinca ciziliyordu — sayfa ilk acildiginda
@@ -20814,6 +20876,7 @@ function evFiltreSayisi(){
   if(msDegerler('ev-f-alan').length) n++;
   if(f.tarihKip === 'gun' && f.gun !== '') n++;
   if(f.tarihKip === 'aralik' && (f.bas || f.son)) n++;
+  if(_evDurumSuz && _evDurumSuz !== 'tumu') n++;
   return n;
 }
 
@@ -20826,8 +20889,9 @@ function evFiltreAcKapa(){
 function evFiltreTemizle(){
   var f = evFiltreDurum();
   Object.keys(f).forEach(function(k){ f[k] = ''; });
+  _evDurumSuz = 'tumu';
   ['ev-f-tip','ev-f-uyruk','ev-f-alan'].forEach(function(id){
-    if(_msDurum[id]) _msDurum[id].secili = {};
+    if(_msDurum[id]){ _msDurum[id].secili = {}; _msDurum[id].ara = ''; }
   });
   evFiltreCiz();
   evRender();
@@ -20846,6 +20910,34 @@ function evFiltreGun(n){
   else { f.tarihKip = 'gun'; f.gun = n; f.bas = ''; f.son = ''; }
   evFiltreCiz();
   evRender();
+}
+
+/* Tarih kutusu — "9", "9,3", "03Mar26", "4 Eylül 2026" gibi kisa
+   yazimlari da kabul eder; uygulamanin akilli tarih cozucusunu kullanir. */
+/* displayToISO cozemedigi metni AYNEN geri dondurur ("saçma" -> "saçma")
+   ve "99" icin var olmayan "2026-12-99" uretir. Bu yuzden sonuc burada
+   ayrica dogrulanir: gercek bir takvim gunu degilse kabul edilmez.   */
+function evTarihGecerli(iso){
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+  if(!m) return false;
+  var y = +m[1], ay = +m[2], g = +m[3];
+  if(ay < 1 || ay > 12 || g < 1 || g > 31 || y < 1900 || y > 2200) return false;
+  var d = new Date(y, ay - 1, g);
+  return d.getFullYear() === y && d.getMonth() === ay - 1 && d.getDate() === g;
+}
+
+function evFiltreTarih(hangi, ham){
+  var t = String(ham || '').trim();
+  var iso = t ? (displayToISO(t) || '') : '';
+  if(iso && !evTarihGecerli(iso)) iso = '';
+  if(t && !iso){
+    if(typeof toast === 'function') toast('Tarih okunamadı: "' + t + '"', 'error');
+    var el = document.getElementById('ev-f-' + hangi);
+    if(el) el.value = isoToDisplay(evFiltreDurum()[hangi] || '');
+    return;
+  }
+  evFiltreAralik(hangi, iso);
+  evFiltreCiz();
 }
 
 function evFiltreAralik(hangi, deger){
@@ -20880,40 +20972,45 @@ function evFiltreCiz(){
   var f = evFiltreDurum(), firmaMi = (_evSekme === 'firma');
   var kutu = 'padding:6px 8px;border-radius:6px;border:1px solid var(--border);' +
              'background:var(--surface);color:var(--text);font-size:0.8rem;';
-  var etiket = 'font-size:0.7rem;color:var(--muted);text-transform:uppercase;' +
-               'letter-spacing:.4px;display:block;margin-bottom:4px;';
-  var grup = 'display:flex;flex-direction:column;min-width:0;';
 
+  function grupAc(baslik, genislik){
+    return '<div class="fl-grup"' + (genislik ? ' style="width:' + genislik + ';"' : '') +
+           '><span class="fl-bas">' + baslik + '</span>';
+  }
   function sayiCifti(ad, birim, altA, altB, deg1, deg2){
-    return '<div style="' + grup + '"><span style="' + etiket + '">' + ad +
-      (birim ? ' <span style="text-transform:none;">(' + birim + ')</span>' : '') +
-      '</span><div style="display:flex;gap:5px;align-items:center;">' +
+    return grupAc(ad + (birim ? ' (' + birim + ')' : '')) +
+      '<div style="display:flex;gap:5px;align-items:center;">' +
       '<input type="number" inputmode="numeric" placeholder="en az" value="' + deg1 + '"' +
-      ' oninput="evFiltreGir(\'' + altA + '\', this.value)" style="' + kutu + 'width:88px;">' +
+      ' oninput="evFiltreGir(\'' + altA + '\', this.value)" style="' + kutu + 'width:84px;">' +
       '<span style="color:var(--muted);font-size:0.8rem;">–</span>' +
       '<input type="number" inputmode="numeric" placeholder="en çok" value="' + deg2 + '"' +
-      ' oninput="evFiltreGir(\'' + altB + '\', this.value)" style="' + kutu + 'width:88px;">' +
+      ' oninput="evFiltreGir(\'' + altB + '\', this.value)" style="' + kutu + 'width:84px;">' +
       '</div></div>';
   }
 
-  var h = '<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start;">';
+  var h = '<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start;">';
+
+  /* Durum suzgeci — eskiden arac cubugunda upuzun duruyordu */
+  h += grupAc('Durum', '170px') +
+    '<select onchange="evDurumSuzgec(this.value)" style="' + kutu + 'width:100%;">' +
+    [['tumu','Tümü'], ['sorunlu','Dolmuş + yaklaşan'],
+     ['dolmus','Sadece dolmuş'], ['yaklasan','Sadece yaklaşan']]
+      .map(function(x){
+        return '<option value="' + x[0] + '"' +
+               (_evDurumSuz === x[0] ? ' selected' : '') + '>' + x[1] + '</option>';
+      }).join('') + '</select></div>';
 
   if(!firmaMi){
     h += sayiCifti('MTOW', 'kg', 'mtowMin', 'mtowMax', f.mtowMin, f.mtowMax);
     h += sayiCifti('Koltuk', '', 'kolMin', 'kolMax', f.kolMin, f.kolMax);
-    h += '<div style="' + grup + 'width:190px;"><span style="' + etiket +
-         '">Uçak tipi</span><div id="ev-f-tip"></div></div>';
+    h += grupAc('Uçak tipi', '185px') + '<div id="ev-f-tip"></div></div>';
   } else {
-    h += '<div style="' + grup + 'width:190px;"><span style="' + etiket +
-         '">Uyruk</span><div id="ev-f-uyruk"></div></div>';
+    h += grupAc('Uyruk', '185px') + '<div id="ev-f-uyruk"></div></div>';
   }
 
-  h += '<div style="' + grup + 'width:210px;"><span style="' + etiket +
-       '">Tarih alanı</span><div id="ev-f-alan"></div></div>';
+  h += grupAc('Tarih alanı', '205px') + '<div id="ev-f-alan"></div></div>';
 
-  /* Kalan gun — bitise N gun kalanlar (suresi dolmuslar da dahil) */
-  h += '<div style="' + grup + '"><span style="' + etiket + '">Bitişe kalan</span>' +
-       '<div style="display:flex;gap:4px;">';
+  h += grupAc('Bitişe kalan') + '<div style="display:flex;gap:4px;">';
   [7, 15, 30, 60].forEach(function(n){
     var etkin = (f.tarihKip === 'gun' && String(f.gun) === String(n));
     h += '<button type="button" onclick="evFiltreGun(' + n + ')" style="' + kutu +
@@ -20923,25 +21020,33 @@ function evFiltreCiz(){
   });
   h += '</div></div>';
 
-  /* Tarih araligi */
-  h += '<div style="' + grup + '"><span style="' + etiket + '">Tarih aralığı</span>' +
-       '<div style="display:flex;gap:5px;align-items:center;">' +
-       '<input type="date" value="' + (f.bas || '') + '"' +
-       ' onchange="evFiltreAralik(\'bas\', this.value)" style="' + kutu + '">' +
-       '<span style="color:var(--muted);font-size:0.8rem;">–</span>' +
-       '<input type="date" value="' + (f.son || '') + '"' +
-       ' onchange="evFiltreAralik(\'son\', this.value)" style="' + kutu + '">' +
-       '</div></div>';
+  /* TARIH ARALIGI — gun.ay.yil, akilli yazim kabul eder.
+     Eski <input type=date> aa/gg/yyyy gosteriyordu ve kisayol tanimiyordu. */
+  h += grupAc('Tarih aralığı') +
+    '<div style="display:flex;gap:5px;align-items:center;">' +
+    '<input type="text" id="ev-f-bas" placeholder="gg.aa.yyyy" value="' +
+      tkEsc(isoToDisplay(f.bas || '')) + '" onchange="evFiltreTarih(\'bas\', this.value)"' +
+      ' style="' + kutu + 'width:106px;text-align:center;">' +
+    '<span style="color:var(--muted);font-size:0.8rem;">–</span>' +
+    '<input type="text" id="ev-f-son" placeholder="gg.aa.yyyy" value="' +
+      tkEsc(isoToDisplay(f.son || '')) + '" onchange="evFiltreTarih(\'son\', this.value)"' +
+      ' style="' + kutu + 'width:106px;text-align:center;">' +
+    '</div></div>';
 
-  h += '<div style="' + grup + 'justify-content:flex-end;"><span style="' + etiket +
-       '">&nbsp;</span><button type="button" onclick="evFiltreTemizle()" style="' + kutu +
-       'cursor:pointer;font-family:inherit;color:var(--muted);">Temizle</button></div>';
+  /* Temizle'nin ustunde bos bir kutu durmasin — basligi yok,
+     dugme diger alanlarin kutularinin hizasina indirilir.        */
+  h += '<div class="fl-grup" style="justify-content:flex-end;">' +
+    '<button type="button" onclick="evFiltreTemizle()" style="' + kutu +
+    'cursor:pointer;font-family:inherit;color:var(--muted);margin-top:25px;">' +
+    'Temizle</button></div>';
   h += '</div>';
 
   h += '<div style="margin-top:8px;font-size:0.72rem;color:var(--muted);">' +
        'Tarih alanı seçilmezse koşul <b>bütün tarih alanlarına</b> uygulanır — ' +
        'biri bile tutarsa kayıt listede kalır. “Bitişe kalan” süresi dolmuşları da ' +
-       'kapsar. Tek bir değeri bulmak için en az ve en çok kutularına aynı sayıyı yaz.' +
+       'kapsar. Tek bir değeri bulmak için en az ve en çok kutularına aynı sayıyı yaz. ' +
+       'Tarih kutularına <b>9</b>, <b>9,3</b>, <b>03Mar26</b>, <b>4 Eylül 2026</b> gibi ' +
+       'kısa yazımlar da yazabilirsin.' +
        '</div>';
 
   kap.innerHTML = h;
@@ -21905,7 +22010,7 @@ function evRender(){
   var fs = document.getElementById('ev-firma-sayi'); if(fs) fs.textContent = Object.keys(EVF).length;
 
   var ara = ((document.getElementById('ev-ara')||{}).value || '').toUpperCase().trim();
-  var suz = ((document.getElementById('ev-suzgec')||{}).value || 'tumu');
+  var suz = _evDurumSuz;
 
   var sutunlar = (_evSekme === 'firma')
     ? [ {a:'kod',ad:'KOD'}, {a:'ad',ad:'FİRMA'}, {a:'uyruk',ad:'UYRUK'},
@@ -21966,6 +22071,11 @@ function evRender(){
   }catch(e){}
 
   tbody.innerHTML = liste.map(function(k){
+    /* ACILIR SUTUN: firma sekmesinde FIRMA adi, uçak sekmesinde TESCIL.
+       Tek tiklama altinda ayrinti acar, ikinci tiklama kapatir;
+       cift tiklama DUZENLE penceresini acar.                        */
+    var acAlan = (_evSekme === 'firma') ? 'ad' : 'reg';
+    var acik = (_evAcilan === k._anahtar);
     var hucre = sutunlar.map(function(s){
       var v = k[s.a];
       if(s.a === 'reg') v = tescilYaz(v);          /* ekranda tireli tescil */
@@ -21977,14 +22087,103 @@ function evRender(){
         return '<td style="white-space:nowrap;background:' + d.renk + ';color:' + d.yazi + ';">' +
                (v ? evTarihGoster(v) + ek : '—') + '</td>';
       }
+      if(s.a === acAlan){
+        return '<td style="font-size:0.76rem;cursor:pointer;user-select:none;" ' +
+          'onclick="evSatirAc(' + evJsMetin(k._anahtar) + ')" ' +
+          'ondblclick="event.stopPropagation();evDuzenle(' + evJsMetin(k._anahtar) + ')" ' +
+          'title="Tek tık: ' +
+            (_evSekme === 'firma' ? 'uçaklarını göster' : 'uçuşlarını göster') +
+            ' · Çift tık: düzenle">' +
+          '<span style="color:var(--accent);font-size:0.7rem;">' +
+          (acik ? '\u25be' : '\u25b8') + '</span> ' +
+          evEsc(v === 0 ? '0' : (v || '')) + '</td>';
+      }
       return '<td style="font-size:0.76rem;">' + evEsc(v === 0 ? '0' : (v || '')) + '</td>';
     }).join('');
-    return '<tr>' + hucre +
+    var sat = '<tr>' + hucre +
       '<td style="white-space:nowrap;"><button class="btn btn-outline" style="padding:3px 8px;font-size:0.7rem;" ' +
-      'onclick="evDuzenle(\'' + evEsc(k._anahtar) + '\')">✏️</button></td></tr>';
+      'onclick="evDuzenle(' + evJsMetin(k._anahtar) + ')">✏️</button></td></tr>';
+    if(acik) sat += '<tr><td colspan="' + (sutunlar.length + 1) +
+      '" style="padding:0 10px 10px;background:var(--surface2);">' +
+      evAcilanIcerik(k) + '</td></tr>';
+    return sat;
   }).join('');
 
   evUyariOzeti(liste);
+}
+
+/* Hangi satir acik — aynisina tekrar tiklamak kapatir */
+var _evAcilan = null;
+function evSatirAc(anahtar){
+  _evAcilan = (_evAcilan === anahtar) ? null : anahtar;
+  evRender();
+}
+
+/* Acilan satirin icerigi: firmada o firmanin UCAKLARI,
+   uçakta o tescilin UCUSLARI.                               */
+function evAcilanIcerik(k){
+  var bas = 'font-size:0.68rem;color:var(--muted);text-transform:uppercase;' +
+            'letter-spacing:.4px;padding:6px 0 4px;';
+  var tb  = 'width:100%;border-collapse:collapse;font-size:0.75rem;';
+  var th  = 'text-align:left;padding:3px 8px;color:var(--muted);font-weight:600;' +
+            'border-bottom:1px solid var(--border);white-space:nowrap;';
+  var td  = 'padding:3px 8px;border-bottom:1px solid var(--border);white-space:nowrap;';
+
+  if(_evSekme === 'firma'){
+    var kod = String(k.kod || '').toUpperCase();
+    var ucaklar = Object.keys(EVU).map(function(r){ return EVU[r]; })
+      .filter(function(u){
+        return String(u.firmaKod || '').toUpperCase() === kod && kod;
+      })
+      .sort(function(a, b){ return String(a.reg).localeCompare(String(b.reg), 'tr'); });
+    if(!ucaklar.length)
+      return '<div style="' + bas + '">Bu firmaya bağlı uçak yok.</div>';
+    return '<div style="' + bas + '">' + ucaklar.length + ' uçak</div>' +
+      '<table style="' + tb + '"><tr>' +
+      ['TESCİL','ICAO','MTOW','KOLTUK','UÇUŞA ELV.','3. ŞAHIS SİG.']
+        .map(function(x){ return '<th style="' + th + '">' + x + '</th>'; }).join('') +
+      '</tr>' + ucaklar.map(function(u){
+        var d1 = evDurum(u.aw), d2 = evDurum(u.sigorta3);
+        return '<tr><td style="' + td + 'font-weight:700;">' +
+          evEsc(tescilYaz(u.reg)) + '</td>' +
+          '<td style="' + td + '">' + evEsc(u.icao || '') + '</td>' +
+          '<td style="' + td + '">' + evEsc(u.mtow || '') + '</td>' +
+          '<td style="' + td + '">' + evEsc(u.koltuk || '') + '</td>' +
+          '<td style="' + td + 'background:' + d1.renk + ';color:' + d1.yazi + ';">' +
+            (u.aw ? evTarihGoster(u.aw) : '—') + '</td>' +
+          '<td style="' + td + 'background:' + d2.renk + ';color:' + d2.yazi + ';">' +
+            (u.sigorta3 ? evTarihGoster(u.sigorta3) : '—') + '</td></tr>';
+      }).join('') + '</table>';
+  }
+
+  /* UCAK sekmesi — o tescilin ucuslari */
+  var reg = String(k.reg || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  var hepsi = (typeof omTumUcuslar === 'function') ? omTumUcuslar() : [];
+  var ucuslar = hepsi.filter(function(u){
+    return String(u.reg || '').toUpperCase().replace(/[^A-Z0-9]/g, '') === reg;
+  }).sort(function(a, b){
+    return String(b.tarih || '').localeCompare(String(a.tarih || ''));
+  });
+  if(!ucuslar.length)
+    return '<div style="' + bas + '">Bu tescile ait uçuş kaydı yok.</div>';
+  var TIP = { inis:'GELİŞ', kalkis:'GİDİŞ', tech_in:'TECH GELİŞ',
+              tech_out:'TECH GİDİŞ' };
+  var ilk = ucuslar.slice(0, 25);
+  return '<div style="' + bas + '">' + ucuslar.length + ' uçuş' +
+      (ucuslar.length > 25 ? ' — en yeni 25 tanesi' : '') + '</div>' +
+    '<table style="' + tb + '"><tr>' +
+    ['UATR','TİP','TARİH','SAAT','MEYDAN','UÇUŞ NO','PAX']
+      .map(function(x){ return '<th style="' + th + '">' + x + '</th>'; }).join('') +
+    '</tr>' + ilk.map(function(u){
+      return '<tr><td style="' + td + 'font-weight:700;">' +
+        evEsc(u.uatr || '') + '</td>' +
+        '<td style="' + td + '">' + evEsc(TIP[u.tip] || u.tip || '') + '</td>' +
+        '<td style="' + td + '">' + evEsc(evTarihGoster(u.tarih || '')) + '</td>' +
+        '<td style="' + td + '">' + evEsc(u.saat || '') + '</td>' +
+        '<td style="' + td + '">' + evEsc(u.havalimanıICAO || '') + '</td>' +
+        '<td style="' + td + '">' + evEsc(u.ucusNo || '') + '</td>' +
+        '<td style="' + td + '">' + (u.pax != null ? evEsc(u.pax) : '') + '</td></tr>';
+    }).join('') + '</table>';
 }
 
 function evUyariOzeti(liste){
@@ -24905,7 +25104,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.73.0';
+const APP_SURUM = '9.74.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
