@@ -1,10 +1,13 @@
 {
-  "surum": "9.75.0",
+  "surum": "9.79.0",
   "tarih": "25.12.2026",
   "degisiklikler": [
-    "GCR servis tipi artık YALNIZ yolcu sayısına bakıyor: yolcu varsa D, yoksa P. X (teknik iniş) hiçbir koşulda otomatik üretilmiyor",
-    "OM'deki TECH işareti servis tipini belirlemiyor. O işaret kısa duruşları ayırt etmek için kullanılıyor, gerçek teknik iniş anlamına gelmiyor — 5 yolcu bırakıp boş kalkan uçuş artık XX değil DP üretiyor",
-    "LTBA ve LTFJ'ye teknik iniş yasak olduğu için bu istasyonlarda X kesinlikle çıkmıyor. Kayıtlı onaylı slotta X varsa, o slotun yanlış alındığı uyarı olarak bildiriliyor",
-    "Konu satırı için ayrı 'Konuyu kopyala' düğmesi eklendi; mesaj düğmesi 'Mesajı kopyala' oldu"
+    "GCR slot mesajı artık HER ZAMAN tescille kuruluyor, çağrı adıyla asla. Uçuş SSR81YI çağrı adıyla uçsa bile slot ICABD ile isteniyor — çağrı adlı GCR biçimi farklı olduğu için karıştırılmamalı",
+    "Kaydedilen slotun kontrolü de yalnız tescile bakıyor: çağrı adıyla kaydedilmiş bir slot artık uyarı veriyor",
+    "KAYITLI ONAYLI SLOT kutusunun en üstünde havalimanı yazıyor — slotun hangi istasyona ait olduğu bir bakışta görünüyor",
+    "Permi numarasının üçüncü harfi yazılırken kontrol ediliyor: Türkiye'ye iniş yapan uçuşa CAT (transit üst uçuş) numarası girilirse, üst uçuşa CAG (Türkiye'ye iniş) numarası girilirse uyarı çıkıyor. CA ile başlayıp üçüncü harfi T ya da G olmayan numaralar da bildiriliyor",
+    "Uyarı kaydetmeyi beklemeden, numara yazılırken çıkıyor; kayıtlı numara zaten yanlışsa pencere açılır açılmaz görünüyor. Revize permi numarası da aynı şekilde kontrol ediliyor",
+    "FIC ve HTKM numaralarında tür harfi olmadığı için kontrol edilmiyor",
+    "SLOT/PPR ve diğer kalem pencerelerinde satır aralıkları açıldı — kalemler birbirine çok yakın duruyordu, seçerken zorlanılıyordu"
   ]
 }

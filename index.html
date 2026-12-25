@@ -931,8 +931,8 @@ tr.tk-vurgu > td:first-child{ animation:tkSatirYanipIlk .55s ease-in-out 3;
           <div class="form-group"><label>Uçuş Tipi</label><select id="u-tip" onchange="tipDegisti()">
               <option value="inis">ARR (İniş)</option>
               <option value="kalkis">DEP (Kalkış)</option>
-              <option value="tech_in">TECH Stop (İniş)</option>
-              <option value="tech_out">TECH Stop (Kalkış)</option>
+              <option value="tech_in">Q/T — Quick Turnaround (İniş)</option>
+              <option value="tech_out">Q/T — Quick Turnaround (Kalkış)</option>
             </select></div>
         </div>
         <div style="display:grid;gap:8px;align-items:end;margin-bottom:8px;grid-template-columns:70px 70px 86px 1fr;">
@@ -977,8 +977,8 @@ tr.tk-vurgu > td:first-child{ animation:tkSatirYanipIlk .55s ease-in-out 3;
           <div class="form-group"><label>Uçuş Tipi</label><select id="u2-tip">
               <option value="inis">ARR (İniş)</option>
               <option value="kalkis">DEP (Kalkış)</option>
-              <option value="tech_in">TECH Stop (İniş)</option>
-              <option value="tech_out">TECH Stop (Kalkış)</option>
+              <option value="tech_in">Q/T — Quick Turnaround (İniş)</option>
+              <option value="tech_out">Q/T — Quick Turnaround (Kalkış)</option>
             </select></div>
         </div>
         <div style="display:grid;gap:8px;align-items:end;margin-bottom:8px;grid-template-columns:70px 70px 86px 1fr;">
@@ -1462,7 +1462,7 @@ tr.tk-vurgu > td:first-child{ animation:tkSatirYanipIlk .55s ease-in-out 3;
           <th>Toplam Uçuş</th>
           <th>ARR</th>
           <th>DEP</th>
-          <th>TECH</th>
+          <th>Q/T</th>
           <th>Toplam Vardiya</th>
           <th>OFF</th>
           <th>Yıllık (Y)</th>
@@ -1489,7 +1489,7 @@ tr.tk-vurgu > td:first-child{ animation:tkSatirYanipIlk .55s ease-in-out 3;
     <div class="card-title">📊 Google Sheets'ten Uçuş Aktar</div>
     <p style="font-size:0.8rem;color:var(--muted);margin-bottom:12px;">
       Uçuşlar FLIGHT WATCH dosyasından, giriş yaptığınız hesapla güvenli bağlantı üzerinden çekilir; adres girmeniz gerekmez.<br>
-      Saat UTC+3'e çevrilir. TECH tespiti otomatik yapılır (5 saat kural).
+      Saat UTC+3'e çevrilir. Q/T (Quick Turnaround) tespiti otomatik yapılır (5 saat kural).
     </p>
     <div style="display:flex;gap:8px;margin-bottom:10px;align-items:center;flex-wrap:wrap;">
       <input type="hidden" id="gs-link">
@@ -2179,7 +2179,7 @@ tr.tk-vurgu > td:first-child{ animation:tkSatirYanipIlk .55s ease-in-out 3;
                title="Üst uçuşta Türkiye'de meydan yoktur — uçağın gideceği yer">
             <label>Gideceği Yer (ICAO)</label>
             <input type="text" id="ue-oflt-varis" placeholder="ICAO" maxlength="4" style="text-transform:uppercase;"></div>
-          <div class="form-group"><label>Tip</label><select id="ue-tip"><option value="inis">ARR (İniş)</option><option value="kalkis">DEP (Kalkış)</option><option value="tech_in">TECH Stop (İniş)</option><option value="tech_out">TECH Stop (Kalkış)</option><option value="oflt">OFLT (Üst Uçuş)</option></select></div>
+          <div class="form-group"><label>Tip</label><select id="ue-tip"><option value="inis">ARR (İniş)</option><option value="kalkis">DEP (Kalkış)</option><option value="tech_in">Q/T — Quick Turnaround (İniş)</option><option value="tech_out">Q/T — Quick Turnaround (Kalkış)</option><option value="oflt">OFLT (Üst Uçuş)</option></select></div>
           <div class="form-group" title="Bacak uçuş tarihi — UTC"><label>Tarih (UTC)</label><input type="text" placeholder="GG.AA.YYYY" id="ue-tarih" onblur="normalizeDateInput(this)"></div>
           <div class="form-group om-saat" title="FLIGHT WATCH DEP DATE / STDz — geldiği yerden kalkış saati (UTC). Tarih bacağın kendi tarihinden alınır."><label>Geldiği Yerden Kalkış (UTC)</label><input type="text" placeholder="SS:DD" id="ue-karsi" oninput="omfwLtIpucu(this)" onblur="omfwSaatNormal(this);omfwLtIpucu(this)"><div class="om-lt" id="ue-karsi-lt"></div></div>
           <div class="form-group om-saat" title="Havalimanı saati — UTC"><label>Uçuş Saati (UTC)</label><input type="text" placeholder="SS:DD" id="ue-saat" oninput="omfwLtIpucu(this)" onblur="omfwSaatNormal(this);omfwLtIpucu(this)"><div class="om-lt" id="ue-saat-lt"></div></div>
@@ -2241,7 +2241,7 @@ tr.tk-vurgu > td:first-child{ animation:tkSatirYanipIlk .55s ease-in-out 3;
           <div class="form-group"><label>Tescil</label><input type="text" id="ue2-reg" placeholder="9HGKM" style="text-transform:uppercase;"></div>
           <div class="form-group"><label>Havalimanı (ICAO)</label><select id="ue2-havalimanı"></select></div>
           <div class="form-group"><label>Gideceği Yer</label><input type="text" id="ue2-yer" placeholder="ICAO" maxlength="4" style="text-transform:uppercase;"></div>
-          <div class="form-group"><label>Tip</label><select id="ue2-tip"><option value="inis">ARR (İniş)</option><option value="kalkis">DEP (Kalkış)</option><option value="tech_in">TECH Stop (İniş)</option><option value="tech_out">TECH Stop (Kalkış)</option><option value="oflt">OFLT (Üst Uçuş)</option></select></div>
+          <div class="form-group"><label>Tip</label><select id="ue2-tip"><option value="inis">ARR (İniş)</option><option value="kalkis">DEP (Kalkış)</option><option value="tech_in">Q/T — Quick Turnaround (İniş)</option><option value="tech_out">Q/T — Quick Turnaround (Kalkış)</option><option value="oflt">OFLT (Üst Uçuş)</option></select></div>
           <div class="form-group" title="Bacak uçuş tarihi — UTC"><label>Tarih (UTC)</label><input type="text" placeholder="GG.AA.YYYY" id="ue2-tarih" onblur="normalizeDateInput(this)"></div>
           <div class="form-group om-saat" title="Havalimanı saati — UTC"><label>Uçuş Saati (UTC)</label><input type="text" placeholder="SS:DD" id="ue2-saat" oninput="omfwLtIpucu(this)" onblur="omfwSaatNormal(this);omfwLtIpucu(this)"><div class="om-lt" id="ue2-saat-lt"></div></div>
           <div class="form-group om-saat" title="FLIGHT WATCH ARR DATE / STAz — gideceği yere varış saati (UTC). Tarih bacağın kendi tarihinden alınır."><label>Gideceği Yere Varış (UTC)</label><input type="text" placeholder="SS:DD" id="ue2-karsi" oninput="omfwLtIpucu(this)" onblur="omfwSaatNormal(this);omfwLtIpucu(this)"><div class="om-lt" id="ue2-karsi-lt"></div></div>
@@ -2967,8 +2967,13 @@ function fmtDate(isoStr){
 function tipLabel(tip){
   if(tip==='inis')  return '<span class="tip-badge tip-arr"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 16.5H2M5 12l-3 4.5 4 .5 11-7-1-2-3 1-1-3-2 1 1 3-5 1.5z"/></svg> ARR</span>';
   if(tip==='kalkis') return '<span class="tip-badge tip-dep"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M2 7.5H22M19 12l3-4.5-4-.5-11 7 1 2 3-1 1 3 2-1-1-3 5-1.5z"/></svg> DEP</span>';
-  if(tip==='tech_in')  return '<span class="tip-badge tip-tech-in">TECH↓</span>';
-  if(tip==='tech_out') return '<span class="tip-badge tip-tech-out">TECH↑</span>';
+  /* Q/T = Quick Turnaround (kisa dönüs): uçak konaklamiyor.
+     "TECH" yaniltiyordu — teknik inis saniliyor, oysa yolcu inip
+     biniyor olabilir. Ic kodlar (tech_in / tech_out) ayni kaldi.  */
+  if(tip==='tech_in')  return '<span class="tip-badge tip-tech-in" ' +
+    'title="Quick Turnaround — uçak konaklamıyor (iniş)">Q/T↓</span>';
+  if(tip==='tech_out') return '<span class="tip-badge tip-tech-out" ' +
+    'title="Quick Turnaround — uçak konaklamıyor (kalkış)">Q/T↑</span>';
   return tip;
 }
 function isTech(tip){return tip==='tech_in'||tip==='tech_out';}
@@ -4632,7 +4637,7 @@ function renderRoster(){
           });
           du.forEach(u=>{
             const isTech=u.tip==='tech_in'||u.tip==='tech_out';
-            const tipSym=u.tip==='inis'?'ARR':u.tip==='kalkis'?'DEP':'TECH';
+            const tipSym=u.tip==='inis'?'ARR':u.tip==='kalkis'?'DEP':'Q/T';
             const tipColor=u.tip==='inis'?'var(--arr)':u.tip==='kalkis'?'var(--dep)':'var(--warning)';
             const geceGecisUcus=(u.tarih===erteGun);
             const erteTarihLabel=geceGecisUcus?`<span style="font-size:0.58rem;color:rgba(255,255,255,0.5);margin-left:2px;">${u.tarih.slice(8)}/${u.tarih.slice(5,7)}</span>`:'';
@@ -6177,7 +6182,7 @@ function openUcakEdit(id){
   // Leg1 başlığını u1'in tipine göre güncelle
   const leg1Title=document.getElementById('ue-leg1-title');
   if(leg1Title){
-    const tipStr1=u1.tip==='inis'?'İNİŞ (ARR)':u1.tip==='kalkis'?'KALKIŞ (DEP)':u1.tip==='tech_in'?'TECH İNİŞ':u1.tip==='tech_out'?'TECH KALKIŞ':'';
+    const tipStr1=u1.tip==='inis'?'İNİŞ (ARR)':u1.tip==='kalkis'?'KALKIŞ (DEP)':u1.tip==='tech_in'?'Q/T İNİŞ':u1.tip==='tech_out'?'Q/T KALKIŞ':'';
     leg1Title.textContent=`1. BACAK — ${tipStr1}`;
   }
   if(u2){
@@ -6190,7 +6195,7 @@ function openUcakEdit(id){
     }
     const leg2LabelEl=leg2TitleEl?.parentElement;
     if(leg2LabelEl){
-      const tipStr2=u2.tip==='inis'?'İNİŞ (ARR)':u2.tip==='kalkis'?'KALKIŞ (DEP)':u2.tip==='tech_in'?'TECH İNİŞ':u2.tip==='tech_out'?'TECH KALKIŞ':'';
+      const tipStr2=u2.tip==='inis'?'İNİŞ (ARR)':u2.tip==='kalkis'?'KALKIŞ (DEP)':u2.tip==='tech_in'?'Q/T İNİŞ':u2.tip==='tech_out'?'Q/T KALKIŞ':'';
       // firstChild = text node "2. BACAK — KALKIŞ (DEP)"
       if(leg2LabelEl.firstChild&&leg2LabelEl.firstChild.nodeType===3){
         leg2LabelEl.firstChild.textContent=`2. BACAK — ${tipStr2}`;
@@ -7590,7 +7595,7 @@ function renderRapor(){
     <div class="stat-card"><div class="stat-value" style="color:var(--accent)">${toplamUcus}</div><div class="stat-label">Toplam Uçuş</div></div>
     <div class="stat-card"><div class="stat-value" style="color:var(--arr)">${arrSay}</div><div class="stat-label">ARR (İniş)</div></div>
     <div class="stat-card"><div class="stat-value" style="color:var(--dep)">${depSay}</div><div class="stat-label">DEP (Kalkış)</div></div>
-    <div class="stat-card"><div class="stat-value" style="color:var(--warning)">${techSay}</div><div class="stat-label">TECH Stop</div></div>
+    <div class="stat-card"><div class="stat-value" style="color:var(--warning)">${techSay}</div><div class="stat-label">Q/T (Quick Turnaround)</div></div>
     <div class="stat-card"><div class="stat-value" style="color:${atanmamis>0?'var(--danger)':'var(--success)'}">${atanmamis}</div><div class="stat-label">Atanmamış</div></div>
     <div class="stat-card"><div class="stat-value" style="color:var(--text)">${toplamPax.toLocaleString('tr-TR')}</div><div class="stat-label">Toplam PAX</div></div>
     <div class="stat-card"><div class="stat-value" style="color:var(--text)">${toplamEkip}</div><div class="stat-label">Toplam Ekip</div></div>
@@ -7603,8 +7608,8 @@ function renderRapor(){
   const tipData = [
     {label:'ARR (İniş)',  val:arrSay,  renk:'var(--arr)'},
     {label:'DEP (Kalkış)',val:depSay,  renk:'var(--dep)'},
-    {label:'TECH İniş',   val:ucuslar.filter(u=>u.tip==='tech_in').length,  renk:'var(--warning)'},
-    {label:'TECH Kalkış', val:ucuslar.filter(u=>u.tip==='tech_out').length, renk:'var(--accent2)'},
+    {label:'Q/T İniş',    val:ucuslar.filter(u=>u.tip==='tech_in').length,  renk:'var(--warning)'},
+    {label:'Q/T Kalkış',  val:ucuslar.filter(u=>u.tip==='tech_out').length, renk:'var(--accent2)'},
   ];
   const tipMax = Math.max(...tipData.map(d=>d.val), 1);
   const tipEl = document.getElementById('rapor-tip-chart');
@@ -7731,7 +7736,7 @@ function raporTabloCsvIndir(){
   const { bas, bit } = raporAralikHesapla();
   const ucuslar = U.filter(u=>u.tarih&&u.tarih>=bas&&u.tarih<=bit);
   const vardiyalar = V.filter(v=>v.tarih&&v.tarih>=bas&&v.tarih<=bit);
-  const header = ['Personel','Ünvan','Toplam Uçuş','ARR','DEP','TECH','Toplam Vardiya','OFF','Yıllık','Raporlu','Mazeret','Diğer'];
+  const header = ['Personel','Ünvan','Toplam Uçuş','ARR','DEP','Q/T','Toplam Vardiya','OFF','Yıllık','Raporlu','Mazeret','Diğer'];
   const rows = P.map(p=>{
     const pU = ucuslar.filter(u=>u.atananPersonelId===p.id);
     const pV = vardiyalar.filter(v=>v.personelId===p.id);
@@ -8077,7 +8082,7 @@ function msSuzgecleriKur(){
   ], renderUcakTable);
   msKur('uc-filter-tip', 'Tüm Tipler', [
     { d:'inis', ad:'ARR' }, { d:'kalkis', ad:'DEP' },
-    { d:'tech_in', ad:'TECH İniş' }, { d:'tech_out', ad:'TECH Kalkış' }
+    { d:'tech_in', ad:'Q/T İniş' }, { d:'tech_out', ad:'Q/T Kalkış' }
   ], renderUcakTable);
   msKur('uc-filter-hv', 'Tüm Havalimanları',
     (typeof H !== 'undefined' ? H : []).map(function(h){
@@ -8096,7 +8101,7 @@ function msSuzgecleriKur(){
         return { d:h.icao, ad:h.icao }; }), renderDashboard);
     msKur('db-filter-tip', 'Tüm Tipler', [
       { d:'inis', ad:'ARR' }, { d:'kalkis', ad:'DEP' },
-      { d:'tech_in', ad:'TECH İniş' }, { d:'tech_out', ad:'TECH Kalkış' }
+      { d:'tech_in', ad:'Q/T İniş' }, { d:'tech_out', ad:'Q/T Kalkış' }
     ], renderDashboard);
     msKur('db-filter-atanan', 'Tüm Atananlar',
       (typeof P !== 'undefined' ? P : [])
@@ -10955,8 +10960,10 @@ function gcrUcusVerisi(uatr){
     reg: reg,
     meydan: meydan,
     operator: String(ana.operator || (gidis && gidis.operator) || ''),
-    flightId: String(ana.ucusNo || (gidis && gidis.ucusNo) || reg)
-              .toUpperCase().replace(/[^A-Z0-9]/g, ''),
+    /* GCR mesajinda DAIMA TESCIL kullanilir, cagri adi (callsign)
+       ASLA kullanilmaz: callsign'li GCR bicimi baskadir. Ucus
+       SSR81YI cagri adiyla ucsa bile slot ICABD ile istenir.     */
+    flightId: reg,
     koordineli: gcrKoordineliMi(meydan),
     eksik: [], uyari: []
   };
@@ -11048,10 +11055,45 @@ function gcrGidis(t){
 function gcrSatir(kod, govde, gidisMi){
   return kod + (gidisMi ? ' ' : '') + govde;
 }
+/* ---- GI BRGDS imzasi ----
+   Mesaji kim gonderiyorsa onun kisaltmasi eklenir. Cogu kisi icin
+   ad + soyad bas harfi, ama Bilge UC harf (BHE) ve Engin UC harf
+   (END) kullaniyor — bu yuzden liste acikca yazildi, hesaplanmadi.
+   Listede olmayan biri girerse ad + soyad bas harfi uretilir.     */
+var GCR_IMZA = {
+  'EREN':'ED', 'DURUKAN':'DK', 'NILGUN':'NS',
+  'MEHTAP':'MC', 'BILGE':'BHE', 'ENGIN':'END'
+};
+
+/* Turkce harfleri sadelestirip buyuk harfe cevirir: NİLGÜN -> NILGUN */
+function gcrAdSade(x){
+  var H = { 'Ç':'C','Ğ':'G','İ':'I','Ö':'O','Ş':'S','Ü':'U' };
+  return String(x || '').toLocaleUpperCase('tr-TR')
+    .replace(/[ÇĞİÖŞÜ]/g, function(c){ return H[c] || c; })
+    .replace(/[^A-Z ]/g, '').trim();
+}
+
+function gcrImza(){
+  var kisi = (typeof dhmiGirisPersoneli === 'function') ? dhmiGirisPersoneli() : null;
+  var ad = kisi ? String(kisi.ad || '') : '';
+  if(!ad){
+    var posta = (window._fbUser && window._fbUser.email) || '';
+    ad = (typeof girisAdiKisa === 'function') ? girisAdiKisa(posta) : posta;
+  }
+  var anahtar = gcrAdSade(ad).split(' ')[0];
+  if(!anahtar) return '';
+  if(GCR_IMZA[anahtar]) return GCR_IMZA[anahtar];
+  /* Listede yok — ad ve soyad bas harfinden uret */
+  var soyad = gcrAdSade(kisi ? (kisi.soyad || '') : '');
+  var bas = anahtar.charAt(0) + soyad.charAt(0);
+  return (bas.length === 2) ? bas : '';
+}
+
 function gcrBlok(meydan, satirlar, siSatirlari){
   var o = ['GCR', '/REG', meydan].concat(satirlar);
   (siSatirlari || []).forEach(function(x){ o.push(x); });
-  o.push('GI BRGDS');
+  var im = gcrImza();
+  o.push('GI BRGDS' + (im ? ' ' + im : ''));
   return o.join('\n');
 }
 function gcrSiOpr(t){
@@ -17434,8 +17476,8 @@ function tkModalItemleriCiz(){
       gosterAd = trSlotAd(k.ap);
     }
     h += '<tr style="border-bottom:1px solid var(--border);">'+
-         '<td style="padding:7px 0;font-size:0.85rem;font-weight:600;width:55%;">'+
-           tkEsc(gosterAd)+'</td><td style="padding:7px 0;">';
+         '<td style="padding:13px 0;font-size:0.85rem;font-weight:600;width:55%;">'+
+           tkEsc(gosterAd)+'</td><td style="padding:13px 0;">';
     /* Ucus iptal edilmisse bu kalem icin tek is kaldi: iptali
        tamamlamak. Normal durum butonlari yerine tek dugme gelir. */
     if(tkIptalKalemMi(it.durum)){
@@ -17536,6 +17578,8 @@ function gcrPanelHtml(uatr){
   h += '<div style="font-size:0.78rem;margin-bottom:8px;"><b>Kayitli onayli slot:</b> ';
   if(varMi){
     var sat = [];
+    /* Meydan en uste — slot hangi istasyona ait, bir bakista gorunsun */
+    if(ap.meydan) sat.push(ap.meydan);
     if(ap.turnaround) sat.push('K' + ap.turnaround);
     if(ap.arr)        sat.push('K' + ap.arr);
     if(ap.dep)        sat.push('K ' + ap.dep);
@@ -17571,7 +17615,8 @@ function gcrPanelHtml(uatr){
     'font-family:ui-monospace,monospace;font-size:0.76rem;"></textarea>' +
     '<button onclick="gcrOnayliKaydet(' + U + ')" style="' + kutu +
     'margin-top:5px;border-color:#16a34a;color:#16a34a;font-weight:600;">' +
-    'Onayli slotu kaydet</button></div>';
+    'Onaylı slotu kaydet</button>' +
+    '<div id="gcr-uyum"></div></div>';
 
   return h + '</div>';
 }
@@ -17625,29 +17670,129 @@ function gcrKopyala(ne){
   }
 }
 
-function gcrOnayliKaydet(uatr){
-  var ta = document.getElementById('gcr-onay');
-  if(!ta || !String(ta.value).trim()){
-    if(typeof toast === 'function') toast('Once onay metnini yapistir', 'info');
-    return;
+/* ---- Onayli slot KAYDEDILMEDEN once uyum kontrolu ----
+   Yanlis ucusun slotunu kaydetmek sessiz bir hatadir: sorun ancak
+   revize ya da iptal aninda, yani is isten gectikten sonra ortaya
+   cikiyordu. Tescil, meydan ve tarih burada karsilastirilir.      */
+function gcrOnayUyumsuzluk(uatr, p){
+  var t = gcrUcusVerisi(uatr);
+  if(t.hata) return [];
+  var sorun = [];
+
+  /* 1) TESCIL / CAGRI ADI — govdenin ilk sozcugu */
+  var kimlikler = {};
+  [p.turnaround, p.arr, p.dep].filter(Boolean).forEach(function(g){
+    var c = gcrGovdeCoz(g);
+    if(c && c.flt) kimlikler[c.flt] = true;
+  });
+  var beklenen = {};
+  var no = String(uatr).replace(/\D/g, '');
+  /* Yalniz TESCIL kabul edilir — slot her zaman tescille istenir,
+     cagri adiyla degil.                                          */
+  ((typeof omUcusBul === 'function') ? omUcusBul(no) : []).forEach(function(u){
+    var v = String(u.reg || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if(v) beklenen[v] = true;
+  });
+  var yabanci = Object.keys(kimlikler).filter(function(k){ return !beklenen[k]; });
+  if(yabanci.length && Object.keys(beklenen).length)
+    sorun.push('Tescil uymuyor: slotta <b>' + tkEsc(yabanci.join(', ')) +
+               '</b> yazıyor, bu uçuş <b>' +
+               tkEsc(Object.keys(beklenen).join(' / ')) + '</b>.');
+
+  /* 2) MEYDAN */
+  if(p.meydan && t.meydan && p.meydan !== t.meydan)
+    sorun.push('Meydan uymuyor: slot <b>' + tkEsc(p.meydan) +
+               '</b> meydanına ait, bu uçuş <b>' + tkEsc(t.meydan) + '</b>.');
+
+  /* 3) TARIH — slottaki gun ucusun bacaklarindan biriyle tutmali */
+  var tarihler = {};
+  [p.turnaround, p.arr, p.dep].filter(Boolean).forEach(function(g){
+    var c = gcrGovdeCoz(g);
+    if(c && c.tarih) tarihler[c.tarih] = true;
+  });
+  var ucusGun = [t.arrDDMMM, t.depDDMMM].filter(Boolean);
+  if(ucusGun.length && Object.keys(tarihler).length){
+    var baska = Object.keys(tarihler).filter(function(g){
+      return ucusGun.indexOf(g) < 0;
+    });
+    if(baska.length === Object.keys(tarihler).length)
+      sorun.push('Tarih uymuyor: slotta <b>' + tkEsc(baska.join(', ')) +
+                 '</b> yazıyor, bu uçuş <b>' + tkEsc(ucusGun.join(' – ')) + '</b>.');
   }
-  var p = gcrOnayliCoz(ta.value);
+  return sorun;
+}
+
+function gcrOnayliKaydet(uatr, zorla){
+  /* "Yine de kaydet"te metin kutusuna bakilmaz: cozumlenmis hali
+     zaten _gcrBekleyen'de duruyor. */
+  var p;
+  if(zorla && _gcrBekleyen){
+    p = _gcrBekleyen;
+  } else {
+    var ta = document.getElementById('gcr-onay');
+    if(!ta || !String(ta.value).trim()){
+      if(typeof toast === 'function') toast('Önce onay metnini yapıştır', 'info');
+      return;
+    }
+    p = gcrOnayliCoz(ta.value);
+  }
   if(!p.turnaround && !p.arr && !p.dep){
     if(typeof toast === 'function')
-      toast('Metinde onayli (K ya da H) slot satiri bulunamadi', 'error');
+      toast('Metinde onaylı (K ya da H) slot satırı bulunamadı', 'error');
     return;
+  }
+  /* Uyum kontrolu — sorun varsa kaydetmeden once goster */
+  if(!zorla){
+    var sorun = gcrOnayUyumsuzluk(uatr, p);
+    if(sorun.length){
+      _gcrBekleyen = p;
+      var el = document.getElementById('gcr-uyum');
+      if(el) el.innerHTML =
+        '<div style="margin-top:7px;padding:9px 11px;border-radius:7px;' +
+        'border:1px solid var(--danger);background:rgba(255,59,48,.10);' +
+        'font-size:0.78rem;line-height:1.6;">' +
+        '<b style="color:var(--danger);">Bu slot bu uçuşa ait görünmüyor</b><br>' +
+        sorun.map(function(x){ return '• ' + x; }).join('<br>') +
+        '<div style="margin-top:7px;">' +
+        '<button onclick="gcrOnayliKaydet(' + evJsMetin(String(uatr)) + ',true)" ' +
+        'style="padding:5px 12px;border-radius:5px;cursor:pointer;font-size:0.74rem;' +
+        'font-family:inherit;border:1px solid var(--danger);background:transparent;' +
+        'color:var(--danger);font-weight:600;">Yine de kaydet</button>' +
+        '<button onclick="gcrUyumKapat()" style="margin-left:6px;padding:5px 12px;' +
+        'border-radius:5px;cursor:pointer;font-size:0.74rem;font-family:inherit;' +
+        'border:1px solid var(--border);background:transparent;color:var(--muted);">' +
+        'Vazgeç</button></div></div>';
+      if(typeof toast === 'function')
+        toast('Slot bu uçuşa ait görünmüyor — kontrol et', 'error');
+      return;
+    }
   }
   p.meydan = p.meydan || gcrUcusVerisi(uatr).meydan;
   p.kayit = (typeof todayStr === 'function') ? todayStr() : '';
   gcrOnayliYaz(uatr, p);
-  if(typeof toast === 'function') toast('Onayli slot kaydedildi', 'success');
-  tkModalItemleriCiz();
+  _gcrBekleyen = null;
+  if(typeof toast === 'function') toast('Onaylı slot kaydedildi', 'success');
+  gcrPanelTazele();
+}
+
+/* Pencere kapaliyken yeniden cizim denenmez */
+function gcrPanelTazele(){
+  if(typeof _tkAcik === 'undefined' || !_tkAcik) return;
+  if(!document.getElementById('tk-modal-items')) return;
+  try{ tkModalItemleriCiz(); }catch(e){}
+}
+
+var _gcrBekleyen = null;
+function gcrUyumKapat(){
+  _gcrBekleyen = null;
+  var el = document.getElementById('gcr-uyum');
+  if(el) el.innerHTML = '';
 }
 
 function gcrOnayliSil(uatr){
   gcrOnayliYaz(uatr, null);
-  if(typeof toast === 'function') toast('Onayli slot kaydi silindi', 'info');
-  tkModalItemleriCiz();
+  if(typeof toast === 'function') toast('Onaylı slot kaydı silindi', 'info');
+  gcrPanelTazele();
 }
 
 /* ---- Hucre rengi kutucuklari ---- */
@@ -19247,6 +19392,10 @@ function pmModalCiz(uatr){
            'font-size:0.74rem;">';
     }
     h += '</span>';
+    /* Kayitli numara zaten yanlissa pencere acilir acilmaz gorunsun */
+    if(a.permiAsama)
+      h += '<div id="pm-permi-uyari">' +
+           pmPermiNoUyariHtml(uatr, pm.permiNo) + '</div>';
     /* ---- REVIZE PERMI SATIRI ----
        Yalniz permi onaylandiktan sonra anlamli. Numara kutusu bos
        gelir; doldurulursa ya da "permi no ayni" isaretlenirse permi
@@ -19280,6 +19429,9 @@ function pmModalCiz(uatr){
            (pm.revizeAyni ? 'var(--accent)' : 'var(--border)') + ';' +
            'background:' + (pm.revizeAyni ? 'rgba(125,145,255,.18)' : 'transparent') + ';' +
            'color:var(--text);">' + (pm.revizeAyni ? '☑' : '☐') + ' permi no aynı</span>';
+      /* Revize numarasinda da tur harfi (CAT / CAG) kontrol edilir */
+      h += '<div id="pm-revize-uyari">' +
+           pmPermiNoUyariHtml(uatr, pm.revizePermiNo) + '</div>';
       /* Gecerlilik pencereleri ve asim uyarisi */
       var pd = permiDurumu(uatr);
       if(pd && pd.bacaklar.length){
@@ -19423,12 +19575,60 @@ function pmAlanDegis(uatr, alan, deger){
   if(_tkAcik && _tkAcik.acdocs){ acModalCiz(uatr); acModalOzet(uatr); }
   else { pmModalCiz(uatr); pmOzetGuncelle(uatr); }
 }
+/* ---- PERMI NUMARASI TURU KONTROLU ----
+   SHGM permilerinde ucuncu harf permi TURUNU soyler:
+     CAT... = transit UST UCUS permisi
+     CAG... = Turkiye'ye genel havacilik ucusu permisi
+   FIC ve HTKM numaralarinda tur harfi yoktur, kontrol edilmez.
+   Yanlis harf sessiz bir hatadir: numara dogru gorunur ama baska
+   tur permiyi isaret eder. Bu yuzden numara YAZILIRKEN uyarilir. */
+function pmPermiNoUyari(uatr, no){
+  var x = String(no || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if(!x) return '';
+  var k = (typeof CHK !== 'undefined') ? CHK[String(uatr).replace(/\D/g, '')] : null;
+  var oflt = !!(k && k._overflight);
+
+  if(/^CAT/.test(x) && !oflt)
+    return 'Bu uçuş Türkiye\'ye iniş yapıyor ama <b>' + tkEsc(x) +
+           '</b> numarası <b>CAT</b> ile başlıyor — CAT transit <b>üst uçuş</b> ' +
+           'permisidir. İniş yapan uçuş için numara <b>CAG</b> ile başlamalı. ' +
+           'Numarayı kontrol edin.';
+  if(/^CAG/.test(x) && oflt)
+    return 'Bu kayıt <b>üst uçuş</b> ama <b>' + tkEsc(x) +
+           '</b> numarası <b>CAG</b> ile başlıyor — CAG Türkiye\'ye <b>iniş</b> ' +
+           'yapan genel havacılık uçuşunun permisidir. Üst uçuş için numara ' +
+           '<b>CAT</b> ile başlamalı. Numarayı kontrol edin.';
+  /* CA ile basliyor ama ucuncu harf T ya da G degil */
+  if(/^CA[^TG]/.test(x))
+    return '<b>' + tkEsc(x) + '</b> — SHGM permi numaraları <b>CAT</b> ' +
+           '(transit üst uçuş) ya da <b>CAG</b> (Türkiye’ye iniş) ile başlar. ' +
+           'Üçüncü harfi kontrol edin.';
+  return '';
+}
+
+function pmPermiNoUyariHtml(uatr, no){
+  var m = pmPermiNoUyari(uatr, no);
+  return m
+    ? '<div style="margin-top:5px;padding:7px 10px;border-radius:6px;' +
+      'border:1px solid var(--warning);background:rgba(234,179,8,.12);' +
+      'font-size:0.74rem;line-height:1.55;">\u26a0 ' + m + '</div>'
+    : '';
+}
+
+/* Uyari kutusunu permi numarasi kutusunun altinda gosterir */
+function pmPermiNoUyariCiz(uatr, no, kimlik){
+  var el = document.getElementById(kimlik || 'pm-permi-uyari');
+  if(el) el.innerHTML = pmPermiNoUyariHtml(uatr, no);
+}
+
 function pmPermiNoDegis(uatr, deger){
   var pm = pmAl(uatr);
   pm.permiNo = String(deger||'').trim().toUpperCase();
   /* CL'ye girilen permi numarasi overflight kaydina ve OFLT formuna
      da gecsin — iki yer tek numara tutar.                          */
   try{ ofltPermiCLdenGeldi(uatr, pm.permiNo); }catch(e){}
+  /* Yazarken uyar — kaydetmeyi beklemeden hatayi gorsun */
+  try{ pmPermiNoUyariCiz(uatr, pm.permiNo); }catch(e){}
   pmOzetGuncelle(uatr);
   if(typeof tkRender === 'function') tkRender();
 }
@@ -19478,6 +19678,8 @@ function pmRevizeNoDegis(uatr, deger){
   delete pm._revizeNoKopya;          /* elle yazildi */
   if(pm.revizePermiNo) pmRevizeOnayla(uatr);
   else if(!pm.revizeAyni){ pm.revizeDurum = ''; delete pm.revizeAnd; }
+  /* Revize numarasinda da tur harfi kontrol edilir */
+  try{ pmPermiNoUyariCiz(uatr, pm.revizePermiNo, 'pm-revize-uyari'); }catch(e){}
   if(typeof tkDokunuldu === 'function') tkDokunuldu(uatr);
   pmOzetGuncelle(uatr);
   try{ save(); }catch(e){}
@@ -25146,7 +25348,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.75.0';
+const APP_SURUM = '9.79.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
