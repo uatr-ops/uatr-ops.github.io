@@ -10871,7 +10871,10 @@ function tkUcluOzet(alanKod, alan, ap){
 var GCR = {
   esikDk: 30,        /* bu dakikanin altindaki fark revize gerektirmez */
   maxGece: 9,        /* bundan uzun konaklama turnaround'a sigmaz     */
-  svcPax:'D', svcFerry:'P', svcTech:'X'
+  svcPax:'D', svcFerry:'P',
+  /* X (teknik inis) OTOMATIK URETILMEZ — bkz. gcrServis.
+     Bu meydanlara teknik inis yasak oldugu icin X kesinlikle yazilmaz. */
+  techYasak: ['LTBA', 'LTFJ']
 };
 
 var GCR_AY = ['JAN','FEB','MAR','APR','MAY','JUN',
@@ -10909,9 +10912,13 @@ function gcrAcAlan(reg){
   return { deger: gcrPad3(koltuk) + tip, hata:'' };
 }
 
-/* Servis tipi: yolcu varsa D, ferry ise P, teknik inis X */
-function gcrServis(tip, pax){
-  if(tip === 'tech_in' || tip === 'tech_out') return GCR.svcTech;
+/* Servis tipi YALNIZ yolcu sayisina bakar: yolcu varsa D, yoksa P.
+   OM'deki "TECH" isareti kullanicinin kendi kisa notudur — gercek
+   teknik inis demek DEGILDIR, bu yuzden servis tipini belirlemez.
+   (Ornek: 5 yolcu birakip bos kalkan ucus OM'de TECH yazar ama
+   servis tipi DP olmalidir, XX degil.)
+   LTBA ve LTFJ'ye teknik inis zaten YASAK — oralarda X asla cikmaz. */
+function gcrServis(pax){
   var n = parseInt(pax, 10);
   if(isNaN(n)) return GCR.svcPax;              /* bos / TBA -> D */
   return (n >= 1) ? GCR.svcPax : GCR.svcFerry;
@@ -10965,7 +10972,7 @@ function gcrUcusVerisi(uatr){
     t.arrDDMMM = gcrDdmmm(gu.tarih);
     t.staHHMM  = gcrSaat(gu.saat);
     t.originIcao = String(gelis._from || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    t.svcArr = gcrServis(gelis.tip, gelis.pax);
+    t.svcArr = gcrServis(gelis.pax);
     t.arrHazir = !!(t.arrDDMMM && t.staHHMM && gcrIcaoGecerli(t.originIcao));
     if(!gcrIcaoGecerli(t.originIcao))
       t.eksik.push('GELİŞ: kalkış meydanı (FROM) okunamadı — "' +
@@ -10982,7 +10989,7 @@ function gcrUcusVerisi(uatr){
     t.depDDMMM = gcrDdmmm(gd.tarih);
     t.stdHHMM  = gcrSaat(gd.saat);
     t.destIcao = String(gidis._to || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    t.svcDep = gcrServis(gidis.tip, gidis.pax);
+    t.svcDep = gcrServis(gidis.pax);
     t.depHazir = !!(t.depDDMMM && t.stdHHMM && gcrIcaoGecerli(t.destIcao));
     if(!gcrIcaoGecerli(t.destIcao))
       t.eksik.push('KALKIŞ: varış meydanı (TO) okunamadı — "' +
@@ -11003,6 +11010,22 @@ function gcrUcusVerisi(uatr){
   t.split = (t.arrHazir && t.depHazir) ? (t.gece > GCR.maxGece) : true;
   if(!gcrIcaoGecerli(meydan))
     t.uyari.push('Meydan kodu geçerli ICAO değil: "' + meydan + '"');
+
+  /* LTBA / LTFJ: teknik inis yasak. Servis tipi zaten yalniz yolcudan
+     uretildigi icin X cikmaz; ama KAYITLI onayli slotta X varsa, o slot
+     yanlis alinmis demektir — sessiz kalinmaz.                       */
+  if(GCR.techYasak.indexOf(meydan) >= 0){
+    var ap0 = gcrOnayliAl(no);
+    var xVar = [ap0 && ap0.turnaround, ap0 && ap0.arr, ap0 && ap0.dep]
+      .filter(Boolean).some(function(g){
+        var c = gcrGovdeCoz(g);
+        return c && /X/.test(c.svc);
+      });
+    if(xVar)
+      t.uyari.push(meydan + ' için kayıtlı onaylı slotta X (teknik iniş) servis ' +
+                   'tipi var. Bu istasyona teknik iniş yasak — slot yanlış alınmış, ' +
+                   'kontrol edin.');
+  }
   return t;
 }
 
@@ -17570,17 +17593,36 @@ function gcrUret(uatr, kip){
       tkEsc(r.metin) + '</textarea>' +
     '<button onclick="gcrKopyala()" style="margin-top:5px;padding:6px 14px;border-radius:6px;' +
       'cursor:pointer;font-size:0.76rem;font-family:inherit;border:1px solid var(--accent);' +
-      'background:var(--accent);color:#04121f;font-weight:700;">Kopyala</button>';
+      'background:var(--accent);color:#04121f;font-weight:700;">Mesajı kopyala</button>' +
+    (r.konu ? '<button onclick="gcrKopyala(\'konu\')" style="margin-top:5px;margin-left:6px;' +
+      'padding:6px 14px;border-radius:6px;cursor:pointer;font-size:0.76rem;' +
+      'font-family:inherit;border:1px solid var(--border);background:transparent;' +
+      'color:var(--text);font-weight:600;">Konuyu kopyala</button>' : '');
   if(r.konu) el.setAttribute('data-konu', r.konu);
 }
 
-function gcrKopyala(){
-  var ta = document.getElementById('gcr-mesaj');
-  if(!ta || !ta.value) return;
+function gcrKopyala(ne){
+  var metin;
+  if(ne === 'konu'){
+    var el = document.getElementById('gcr-cikti');
+    metin = el ? el.getAttribute('data-konu') : '';
+  } else {
+    var ta = document.getElementById('gcr-mesaj');
+    metin = ta ? ta.value : '';
+  }
+  if(!metin) return;
+  var ad = (ne === 'konu') ? 'Konu kopyalandı' : 'Mesaj kopyalandı';
   try{
-    navigator.clipboard.writeText(ta.value);
-    if(typeof toast === 'function') toast('Kopyalandi', 'success');
-  }catch(e){ ta.select(); try{ document.execCommand('copy'); }catch(e2){} }
+    navigator.clipboard.writeText(metin);
+    if(typeof toast === 'function') toast(ad, 'success');
+  }catch(e){
+    var kutu = document.createElement('textarea');
+    kutu.value = metin; document.body.appendChild(kutu);
+    kutu.select();
+    try{ document.execCommand('copy'); if(typeof toast === 'function') toast(ad, 'success'); }
+    catch(e2){}
+    document.body.removeChild(kutu);
+  }
 }
 
 function gcrOnayliKaydet(uatr){
@@ -25104,7 +25146,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.74.0';
+const APP_SURUM = '9.75.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;

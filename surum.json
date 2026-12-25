@@ -1,14 +1,10 @@
 {
-  "surum": "9.74.0",
+  "surum": "9.75.0",
   "tarih": "25.12.2026",
   "degisiklikler": [
-    "Durum süzgeci (Tümü / Süresi dolmuş + yaklaşanlar / …) araç çubuğundan filtre paneline taşındı ve kısaldı; artık etkin filtre sayısına da dahil",
-    "Çoklu seçim kutularına arama eklendi: uçak tipine GL yazınca yalnız GLEX, GL6T, GL7T, GLF5, GLF6 kalıyor. Arama açıkken 'Tümü' düğmesi yalnız görünenleri seçiyor. Seçenek sayısı sekizden azsa arama kutusu çıkmıyor",
-    "Tarih aralığı kutuları gün.ay.yıl oldu ve uygulamanın akıllı tarih yazımını tanıyor: 9 · 9,3 · 9,3,27 · 03Mar27 · 4 Eylül 2027 · 2027-03-09",
-    "Okunamayan ya da takvimde olmayan tarih (31.02 gibi) kabul edilmiyor, eski değer korunuyor ve uyarı veriliyor",
-    "Alan başlıkları (MTOW, KOLTUK, BİTİŞE KALAN, TARİH ARALIĞI, DURUM, UÇAK TİPİ, TARİH ALANI) ortalanıp yuvarlak köşeli kutuya alındı — MTOW ile KOLTUK kutuları artık birbirine karışmıyor",
-    "FİRMALAR sekmesinde firma adına tıklayınca o firmanın uçakları hemen altında açılıyor (tescil, ICAO, MTOW, koltuk, uçuşa elverişlilik, 3. şahıs sigorta); tekrar tıklayınca kapanıyor",
-    "UÇAKLAR sekmesinde tescile tıklayınca o uçağın uçuşları açılıyor (UATR, tip, tarih, saat, meydan, uçuş no, PAX) — en yeniden eskiye, en çok 25 kayıt",
-    "Firma adına ya da tescile ÇİFT tıklayınca DÜZENLE penceresi açılıyor"
+    "GCR servis tipi artık YALNIZ yolcu sayısına bakıyor: yolcu varsa D, yoksa P. X (teknik iniş) hiçbir koşulda otomatik üretilmiyor",
+    "OM'deki TECH işareti servis tipini belirlemiyor. O işaret kısa duruşları ayırt etmek için kullanılıyor, gerçek teknik iniş anlamına gelmiyor — 5 yolcu bırakıp boş kalkan uçuş artık XX değil DP üretiyor",
+    "LTBA ve LTFJ'ye teknik iniş yasak olduğu için bu istasyonlarda X kesinlikle çıkmıyor. Kayıtlı onaylı slotta X varsa, o slotun yanlış alındığı uyarı olarak bildiriliyor",
+    "Konu satırı için ayrı 'Konuyu kopyala' düğmesi eklendi; mesaj düğmesi 'Mesajı kopyala' oldu"
   ]
 }
