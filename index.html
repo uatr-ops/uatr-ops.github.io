@@ -20190,7 +20190,14 @@ function evSirala(alan){
    Iki sekmenin ayri durumu var: ucak filtresi firma listesine,
    firma filtresi ucak listesine uygulanmaz.                       */
 var _evFiltre = {
-  acik: false,
+  /* Varsayilan ACIK: panel ancak cizildiginde gorunur ve eskiden
+     yalnizca dugmeye basilinca ciziliyordu — sayfa ilk acildiginda
+     filtrelerin hic olmadigi izlenimi veriyordu. Kullanicinin
+     kapattigi durum tarayicida saklanir.                          */
+  acik: (function(){
+    try{ return localStorage.getItem('om_ev_filtre_acik') !== '0'; }
+    catch(e){ return true; }
+  })(),
   ucak:  { mtowMin:'', mtowMax:'', kolMin:'', kolMax:'',
            tarihKip:'', gun:'', bas:'', son:'' },
   firma: { tarihKip:'', gun:'', bas:'', son:'' }
@@ -20226,6 +20233,7 @@ function evFiltreSayisi(){
 
 function evFiltreAcKapa(){
   _evFiltre.acik = !_evFiltre.acik;
+  try{ localStorage.setItem('om_ev_filtre_acik', _evFiltre.acik ? '1' : '0'); }catch(e){}
   evFiltreCiz();
 }
 
@@ -20268,7 +20276,9 @@ function evFiltreRozet(){
   var d = document.getElementById('ev-filtre-dugme');
   if(!d) return;
   var n = evFiltreSayisi();
-  d.textContent = n ? ('⚙️ Filtre (' + n + ')') : '⚙️ Filtre';
+  /* Ok isareti, dugmenin bir acma-kapama oldugunu belli eder */
+  d.textContent = (_evFiltre.acik ? '▲ ' : '▼ ') +
+                  (n ? ('Filtre (' + n + ')') : 'Filtre');
   d.style.borderColor = n ? 'var(--accent)' : '';
   d.style.color       = n ? 'var(--accent)' : '';
 }
@@ -21361,7 +21371,13 @@ function evRender(){
   if(bos) bos.style.display = liste.length ? 'none' : 'block';
 
   try{ evOzetCiz(liste, ara); }catch(e){}
-  try{ evFiltreRozet(); }catch(e){}
+  /* Panel HENUZ CIZILMEDIYSE burada cizilir. Her cizimde yeniden
+     kurulsaydi MTOW kutusuna yazarken odak kaybolurdu; o yuzden
+     yalniz ilk sefer. Sekme degisiminde evSekme ayrica cagirir.  */
+  try{
+    var fk = document.getElementById('ev-filtre');
+    if(fk && !fk.innerHTML) evFiltreCiz(); else evFiltreRozet();
+  }catch(e){}
 
   tbody.innerHTML = liste.map(function(k){
     var hucre = sutunlar.map(function(s){
@@ -24303,7 +24319,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.71.0';
+const APP_SURUM = '9.72.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;

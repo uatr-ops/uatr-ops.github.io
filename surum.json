@@ -1,13 +1,9 @@
 {
-  "surum": "9.71.0",
+  "surum": "9.72.0",
   "tarih": "25.12.2026",
   "degisiklikler": [
-    "VERİ sekmesine filtre paneli eklendi — arama kutusunun yanındaki ⚙️ Filtre düğmesiyle açılıyor, kaç filtrenin etkin olduğunu düğmenin üstünde gösteriyor",
-    "UÇAKLAR: MTOW için en az / en çok kutuları (10000–40000 gibi bir aralık ya da tek bir değer için ikisine aynı sayı), koltuk sayısı için aynı şekilde, uçak tipi için çoklu seçim (her tipin yanında kaç uçak olduğu yazıyor)",
-    "FİRMALAR: uyruk için çoklu seçim",
-    "Tarih filtresi iki şekilde çalışıyor: 7g / 15g / 30g / 60g düğmeleriyle bitişe o kadar gün kalanlar, ya da iki tarih girerek belli bir aralık. Aynı düğmeye tekrar basmak filtreyi kaldırıyor",
-    "Tarih koşulunun hangi alana uygulanacağı seçilebiliyor: uçaklarda uçuşa elverişlilik ve 3. şahıs sigorta, firmalarda işletme ruhsatı, yetki belgesi, anlaşma ve mali mesuliyet sigortası. Alan seçilmezse koşul hepsine uygulanıyor — biri bile tutarsa kayıt listede kalıyor",
-    "İki sekmenin filtresi ayrı tutuluyor: uçak filtresi firma listesini, firma filtresi uçak listesini etkilemiyor",
-    "Filtre mevcut arama kutusu ve durum süzgeciyle birlikte çalışıyor"
+    "Filtre paneli artık sayfa açılır açılmaz görünüyor. 9.71.0'da panel yalnızca düğmeye basıldığında çiziliyordu — VERİ sekmesine girildiğinde filtreler hiç yokmuş gibi görünüyordu",
+    "Panelin açık/kapalı durumu tarayıcıda saklanıyor: kapatırsan kapalı kalıyor",
+    "Düğme artık ok işaretiyle açılıp kapandığını belli ediyor (▲ Filtre / ▼ Filtre) ve etkin filtre sayısını gösteriyor"
   ]
 }
