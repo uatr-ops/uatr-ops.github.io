@@ -10807,6 +10807,471 @@ function tkUcluOzet(alanKod, alan, ap){
            renk: d ? { bg:d.renk, fg:d.yazi } : { bg:'transparent', fg:'var(--muted)' } };
 }
 
+/* ==================== GCR SLOT MESAJI ====================
+   Koordinatore gonderilen slot mesajini uretir. Butun veri zaten
+   OM'de: tarife ucus kaydinda, koltuk ve tip EVU'da, koordineli
+   meydan listesi TK_SLOT_MEYDAN'da. Arka uca ihtiyac yok.
+
+   DIKKAT — SAAT: OM yerel saat (UTC+3) gosterir, GCR mesaji UTC
+   ister. Her saat lokalToUtc ile cevrilir; cevrim tarihi de
+   kaydirabilir (00:30 lokal -> bir onceki gun 21:30 UTC).        */
+var GCR = {
+  esikDk: 30,        /* bu dakikanin altindaki fark revize gerektirmez */
+  maxGece: 9,        /* bundan uzun konaklama turnaround'a sigmaz     */
+  svcPax:'D', svcFerry:'P', svcTech:'X'
+};
+
+var GCR_AY = ['JAN','FEB','MAR','APR','MAY','JUN',
+              'JUL','AUG','SEP','OCT','NOV','DEC'];
+
+function gcrDdmmm(iso){
+  var p = String(iso || '').slice(0, 10).split('-');
+  if(p.length !== 3) return '';
+  var ay = parseInt(p[1], 10);
+  if(!(ay >= 1 && ay <= 12)) return '';
+  return p[2] + GCR_AY[ay - 1];
+}
+
+function gcrSaat(hhmm){
+  var s = String(hhmm || '').replace(/[^0-9]/g, '');
+  return (s.length === 4) ? s : '';
+}
+
+function gcrPad3(n){
+  var s = String(Math.max(0, Math.round(n || 0)));
+  while(s.length < 3) s = '0' + s;
+  return s.slice(-3);
+}
+
+/* Ucak alani: koltuk sayisi 3 hane + ICAO tip — "015GLEX" */
+function gcrAcAlan(reg){
+  var r = String(reg || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  var u = (typeof EVU !== 'undefined') ? EVU[r] : null;
+  if(!u) return { deger:'', hata: r + ' uçak listesinde yok.' };
+  var tip = String(u.icao || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  var koltuk = parseInt(u.koltuk, 10);
+  if(!tip)        return { deger:'', hata: r + ' için ICAO uçak tipi boş.' };
+  if(isNaN(koltuk) || koltuk <= 0)
+                  return { deger:'', hata: r + ' için koltuk sayısı boş.' };
+  return { deger: gcrPad3(koltuk) + tip, hata:'' };
+}
+
+/* Servis tipi: yolcu varsa D, ferry ise P, teknik inis X */
+function gcrServis(tip, pax){
+  if(tip === 'tech_in' || tip === 'tech_out') return GCR.svcTech;
+  var n = parseInt(pax, 10);
+  if(isNaN(n)) return GCR.svcPax;              /* bos / TBA -> D */
+  return (n >= 1) ? GCR.svcPax : GCR.svcFerry;
+}
+
+function gcrKoordineliMi(icao){
+  return TK_SLOT_MEYDAN.indexOf(String(icao || '').toUpperCase()) >= 0;
+}
+
+function gcrIcaoGecerli(k){
+  return /^[A-Z]{4}$/.test(String(k || '').toUpperCase());
+}
+
+/* Bir UATR icin GCR'in ihtiyac duydugu her seyi toplar.
+   Bir bacak eksik olsa bile DIGER bacak icin mesaj uretilebilir. */
+function gcrUcusVerisi(uatr){
+  var no = String(uatr || '').replace(/\D/g, '');
+  var ucuslar = (typeof omUcusBul === 'function') ? omUcusBul(no) : [];
+  var gelis = null, gidis = null;
+  ucuslar.forEach(function(u){
+    var t = u.tip || '';
+    if(t === 'inis'   || t === 'tech_in')  gelis = u;
+    if(t === 'kalkis' || t === 'tech_out') gidis = u;
+  });
+  if(!gelis && !gidis) return { hata: 'UATR ' + no + ' için uçuş kaydı bulunamadı.' };
+
+  var ana = gelis || gidis;
+  var meydan = String(ana.havalimanıICAO || '').toUpperCase();
+  var reg = String(ana.reg || (gidis && gidis.reg) || '').toUpperCase()
+            .replace(/[^A-Z0-9]/g, '');
+
+  var t = {
+    uatr: no,
+    reg: reg,
+    meydan: meydan,
+    operator: String(ana.operator || (gidis && gidis.operator) || ''),
+    flightId: String(ana.ucusNo || (gidis && gidis.ucusNo) || reg)
+              .toUpperCase().replace(/[^A-Z0-9]/g, ''),
+    koordineli: gcrKoordineliMi(meydan),
+    eksik: [], uyari: []
+  };
+
+  var ac = gcrAcAlan(reg);
+  t.acField = ac.deger;
+  if(ac.hata) t.uyari.push(ac.hata);
+
+  /* GELIS bacagi — OM yerel saat tutar, GCR UTC ister */
+  if(gelis && gelis.tarih && gelis.saat){
+    var gu = lokalToUtc(gelis.tarih, gelis.saat);
+    t.arrISO   = gu.tarih;
+    t.arrDDMMM = gcrDdmmm(gu.tarih);
+    t.staHHMM  = gcrSaat(gu.saat);
+    t.originIcao = String(gelis._from || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    t.svcArr = gcrServis(gelis.tip, gelis.pax);
+    t.arrHazir = !!(t.arrDDMMM && t.staHHMM && gcrIcaoGecerli(t.originIcao));
+    if(!gcrIcaoGecerli(t.originIcao))
+      t.eksik.push('GELİŞ: kalkış meydanı (FROM) okunamadı — "' +
+                   (gelis._from || 'boş') + '"');
+  } else {
+    t.arrHazir = false;
+    t.eksik.push('GELİŞ: tarih ya da saat girilmemiş');
+  }
+
+  /* GIDIS bacagi */
+  if(gidis && gidis.tarih && gidis.saat){
+    var gd = lokalToUtc(gidis.tarih, gidis.saat);
+    t.depISO   = gd.tarih;
+    t.depDDMMM = gcrDdmmm(gd.tarih);
+    t.stdHHMM  = gcrSaat(gd.saat);
+    t.destIcao = String(gidis._to || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    t.svcDep = gcrServis(gidis.tip, gidis.pax);
+    t.depHazir = !!(t.depDDMMM && t.stdHHMM && gcrIcaoGecerli(t.destIcao));
+    if(!gcrIcaoGecerli(t.destIcao))
+      t.eksik.push('KALKIŞ: varış meydanı (TO) okunamadı — "' +
+                   (gidis._to || 'boş') + '"');
+  } else {
+    t.depHazir = false;
+    t.eksik.push('KALKIŞ: tarih ya da saat girilmemiş');
+  }
+
+  /* Konaklama — 9 geceyi asarsa turnaround tek satira sigmaz */
+  t.gece = 0;
+  if(t.arrHazir && t.depHazir){
+    t.gece = Math.round(
+      (Date.parse(t.depISO + 'T00:00:00Z') - Date.parse(t.arrISO + 'T00:00:00Z'))
+      / 86400000);
+    if(t.gece < 0) t.uyari.push('Kalkış tarihi varıştan önce — tarifeyi kontrol edin.');
+  }
+  t.split = (t.arrHazir && t.depHazir) ? (t.gece > GCR.maxGece) : true;
+  if(!gcrIcaoGecerli(meydan))
+    t.uyari.push('Meydan kodu geçerli ICAO değil: "' + meydan + '"');
+  return t;
+}
+
+/* ---- Mesaj govdeleri ---- */
+function gcrTurnaround(t){
+  return [t.flightId, t.arrDDMMM, t.acField,
+          t.originIcao + t.staHHMM,
+          t.stdHHMM + (t.gece > 0 ? String(t.gece) : '') + t.destIcao,
+          t.svcArr + t.svcDep].join(' ');
+}
+function gcrGelis(t){
+  return [t.flightId, t.arrDDMMM, t.acField,
+          t.originIcao + t.staHHMM, t.svcArr].join(' ');
+}
+function gcrGidis(t){
+  return [t.flightId, t.depDDMMM, t.acField,
+          t.stdHHMM + t.destIcao, t.svcDep].join(' ');
+}
+/* Gidis satirinda aksiyon kodu ile govde ARASINDA bosluk olur */
+function gcrSatir(kod, govde, gidisMi){
+  return kod + (gidisMi ? ' ' : '') + govde;
+}
+function gcrBlok(meydan, satirlar, siSatirlari){
+  var o = ['GCR', '/REG', meydan].concat(satirlar);
+  (siSatirlari || []).forEach(function(x){ o.push(x); });
+  o.push('GI BRGDS');
+  return o.join('\n');
+}
+function gcrSiOpr(t){
+  return t.operator ? ['SI OPR ' + String(t.operator).toUpperCase()] : [];
+}
+
+/* ---- Onayli slot metnini coz ----
+   Koordinatorden gelen mailin TAMAMI yapistirilabilir; yalniz GCR
+   bicimine uyan parcalar alinir.
+     K = kabul edilen        H = revize reddedildi, eski gecerli
+     N/R = talep satiri      X/D/U/C = iptal veya red — ASLA alinmaz */
+function gcrOnayliCoz(metin){
+  var r = { turnaround:'', arr:'', dep:'', idArr:'', idDep:'', meydan:'' };
+  if(!metin) return r;
+  var s = String(metin).toUpperCase().replace(/\u00A0/g, ' ');
+  var duz = s.replace(/\s+/g, ' ');
+
+  var ACT = '([NCRDKUXH])', ID = '[A-Z0-9]{3,8}', TARIH = '\\d{2}[A-Z]{3}';
+  var TIP = '\\d{3}[A-Z0-9]{2,6}';
+  var GELIS = '[A-Z]{4}\\d{4}', GIDIS = '\\d{4}\\d?[A-Z]{4}';
+  var SON = '(?![A-Z0-9])';
+
+  function oncelik(k){
+    if(k === 'K') return 3;
+    if(k === 'H') return 2;
+    if(k === 'N' || k === 'R') return 1;
+    return 0;                                   /* X, D, U, C */
+  }
+  function sec(aday, mevcut){
+    if(oncelik(aday.kod) === 0) return mevcut;  /* iptal/red asla alinmaz */
+    if(!mevcut) return aday;
+    return oncelik(aday.kod) > oncelik(mevcut.kod) ? aday : mevcut;
+  }
+
+  var m, tSec = null, aSec = null, dSec = null;
+
+  var reT = new RegExp('\\b' + ACT + '\\s?(' + ID + ') (' + TARIH + ') (' + TIP +
+                       ') (' + GELIS + ') (' + GIDIS + ') ([A-Z]{2})' + SON, 'g');
+  while((m = reT.exec(duz)) !== null)
+    tSec = sec({ kod:m[1], core:[m[2],m[3],m[4],m[5],m[6],m[7]].join(' ') }, tSec);
+  if(tSec){
+    r.turnaround = tSec.core;
+    duz = duz.replace(reT, function(x){ return new Array(x.length + 1).join(' '); });
+  }
+
+  var reA = new RegExp('\\b' + ACT + '\\s?(' + ID + ') (' + TARIH + ') (' + TIP +
+                       ') (' + GELIS + ') ([A-Z])' + SON, 'g');
+  while((m = reA.exec(duz)) !== null)
+    aSec = sec({ kod:m[1], core:[m[2],m[3],m[4],m[5],m[6]].join(' ') }, aSec);
+  if(aSec) r.arr = aSec.core;
+
+  var reD = new RegExp('\\b' + ACT + '\\s?(' + ID + ') (' + TARIH + ') (' + TIP +
+                       ') (' + GIDIS + ') ([A-Z])' + SON, 'g');
+  while((m = reD.exec(duz)) !== null)
+    dSec = sec({ kod:m[1], core:[m[2],m[3],m[4],m[5],m[6]].join(' ') }, dSec);
+  if(dSec) r.dep = dSec.core;
+
+  /* Slot kimlikleri — iki bicim de okunur */
+  var reId = /\bID([AD])?\.([A-Z]{4})([AD])GN(\d+)/g;
+  while((m = reId.exec(s)) !== null){
+    var tur = m[3] || m[1];
+    if(tur === 'A' && !r.idArr) r.idArr = m[0];
+    if(tur === 'D' && !r.idDep) r.idDep = m[0];
+  }
+
+  s.split(/[\r\n]+/).some(function(l){
+    var x = l.trim();
+    if(/^[A-Z]{4}$/.test(x)){ r.meydan = x; return true; }
+    return false;
+  });
+  if(!r.meydan){
+    var im = String(r.idArr || r.idDep).match(/^ID[AD]?\.([A-Z]{4})/);
+    if(im) r.meydan = im[1];
+  }
+  return r;
+}
+
+/* Govdeyi parcalara ayir — onayli ile yeni tarifeyi karsilastirmak icin */
+function gcrGovdeCoz(govde){
+  var p = String(govde || '').trim().split(/\s+/);
+  if(p.length < 5) return null;
+  var r = { flt:p[0], tarih:p[1], ac:p[2], svc:p[p.length - 1],
+            arrIcao:'', arrSaat:'', depSaat:'', depIcao:'', depGun:0 };
+  for(var i = 3; i < p.length - 1; i++){
+    var mA = p[i].match(/^([A-Z]{4})(\d{4})$/);
+    if(mA){ r.arrIcao = mA[1]; r.arrSaat = mA[2]; continue; }
+    var mD = p[i].match(/^(\d{4})(\d)?([A-Z]{4})$/);
+    if(mD){ r.depSaat = mD[1]; r.depGun = mD[2] ? parseInt(mD[2], 10) : 0;
+            r.depIcao = mD[3]; }
+  }
+  return r;
+}
+
+function gcrDk(hhmm){
+  var s = String(hhmm || '').replace(/[^0-9]/g, '');
+  if(s.length !== 4) return null;
+  return parseInt(s.slice(0, 2), 10) * 60 + parseInt(s.slice(2), 10);
+}
+
+/* Onayli slot ile yeni tarife arasinda revize gerektirecek fark var mi?
+   Tarih, meydan, servis tipi ya da ucak alani degistiyse kesin evet.
+   Yalniz saat degistiyse ve fark esigin altindaysa hayir.          */
+function gcrRevizeGerekli(eski, yeni){
+  if(!eski || !yeni) return false;
+  if(eski === yeni) return false;
+  var e = gcrGovdeCoz(eski), y = gcrGovdeCoz(yeni);
+  if(!e || !y) return true;                      /* cozulemiyorsa guvenli taraf */
+  if(e.flt !== y.flt || e.ac !== y.ac || e.svc !== y.svc) return true;
+  if(e.arrIcao !== y.arrIcao || e.depIcao !== y.depIcao) return true;
+  if(e.depGun !== y.depGun || e.tarih !== y.tarih) return true;
+
+  function farkli(a, b){
+    if(a && b){
+      var d1 = gcrDk(a), d2 = gcrDk(b);
+      if(d1 === null || d2 === null) return true;
+      var f = Math.abs(d1 - d2);
+      if(f > 720) f = 1440 - f;                  /* gece gecisi */
+      return f >= GCR.esikDk;
+    }
+    return !!a !== !!b;
+  }
+  if(farkli(e.arrSaat, y.arrSaat)) return true;
+  if(farkli(e.depSaat, y.depSaat)) return true;
+  return false;
+}
+
+/* ---- Mesaj uretimi ---- */
+function gcrOnEk(t){
+  var o = '';
+  if(t.uyari && t.uyari.length)
+    o += '!!! DİKKAT !!!\n' + t.uyari.map(function(x){ return '  - ' + x; }).join('\n') +
+         '\nFW/OM verisini düzeltmeden göndermeyin.\n\n';
+  if(t.eksik && t.eksik.length)
+    o += 'NOT: Şu bacak(lar) eksik olduğu için mesaja girmedi:\n' +
+         t.eksik.map(function(x){ return '  - ' + x; }).join('\n') + '\n\n';
+  return o;
+}
+
+function gcrYeniMesaj(t){
+  var satirlar = [];
+  if(t.arrHazir && t.depHazir && !t.split){
+    satirlar.push(gcrSatir('N', gcrTurnaround(t), false));
+  } else {
+    if(t.arrHazir) satirlar.push(gcrSatir('N', gcrGelis(t), false));
+    if(t.depHazir) satirlar.push(gcrSatir('N', gcrGidis(t), true));
+  }
+  if(!satirlar.length)
+    return gcrOnEk(t) + 'Slot üretilebilecek bacak yok — iki bacak da eksik.';
+  var bas = (t.arrHazir && t.depHazir && t.split)
+    ? 'KONAKLAMA ' + t.gece + ' GÜN: turnaround slot atılamaz.\n' +
+      'Geliş ve gidiş aynı mesajda iki satır olarak talep edilir.\n'
+    : '';
+  return gcrOnEk(t) + bas + gcrBlok(t.meydan, satirlar, gcrSiOpr(t));
+}
+
+function gcrIptalSatirlari(ap){
+  var o = [];
+  if(ap.turnaround) o.push(gcrSatir('D', ap.turnaround, false));
+  if(ap.arr)        o.push(gcrSatir('D', ap.arr, false));
+  if(ap.dep)        o.push(gcrSatir('D', ap.dep, true));
+  return o;
+}
+
+function gcrIptalMesaj(t, ap){
+  var satirlar = gcrIptalSatirlari(ap || {});
+  if(!satirlar.length)
+    return 'Kayıtlı onaylı slot yok. İptal mesajı, onaylı slotla birebir aynı ' +
+           'detayı taşımak zorunda olduğu için üretilemez.';
+  return gcrOnEk(t) + gcrBlok((ap.meydan || t.meydan), satirlar, []);
+}
+
+function gcrRevizeMesaj(t, ap){
+  if(!ap || (!ap.turnaround && !ap.arr && !ap.dep))
+    return 'Kayıtlı onaylı slot yok. Önce "Onaylı slotu kaydet" ile koordinatör ' +
+           'onayını girin — revize mesajı onaylı slota dayanır.';
+  var meydan = ap.meydan || t.meydan;
+  if(meydan !== t.meydan)
+    return 'MEYDAN DEĞİŞTİ: ' + meydan + ' → ' + t.meydan + '\n' +
+           'Onaylı slot başka meydana ait; C/R ile revize edilemez.\n' +
+           'Önce o meydana İPTAL, sonra yeni meydana YENİ TALEP gönderin.';
+
+  /* Ucak alani ONAYLI SLOTTAKI ile ayni kalmali — koordinator C ve R
+     satirlarinda ayni degeri gormek zorunda, farkliysa talep reddedilir. */
+  var eskiAc = (function(){
+    var g = gcrGovdeCoz(ap.turnaround || ap.arr || ap.dep);
+    return (g && /^\d{3}[A-Z0-9]{2,6}$/.test(g.ac)) ? g.ac : '';
+  })();
+  var t2 = t;
+  if(eskiAc && eskiAc !== t.acField){
+    t2 = {}; for(var k in t) t2[k] = t[k];
+    t2.acField = eskiAc;
+  }
+
+  /* Onayli slot TURNAROUND ise */
+  if(ap.turnaround){
+    if(t2.arrHazir && t2.depHazir && !t2.split){
+      var yeni = gcrTurnaround(t2);
+      if(!gcrRevizeGerekli(ap.turnaround, yeni))
+        return 'DEĞİŞİKLİK YOK — onaylı slot ile tarife arasındaki fark ' +
+               GCR.esikDk + ' dakikanın altında, revize gerekmiyor.\n\n' +
+               'Onaylı : K' + ap.turnaround + '\nTarife : ' + yeni;
+      return gcrOnEk(t2) + gcrBlok(t2.meydan,
+        [gcrSatir('C', ap.turnaround, false), gcrSatir('R', yeni, false)], []);
+    }
+    var sat = [gcrSatir('C', ap.turnaround, false)];
+    if(t2.arrHazir) sat.push(gcrSatir('R', gcrGelis(t2), false));
+    if(t2.depHazir) sat.push(gcrSatir('R', gcrGidis(t2), true));
+    var not = t2.split
+      ? 'KONAKLAMA ' + t2.gece + ' GÜN: turnaround slot korunamaz, C/R/R gönderilir.\n\n'
+      : 'BİR BACAK EKSİK: turnaround slot korunamaz, ayrı satırlara dönüştürüldü.\n\n';
+    return gcrOnEk(t2) + not + gcrBlok(t2.meydan, sat, []);
+  }
+
+  /* Onayli slotlar AYRI — once TUM iptaller (C), sonra TUM talepler (R/N) */
+  var cS = [], rS = [], yeniVar = false;
+  var gelisYeni = t2.arrHazir ? gcrGelis(t2) : null;
+  var gidisYeni = t2.depHazir ? gcrGidis(t2) : null;
+  var gelisDegisti = !!(ap.arr && gelisYeni && gcrRevizeGerekli(ap.arr, gelisYeni));
+  var gidisDegisti = !!(ap.dep && gidisYeni && gcrRevizeGerekli(ap.dep, gidisYeni));
+
+  if(t2.arrHazir){
+    if(!ap.arr){ rS.push(gcrSatir('N', gelisYeni, false)); yeniVar = true; }
+    else if(gelisDegisti){
+      cS.push(gcrSatir('C', ap.arr, false));
+      rS.push(gcrSatir('R', gelisYeni, false));
+    }
+  }
+  if(t2.depHazir){
+    if(!ap.dep){ rS.push(gcrSatir('N', gidisYeni, true)); yeniVar = true; }
+    else if(gidisDegisti){
+      cS.push(gcrSatir('C', ap.dep, true));
+      rS.push(gcrSatir('R', gidisYeni, true));
+    }
+  }
+
+  var satirlar = cS.concat(rS);
+  if(!satirlar.length){
+    var bilgi = ['DEĞİŞİKLİK YOK — fark ' + GCR.esikDk +
+                 ' dakikanın altında, revize gerekmiyor.', ''];
+    if(ap.arr && gelisYeni) bilgi.push('GELİŞ onaylı: K' + ap.arr + '\n      tarife : ' + gelisYeni);
+    if(ap.dep && gidisYeni) bilgi.push('GİDİŞ onaylı: K ' + ap.dep + '\n      tarife : ' + gidisYeni);
+    return bilgi.join('\n');
+  }
+
+  /* Yalniz BIR bacak degisiyorsa, degismeyen bacagin onayli slotu
+     SI satiriyla hatirlatilir — koordinator onu iptal etmesin. */
+  var si = [];
+  if(yeniVar) si = si.concat(gcrSiOpr(t2));
+  if(gidisDegisti && !gelisDegisti && ap.arr && !yeniVar)
+    si = si.concat(['SI GELIS SLOTU K' + ap.arr, 'SI OLARAK ONAYLIDIR']);
+  if(gelisDegisti && !gidisDegisti && ap.dep && !yeniVar)
+    si = si.concat(['SI KALKIS SLOTU K' + ap.dep, 'SI OLARAK ONAYLIDIR']);
+
+  return gcrOnEk(t2) + gcrBlok(t2.meydan, satirlar, si);
+}
+
+/* Durumu kendisi secer: onayli slot yoksa YENI, varsa REVIZE */
+function gcrMesaj(uatr, kip){
+  var t = gcrUcusVerisi(uatr);
+  if(t.hata) return { konu:'', metin:t.hata };
+  if(!t.koordineli){
+    return { konu:'', metin:
+      'SLOT GEREKMİYOR — ' + (t.meydan || '?') + ' slot koordineli meydan değil.\n' +
+      'Bu uçuş için meydan oluru üst yazısı gerekir.\n\n' +
+      'Slot koordineli meydanlar: ' + TK_SLOT_MEYDAN.join(', ') };
+  }
+  var ap = gcrOnayliAl(uatr);
+  var varMi = !!(ap && (ap.turnaround || ap.arr || ap.dep));
+  var secilen = kip || (varMi ? 'revize' : 'yeni');
+
+  var metin;
+  if(secilen === 'iptal')      metin = gcrIptalMesaj(t, ap);
+  else if(secilen === 'revize') metin = gcrRevizeMesaj(t, ap);
+  else                          metin = gcrYeniMesaj(t);
+
+  var konu = ['SLOT REQ', t.reg, t.meydan];
+  if(t.arrDDMMM) konu.push(t.arrDDMMM);
+  if(t.depDDMMM) konu.push(t.depDDMMM);
+  konu.push('UATR' + t.uatr);
+  return { konu: (secilen === 'iptal' ? 'CNX: ' : '') + konu.join(' - '),
+           metin: metin, veri: t, onayli: ap, kip: secilen };
+}
+
+/* Onayli slot CHECKLIST kaydinda durur */
+function gcrOnayliAl(uatr){
+  var k = (typeof CHK !== 'undefined') ? CHK[String(uatr).replace(/\D/g, '')] : null;
+  return (k && k._slot) ? k._slot : null;
+}
+function gcrOnayliYaz(uatr, slot){
+  var no = String(uatr).replace(/\D/g, '');
+  if(typeof CHK === 'undefined' || !CHK[no]) return false;
+  if(slot) CHK[no]._slot = slot; else delete CHK[no]._slot;
+  try{ save(); }catch(e){}
+  return true;
+}
+
 function tkSlotItemleri(ap){
   var k = String(ap||'').trim().toUpperCase();
   return (TK_SLOT_MEYDAN.indexOf(k) >= 0) ? TK_SLOT_ITEMS.slice() : TK_PPR_ITEMS.slice();
@@ -16966,7 +17431,128 @@ function tkModalItemleriCiz(){
        'background:var(--surface2);color:var(--text);font-size:0.8rem;">'+
        '<button class="btn btn-outline" style="padding:6px 12px;" onclick="tkItemEkle()">➕ Ekle</button>'+
        '</div>';
+  /* SLOT alaninda GCR mesaj bolumu de gosterilir */
+  if(_tkAcik.alanKod === 'slot') h += gcrPanelHtml(_tkAcik.uatr);
   document.getElementById('tk-modal-items').innerHTML = h;
+}
+
+/* ---- SLOT/PPR penceresindeki GCR bolumu ---- */
+function gcrPanelHtml(uatr){
+  var t = gcrUcusVerisi(uatr);
+  var U = evJsMetin(String(uatr));
+  var kutu = 'padding:6px 10px;border-radius:6px;cursor:pointer;font-size:0.76rem;' +
+             'font-family:inherit;border:1px solid var(--border);' +
+             'background:transparent;color:var(--text);';
+  var h = '<div style="margin-top:14px;padding-top:12px;border-top:2px solid var(--border);">' +
+          '<div style="font-size:0.72rem;color:var(--muted);text-transform:uppercase;' +
+          'letter-spacing:.5px;margin-bottom:7px;">GCR slot mesaji</div>';
+
+  if(t.hata) return h + '<div style="font-size:0.8rem;color:var(--danger);">' +
+                        tkEsc(t.hata) + '</div></div>';
+  if(!t.koordineli)
+    return h + '<div style="font-size:0.8rem;color:var(--muted);">' +
+      tkEsc(t.meydan || '?') + ' slot koordineli meydan degil \u2014 slot yerine ' +
+      '<b>meydan oluru</b> gerekir, GCR mesaji uretilmez.</div></div>';
+
+  var ap = gcrOnayliAl(uatr);
+  var varMi = !!(ap && (ap.turnaround || ap.arr || ap.dep));
+
+  h += '<div style="font-size:0.78rem;margin-bottom:8px;"><b>Kayitli onayli slot:</b> ';
+  if(varMi){
+    var sat = [];
+    if(ap.turnaround) sat.push('K' + ap.turnaround);
+    if(ap.arr)        sat.push('K' + ap.arr);
+    if(ap.dep)        sat.push('K ' + ap.dep);
+    if(ap.idArr || ap.idDep) sat.push([ap.idArr, ap.idDep].filter(Boolean).join('   '));
+    h += '<div style="font-family:ui-monospace,monospace;font-size:0.76rem;' +
+         'color:#16a34a;margin-top:3px;white-space:pre-wrap;">' +
+         tkEsc(sat.join('\n')) + '</div>' +
+         '<button onclick="gcrOnayliSil(' + U + ')" style="' + kutu +
+         'margin-top:5px;color:var(--muted);">kaydi sil</button>';
+  } else h += '<span style="color:var(--muted);">yok</span>';
+  h += '</div>';
+
+  function dugme(kip, etiket, stil){
+    return '<button onclick="gcrUret(' + U + ',' + evJsMetin(kip) + ')" style="' +
+           kutu + stil + '">' + etiket + '</button>';
+  }
+  h += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">' +
+    dugme('yeni',   'SLOT OLU\u015eTUR',
+          'border-color:var(--accent);color:var(--accent);font-weight:600;') +
+    dugme('revize', 'REV\u0130ZE SLOT OLU\u015eTUR',
+          varMi ? 'border-color:#ea7317;color:#ea7317;font-weight:600;' : 'opacity:.5;') +
+    dugme('iptal',  '\u0130PTAL MESAJI',
+          varMi ? 'border-color:var(--danger);color:var(--danger);' : 'opacity:.5;') +
+    '</div><div id="gcr-cikti"></div>';
+
+  h += '<div style="margin-top:10px;">' +
+    '<div style="font-size:0.72rem;color:var(--muted);margin-bottom:4px;">' +
+    'Koordinatorden gelen onayi yapistir \u2014 mailin tamami olabilir, yalniz slot ' +
+    'satirlari ayiklanir. X / D / U / C bloklari iptal ya da red sayilir, kaydedilmez.</div>' +
+    '<textarea id="gcr-onay" rows="3" placeholder="KDALFU 08SEP 015GLEX LGAV0740 1000LGAV PD" ' +
+    'style="width:100%;box-sizing:border-box;padding:7px 9px;border-radius:6px;' +
+    'border:1px solid var(--border);background:var(--surface2);color:var(--text);' +
+    'font-family:ui-monospace,monospace;font-size:0.76rem;"></textarea>' +
+    '<button onclick="gcrOnayliKaydet(' + U + ')" style="' + kutu +
+    'margin-top:5px;border-color:#16a34a;color:#16a34a;font-weight:600;">' +
+    'Onayli slotu kaydet</button></div>';
+
+  return h + '</div>';
+}
+
+function gcrUret(uatr, kip){
+  var r = gcrMesaj(uatr, kip);
+  var el = document.getElementById('gcr-cikti');
+  if(!el) return;
+  var n = String(r.metin).split('\n').length + 1;
+  el.innerHTML =
+    (r.konu ? '<div style="font-size:0.72rem;color:var(--muted);margin-bottom:3px;">Konu</div>' +
+      '<div style="font-family:ui-monospace,monospace;font-size:0.75rem;padding:5px 8px;' +
+      'border-radius:5px;background:var(--surface2);margin-bottom:6px;">' +
+      tkEsc(r.konu) + '</div>' : '') +
+    '<textarea id="gcr-mesaj" rows="' + Math.min(18, Math.max(5, n)) + '" readonly ' +
+      'style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:6px;' +
+      'border:1px solid var(--border);background:var(--surface2);color:var(--text);' +
+      'font-family:ui-monospace,monospace;font-size:0.78rem;white-space:pre;">' +
+      tkEsc(r.metin) + '</textarea>' +
+    '<button onclick="gcrKopyala()" style="margin-top:5px;padding:6px 14px;border-radius:6px;' +
+      'cursor:pointer;font-size:0.76rem;font-family:inherit;border:1px solid var(--accent);' +
+      'background:var(--accent);color:#04121f;font-weight:700;">Kopyala</button>';
+  if(r.konu) el.setAttribute('data-konu', r.konu);
+}
+
+function gcrKopyala(){
+  var ta = document.getElementById('gcr-mesaj');
+  if(!ta || !ta.value) return;
+  try{
+    navigator.clipboard.writeText(ta.value);
+    if(typeof toast === 'function') toast('Kopyalandi', 'success');
+  }catch(e){ ta.select(); try{ document.execCommand('copy'); }catch(e2){} }
+}
+
+function gcrOnayliKaydet(uatr){
+  var ta = document.getElementById('gcr-onay');
+  if(!ta || !String(ta.value).trim()){
+    if(typeof toast === 'function') toast('Once onay metnini yapistir', 'info');
+    return;
+  }
+  var p = gcrOnayliCoz(ta.value);
+  if(!p.turnaround && !p.arr && !p.dep){
+    if(typeof toast === 'function')
+      toast('Metinde onayli (K ya da H) slot satiri bulunamadi', 'error');
+    return;
+  }
+  p.meydan = p.meydan || gcrUcusVerisi(uatr).meydan;
+  p.kayit = (typeof todayStr === 'function') ? todayStr() : '';
+  gcrOnayliYaz(uatr, p);
+  if(typeof toast === 'function') toast('Onayli slot kaydedildi', 'success');
+  tkModalItemleriCiz();
+}
+
+function gcrOnayliSil(uatr){
+  gcrOnayliYaz(uatr, null);
+  if(typeof toast === 'function') toast('Onayli slot kaydi silindi', 'info');
+  tkModalItemleriCiz();
 }
 
 /* ---- Hucre rengi kutucuklari ---- */
@@ -24319,7 +24905,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.72.0';
+const APP_SURUM = '9.73.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
