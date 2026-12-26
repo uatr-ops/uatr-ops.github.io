@@ -1,7 +1,14 @@
 {
-  "surum": "9.91.0",
+  "surum": "9.93.0",
   "tarih": "26.12.2026",
   "degisiklikler": [
+    "Ayarlar > Evraklar: örnek evraklar ve Travel Guide'lar klasörlerde saklanıyor, aranıp indirilebiliyor",
+    "Konfirme maili: PRIVATE/BUSINESS FLIGHT birlikte yazılıyor; yolcusuz bacakta FERRY FLIGHT, geliş ve gidiş farklıysa ikisi ayrı",
+    "TRANSFER: müşteriye bildirildi seçilince hücre boşalmıyor, bilgiler yeşil olarak kalıyor",
+    "A/C DOCS penceresine 'YENİ TALEP - EVRAKLAR', PERMISSION penceresine 'KONFİRME MAİLİ' eklendi; mail biçimiyle kopyalanıyor",
+    "Örnek evraklar ve Travel Guide OM'de saklanıyor; indirilebiliyor, telefonda Outlook'a paylaşılabiliyor",
+    "Önizlemede firma ve kuyruk bitiş tarihleri yıllı: 30-DEC-28",
+    "Onay kutusu ve bildirimler açık pencerelerin arkasında kalmıyor",
     "OMCL'ye AGENT sütunu eklendi (A/P ile A/C DOCS arasında): uçuşa atanmış personelin kısaltması",
     "INFO penceresinde konu başlığı ve REMARKS yerine AÇIKLAMA 1-7 kutuları var; her biri kendi hücresinde görünüyor",
     "INFO notlarına renk kutucukları eklendi",

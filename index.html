@@ -200,7 +200,7 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(0,198,255,0.12)
 .alert-danger{background:rgba(255,68,68,0.1);border:1px solid rgba(255,68,68,0.3);color:var(--danger);}
 .alert-warning{background:rgba(255,184,0,0.1);border:1px solid rgba(255,184,0,0.3);color:var(--warning);}
 .alert-info{background:rgba(0,198,255,0.1);border:1px solid rgba(0,198,255,0.3);color:var(--accent);}
-.toast-container{position:fixed;bottom:92px;right:16px;z-index:9999;display:flex;flex-direction:column;gap:5px;}
+.toast-container{position:fixed;bottom:92px;right:16px;z-index:10300;display:flex;flex-direction:column;gap:5px;}
 .toast{background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:10px 13px;font-size:0.90rem;max-width:280px;animation:slideIn .3s ease;display:flex;align-items:center;gap:6px;}
 .toast.success{border-color:var(--success);}.toast.danger{border-color:var(--danger);}.toast.warning{border-color:var(--warning);}
 @keyframes slideIn{from{transform:translateX(110%);opacity:0;}to{transform:translateX(0);opacity:1;}}
@@ -1673,6 +1673,7 @@ tr.tk-vurgu > td:first-child{ animation:tkSatirYanipIlk .55s ease-in-out 3;
     <button class="sub-tab-btn" id="stab-vardiyalar" onclick="showSubTab('vardiyalar')">⏰ Vardiya Tanımları</button>
     <button class="sub-tab-btn" id="stab-omfw" onclick="showSubTab('omfw')"
             data-yonetici style="display:none;">📤 OM → FW</button>
+    <button class="sub-tab-btn" id="stab-evraklar" onclick="showSubTab('evraklar')">📁 Evraklar</button>
     <button class="sub-tab-btn" id="stab-yedek" onclick="showSubTab('yedek')"
             data-yonetici style="display:none;">💾 Yedek & Veri</button>
   </div>
@@ -1823,6 +1824,11 @@ tr.tk-vurgu > td:first-child{ animation:tkSatirYanipIlk .55s ease-in-out 3;
   </div>
 
     </div>
+
+  <!-- Evraklar -->
+  <div id="sub-evraklar" style="display:none">
+    <div class="card"><div class="card-title">📁 EVRAKLAR</div><div id="evrak-sayfa"></div></div>
+  </div>
 
   <div id="sub-yedek" style="display:none">
     <div class="card">
@@ -2131,7 +2137,7 @@ tr.tk-vurgu > td:first-child{ animation:tkSatirYanipIlk .55s ease-in-out 3;
 
 
 <!-- Genel onay penceresi — ENTER = evet, ESC = hayir -->
-<div class="modal-overlay" id="om-onay-modal" style="z-index:1400;">
+<div class="modal-overlay" id="om-onay-modal" style="z-index:10400;">
   <div class="modal" style="max-width:520px;">
     <div class="modal-title"><span id="om-onay-baslik">Onay</span></div>
     <div style="padding:4px 2px 2px;">
@@ -2706,13 +2712,14 @@ function showSubTab(name){
      olmayan biri adres satirindan zorlasa da bolum acilmaz.     */
   if((name === 'omfw' || name === 'yedek') &&
      typeof _yoneticiMi !== 'undefined' && !_yoneticiMi) name = 'tarih';
-  ['tarih','havalimanlar','vardiyalar','omfw','yedek'].forEach(n=>{
+  ['tarih','havalimanlar','vardiyalar','omfw','evraklar','yedek'].forEach(n=>{
     const el=document.getElementById('sub-'+n);
     if(el) el.style.display=n===name?'block':'none';
     const btn=document.getElementById('stab-'+n);
     if(btn) btn.classList.toggle('active',n===name);
   });
   if(name==='havalimanlar') renderAirportGrid2();
+  if(name==='evraklar'){ evrakCiz(); evrakListeGetirCiz(); }
   if(name==='vardiyalar') renderVardiyaTanimList2();
   if(name==='yedek' && typeof yoneticiAlanlariTazele==='function') yoneticiAlanlariTazele();
 }
@@ -12872,6 +12879,11 @@ function tkEvGunAy(iso){
   if(!m) return '';
   return m[3] + ' ' + TK_EV_AY[parseInt(m[2],10)-1];
 }
+/* Evrak bitisi yiliyla: 30-DEC-28 */
+function tkEvBitisYaz(iso){
+  var m = String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? m[3] + '-' + TK_EV_AY[parseInt(m[2],10)-1] + '-' + m[1].slice(2) : '';
+}
 function tkEvGunAyEkli(iso){
   var g = tkEvGunAy(iso);
   if(!g) return '';
@@ -13538,7 +13550,7 @@ function tkAcDocsKarar(uatr){
       hepsi.push(t.kisa + ': —');
       return;
     }
-    hepsi.push(t.kisa + ': ' + tkEvGunAy(iso));
+    hepsi.push(t.kisa + ': ' + tkEvBitisYaz(iso));
     if(!gun) return;
     var fark = tkEvGunFark(gun, iso);                /* + ise ucustan sonra biter */
     if(fark === null) return;
@@ -17923,6 +17935,9 @@ function trOzet(alan, hepsi){
   (alan.transferler||[]).forEach(function(t){ kayitli[t.kim || 'ekip'] = true; });
   var bekleyen = acik.filter(function(kim){ return !kayitli[kim]; })
                      .map(function(kim){ return trKimAd(kim) + ' TRANSFER AYARLANACAK'; });
+  /* Hepsi tamamlandiysa bilgiler hucrede KALIR (yesil). Eskiden musteriye
+     bildirilince hucre bombos oluyordu.                                */
+  if(!liste.length && !bekleyen.length) liste = (alan.transferler||[]).slice();
   var satir = liste.map(function(t){ return trKayitMetni(t, iki); }).filter(Boolean);
   var hepsiSatir = bekleyen.concat(satir);
   if(hepsiSatir.length < 2) return hepsiSatir.join('');
@@ -18095,7 +18110,7 @@ function trGovdeCiz(){
            r.bg + ';color:' + r.fg + ';">' +
            tkEsc(trKayitMetni(t, trIkiBolumMu(a)) || '(boş)') + '</div>' +
            (trBittiMi(t) ? '<div style="font-size:0.68rem;color:var(--muted);margin-top:4px;">' +
-            '✓ tamamlandı — hücrede görünmez, kayıtta durur</div>' : '') +
+            '✓ tamamlandı</div>' : '') +
            '</div>';
     });
   });
@@ -18724,6 +18739,623 @@ function gcrUret(uatr, kip){
       'font-family:inherit;border:1px solid var(--border);background:transparent;' +
       'color:var(--text);font-weight:600;">Konuyu kopyala</button>' : '');
   if(r.konu) el.setAttribute('data-konu', r.konu);
+}
+
+/* ==================== HAZIR MAILLER ====================
+   A/C DOCS   > YENİ TALEP - EVRAKLAR : istenen evraklar maili
+   PERMISSION > KONFİRME MAİLİ        : handling/permi/slot konfirmesi
+   Metin pencerede elle duzeltilebilir. KOPYALA bicimiyle (koyu, sari)
+   kopyalar; Outlook'ta yapistirmak yeter.                             */
+var MAIL_TALEP = [
+ ["p", "Dear Colleagues,"],
+ ["p", "Greetings from Istanbul."],
+ ["p", "Thank you for your request. To proceed with the necessary document review and registration procedures in the Turkish CAA system, kindly provide us with the applicable documents listed below."],
+ ["p", "Please note that, in accordance with Turkish CAA requirements, the approval process can only be initiated once all required documents have been received. The approval process typically takes 3–4 business days."],
+ ["u", "REQUIRED DOCUMENTS"],
+ ["b", "1. CERTIFICATE OF AIRWORTHINESS"],
+ ["b", "2. AIRWORTHINESS REVIEW / RENEWAL CERTIFICATE (IF APPLICABLE)"],
+ ["p", "Where such a certificate is not issued by the State of Registry, a copy of the relevant aircraft maintenance logbook entry confirming the completion of the most recent comprehensive maintenance inspection is required."],
+ ["b", "3. CERTIFICATE OF REGISTRATION"],
+ ["b", "4. NOISE CERTIFICATE"],
+ ["b", "5. INSURANCE CERTIFICATES (TURKISH CAA FORMAT)"],
+ ["p", "The insurance certificates must comply with the format specified in the Turkish AIP and meet the following requirements:"],
+ ["m", "• The aircraft operator's full legal name, including its legal entity suffix (LLC, LTD, INC, GMBH, SRL, SA, etc.), must be stated on both insurance certificates. The Maximum Take-Off Weight (MTOW) must be stated in kilograms (kg)."],
+ ["m", "• All pages must be issued on the insurer's official letterhead and must include the authorized signatory's full name (first name and surname), official title, signature and insurer's stamp. The authorized signatory's contact details (telephone number and email address) must be provided."],
+ ["m", "• Combined insurance certificates are no longer accepted. The following two certificates must be issued separately:"],
+ ["i", "\"NO:1 CERTIFICATE OF LIABILITY INSURANCE\" and \"NO:2 CERTIFICATE OF THIRD PARTY LIABILITY INSURANCE\""],
+ ["p", "Only insurance certificates issued separately and in full compliance with the prescribed Turkish AIP format will be accepted. Any deviation from the required format will result in rejection by the Turkish CAA. Please refer to the attached insurance templates and ensure that both certificates are prepared accordingly."],
+ ["b", "6. OPERATIONS SPECIFICATIONS (OPS SPECS) (IF APPLICABLE)"],
+ ["p", "Where Operations Specifications are not applicable, alternative official documentation, such as RVSM approvals, MEL approvals or NCC Declarations, identifying both the aircraft and its operator, must be provided."],
+ ["b", "7. LEASE AGREEMENT or MANAGEMENT AGREEMENT or SERVICE AGREEMENT or OPERATOR AGREEMENT or ANY EQUIVALENT DOCUMENT (IF THE REGISTERED OWNER OF THE AIRCRAFT AND THE OPERATOR ARE DIFFERENT)"],
+ ["p", "(Required only where Ops Specs, NCC Declarations, RVSM/MEL approvals or equivalent official documentation establishing the relationship between the aircraft and its operator cannot be provided.)"],
+ ["m", "• An agreement establishing the relationship between the registered owner of the aircraft and the current operator must be provided. Where one or more intermediate parties are involved, all agreements establishing the complete contractual chain from the registered owner to the current operator must be submitted. Submission of an incomplete contractual chain is not acceptable."],
+ ["m", "• The Turkish CAA permits certain commercially sensitive information, such as pricing and specific commercial terms, to be redacted. However, the full legal names of the contracting parties, aircraft details (registration and serial number), and signature details must remain fully visible."],
+ ["p", "Please note that contractual agreements are subject to assessment and acceptance by the Turkish CAA and may not be considered sufficient in the absence of official operational approvals."],
+ ["b", "8. LETTER OF AUTHORIZATION (LoA) ISSUED BY THE FAA (FOR US-REGISTERED AIRCRAFT ONLY)"],
+ ["p", "Please refer to the attached LOA-1 and LOA-2 examples."],
+ ["b", "9. GENERAL AVIATION APPROVAL CERTIFICATE / PRIVATE FLIGHT OPERATIONS APPROVAL CERTIFICATE OR ANY EQUIVALENT DOCUMENT (FOR PRIVATE / BUSINESS FLIGHTS, IF APPLICABLE)"],
+ ["p", "This document is required where the non-commercial nature of the aircraft operations cannot be established through the other documentation provided."],
+ ["b", "10. AUTHORIZATION LETTER (AS PER THE ATTACHED TEMPLATE)"],
+ ["p", "Must be issued on the operator's official letterhead and include the authorized signatory's full name, official title, signature and company stamp (if available)."],
+ ["b", "11. FLIGHT PURPOSE DECLARATION LETTER (REQUIRED FOR NON-AOC HOLDERS – AS PER THE ATTACHED TEMPLATE)"],
+ ["p", "Must be issued on the operator's official letterhead and include the authorized signatory's full name, official title, signature and company stamp (if available)."],
+ ["b", "12. AIR OPERATOR CERTIFICATE (AOC) (IF APPLICABLE)"],
+ ["b", "13. ICAO THREE-LETTER DESIGNATOR (REQUIRED FOR AOC HOLDERS)"],
+ ["m", "• An official document issued by ICAO or the relevant Civil Aviation Authority confirming the operator’s assigned ICAO three-letter designator must be provided."],
+ ["m", "• If such a document is not available, a formal declaration confirming the operator's ICAO three-letter designator must be submitted."],
+ ["m", "• If the operator does not have or use an ICAO three-letter designator, a formal declaration confirming this must be provided."],
+ ["m", "• The declaration must be issued on the operator's official letterhead and include the authorized signatory's full name, official title, signature and company stamp (if available)."],
+ ["b", "14. STANDARD GROUND HANDLING AGREEMENT (SGHA) (REQUIRED FOR AOC HOLDERS – AS PER THE ATTACHED TEMPLATE)"],
+ ["p", "The attached Standard Ground Handling Agreement must be completed in accordance with the following requirements:"],
+ ["m", "• The operator's full legal name and registered company address must be entered on pages 1 and 5."],
+ ["m", "• The Effective Date field on page 1 must be completed."],
+ ["m", "• The final page must include the authorized signatory's full name, official title, signature and company stamp."],
+ ["m", "• All pages of the agreement must be initialled by the operator's authorized signatory."],
+ ["u", "IMPORTANT NOTE – CONSISTENCY OF THE OPERATOR'S LEGAL NAME"],
+ ["p", "The operator's full legal name, including its legal entity suffix (LLC, LTD, INC, GMBH, SRL, SA, etc.), must be stated exactly as it appears in the relevant official documents and must be consistent across all submitted documentation."],
+ ["p", "Shortened, incomplete or inconsistent operator names are not acceptable."],
+ ["p", "Particular attention must be paid to this requirement when preparing the Authorization Letter, Flight Purpose Declaration Letter, Insurance Certificates and Standard Ground Handling Agreement."],
+ ["p", "Any discrepancy in the operator's legal name will result in rejection by the Turkish CAA and may cause delays in the approval process."],
+ ["p", "Thank you for your cooperation."],
+ ["p", "Should you require any further information or assistance, please do not hesitate to contact us. Our Operations Team is available 24/7."]
+];
+var _mail = null;            /* { tur, uatr, ust, alt } — acik pencere */
+
+function mailP(ic, ek){ return '<p style="margin:0;' + (ek || '') + '">' + (ic || '&nbsp;') + '</p>'; }
+
+function mailTalepHtml(){
+  var h = '';
+  MAIL_TALEP.forEach(function(x, i){
+    var t = tkEsc(x[1]), k = x[0];
+    if(i && k !== 'm' && k !== 'i') h += mailP('');
+    h += (k === 'b') ? mailP('<b>' + t + '</b>')
+       : (k === 'u') ? mailP('<b><u>' + t + '</u></b>')
+       : (k === 'm') ? mailP(t, 'margin-left:18pt;')
+       : (k === 'i') ? mailP('<b>' + t + '</b>', 'margin-left:27pt;')
+       : mailP(t);
+  });
+  return h;
+}
+
+/* Gecerli permi numarasi: onayli revize > permi > FIC */
+function mailPermiNo(uatr){
+  var pm = pmAl(uatr), t = function(x){ return String(x || '').trim().toUpperCase(); };
+  return (pm.revizeDurum === 'onaylandi' && t(pm.revizePermiNo)) || t(pm.permiNo) || t(pm.ficNo);
+}
+function mailSlotSatiri(uatr){
+  var ap = gcrOnayliAl(uatr);
+  return ap ? [ap.idArr, ap.idDep].filter(Boolean).map(tkEsc).join('&nbsp;&nbsp; ') : '';
+}
+/* Bacak yolculu mu: 'pax' | 'ferry' | '' (belli degil) — bacak yoksa anahtar da yok */
+function mailBacaklar(uatr){
+  var r = {};
+  omUcusBul(uatr).forEach(function(u){
+    var t = omTarafi(u.tip); if(!t || u._iptal || u._overflight) return;
+    var ham = String(u._paxHam === undefined ? '' : u._paxHam).trim();
+    var n = (typeof u.pax === 'number' && !isNaN(u.pax)) ? u.pax : (/^\d+$/.test(ham) ? parseInt(ham, 10) : null);
+    r[t] = (n === null) ? '' : (n > 0 ? 'pax' : 'ferry');
+  });
+  return r;
+}
+/* Item 18 metni. Yolcu sayisi belli olmayan bacak yolculu yazilir, pencere uyarir. */
+function mailRmkHtml(bacak, no){
+  var ek = no ? ' ' + tkEsc(no) : '';
+  var sari = function(ad){ return '<span style="background-color:yellow;background:yellow;mso-highlight:yellow;">"RMK// ' + ad + ' FLIGHT' + ek + '"</span>'; };
+  var yaz = function(b){ return b === 'ferry' ? sari('FERRY') : sari('PRIVATE') + ' or ' + sari('BUSINESS'); };
+  var a = bacak.ARR, d = bacak.DEP;
+  if(a !== undefined && d !== undefined && (a === 'ferry') !== (d === 'ferry'))
+    return yaz(a) + ' for arrival leg and; ' + yaz(d) + ' for departure leg.';
+  return yaz(a !== undefined ? a : d);
+}
+function mailKonfirmeUst(uatr, permili){
+  var no = permili ? (mailPermiNo(uatr) || '[PERMI NO]') : '';
+  return mailP('Dear Team,') + mailP('') +
+    mailP('Handling, Landing Permit, Parking and Slots are confirmed for the below schedule. ' +
+          (permili ? 'Your permit number is <b>' + tkEsc(no) + '</b>' : 'You do not need a specific permit number.')) +
+    mailP('') +
+    mailP('<b>According to the Turkish AIP, it is mandatory to file the flight plan by adding Item 18: purpose of flight ' +
+          mailRmkHtml((_mail && _mail.bacak) || mailBacaklar(uatr), no) + '</b>') +
+    mailP('') +
+    mailP('<b>SLOT ID: ' + mailSlotSatiri(uatr) + '</b>');
+}
+var MAIL_ISTEK = [
+  { kod:'fuel', ad:'Fuel Release', bas:'dvise us ',
+    metin:'<b>Fuel Release</b> when available, for coordination with local fuel company and ' +
+          '<b>let us know if the captain asks refueling on arrival or departure.</b>' },
+  { kod:'guide', ad:'Travel Guide', bas:'indly find the attached ',
+    metin:'<b>Travel Guide</b> for the station and share it with the related team and crew.' },
+  { kod:'transfer', ad:'Transfer', bas:'dvise us if the Crew or Pax need ',
+    metin:'<b>transfer</b> to/from their hotel. ' +
+          '<b><u>Please note that the last-minute transfer requests may not be accommodated.</u></b>' }
+];
+function mailKonfirmeAlt(secili){
+  var l = MAIL_ISTEK.filter(function(x){ return secili.indexOf(x.kod) >= 0; });
+  if(!l.length) return '';
+  /* Tek istek: madde yerine tek cumle */
+  if(l.length === 1)
+    return mailP('') + mailP(l[0].kod === 'guide'
+      ? 'Please kindly find the attached ' + l[0].metin
+      : 'Please kindly a' + l[0].bas + l[0].metin);
+  return mailP('') + mailP('<b>Please;</b>') + l.map(function(x){
+    return mailP('- ' + (x.kod === 'guide' ? 'K' : 'A') + x.bas + x.metin); }).join('');
+}
+
+/* ---- Pencere ---- */
+function mailPencere(baslik, altBaslik, ustHtml, evrakVar){
+  mailKapat();
+  var d = document.createElement('div');
+  d.id = 'mail-pencere';
+  d.style.cssText = 'position:fixed;inset:0;z-index:10150;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:12px;';
+  var kop = '<button class="btn btn-success" onclick="mailKopyala()">📋 KOPYALA</button>';
+  d.innerHTML = '<div id="mail-ic" role="dialog" aria-modal="true" style="background:var(--surface);border:1px solid var(--border);border-radius:12px;' +
+      'width:100%;max-width:860px;max-height:92vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.5);">' +
+    '<div style="padding:13px 18px;border-bottom:1px solid var(--border);display:flex;gap:9px;align-items:center;flex-wrap:wrap;position:sticky;top:0;background:var(--surface);z-index:2;">' +
+      '<div style="flex:1 1 220px;"><div style="font-weight:700;">' + baslik + '</div><div style="font-size:0.76rem;color:var(--muted);">' + altBaslik + '</div></div>' +
+      kop + '<button class="btn btn-outline" onclick="mailKapat()">✕ Kapat</button></div>' +
+    '<div style="padding:15px 18px;">' + (ustHtml || '') +
+      '<div id="mail-govde" contenteditable="true" spellcheck="false" style="background:#fff;color:#000;border-radius:7px;padding:16px 18px;' +
+        'font-family:Calibri,Arial,sans-serif;font-size:11pt;line-height:1.35;outline:none;overflow-wrap:anywhere;"></div>' +
+      '<div style="font-size:0.74rem;color:var(--muted);margin-top:7px;">Metne tıklayıp düzeltebilirsin. KOPYALA koyu ve sarı kısımları da kopyalar; Outlook’ta yapıştır.</div>' +
+      '<div style="margin-top:11px;">' + kop + '</div>' +
+      (evrakVar ? '<div id="mail-evrak" style="margin-top:16px;padding-top:13px;border-top:1px dashed var(--border);"></div>' : '') +
+    '</div></div>';
+  d.addEventListener('mousedown', function(e){ if(e.target === d) d._disari = true; else d._disari = false; });
+  d.addEventListener('click', function(e){ if(e.target === d && d._disari) mailKapat(); });
+  document.body.appendChild(d);
+  try{ document.execCommand('defaultParagraphSeparator', false, 'p'); }catch(e){}
+}
+function mailKapat(){
+  var d = document.getElementById('mail-pencere');
+  if(d) d.remove();
+  _mail = null; _evrakYukle = null;
+}
+/* Alttaki pencerenin ENTER = kaydet / ESC = kapat tuslari buraya karismasin */
+window.addEventListener('keydown', function(e){
+  if(!document.getElementById('mail-pencere') || OM_ONAY_COZ) return;
+  e.stopPropagation();
+  if(e.key === 'Escape'){ e.preventDefault(); mailKapat(); }
+}, true);
+
+function mailTalepAc(uatr){
+  var k = tkKayitAl(uatr);
+  mailPencere('YENİ TALEP - EVRAKLAR', 'UATR ' + tkEsc(uatr) + (k.reg ? ' · ' + tkEsc(tescilYaz(k.reg)) : ''), '', true);
+  _mail = { tur:'talep', uatr:uatr };
+  document.getElementById('mail-govde').innerHTML = mailTalepHtml();
+  evrakCiz();
+  evrakListeGetirCiz();
+}
+function mailKonfirmeAc(uatr){
+  var k = tkKayitAl(uatr), no = mailPermiNo(uatr);
+  var permili = !!no || pmPermiGerekenUcus(uatr);
+  mailPencere('KONFİRME MAİLİ', 'UATR ' + tkEsc(uatr) + (k.reg ? ' · ' + tkEsc(tescilYaz(k.reg)) : '') + (k.ap ? ' · ' + tkEsc(k.ap) : ''),
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:9px;">' +
+      '<button id="mail-f1" class="btn" onclick="mailBicim(true)">Permi numaralı</button>' +
+      '<button id="mail-f0" class="btn" onclick="mailBicim(false)">Permi gerekmiyor</button></div>' +
+    '<div id="mail-bacak" style="display:flex;gap:7px 18px;flex-wrap:wrap;margin-bottom:9px;font-size:0.82rem;"></div>' +
+    '<div id="mail-uyari"></div>' +
+    '<div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:11px;font-size:0.85rem;">' + MAIL_ISTEK.map(function(x){
+      return '<label style="display:flex;gap:6px;align-items:center;cursor:pointer;text-transform:none;letter-spacing:0;color:var(--text);font-weight:400;font-size:0.85rem;"><input type="checkbox" checked id="mail-c-' + x.kod +
+             '" onchange="mailIstekDegis(this)" style="width:16px;height:16px;accent-color:var(--accent);">' + x.ad + '</label>'; }).join('') + '</div>', true);
+  _mail = { tur:'konfirme', uatr:uatr, permili:permili, bacak:mailBacaklar(uatr) };
+  document.getElementById('mail-govde').innerHTML = '<div id="mail-ust"></div><div id="mail-alt"></div>';
+  mailBolumYaz('ust', mailKonfirmeUst(uatr, permili));
+  mailBolumYaz('alt', mailKonfirmeAlt(mailSecili()));
+  mailBicimCiz();
+  evrakCiz();
+  evrakListeGetirCiz();
+}
+function mailSecili(){
+  return MAIL_ISTEK.map(function(x){ return x.kod; }).filter(function(k){
+    var c = document.getElementById('mail-c-' + k); return c && c.checked; });
+}
+function mailBolumYaz(ad, html){
+  var e = document.getElementById('mail-' + ad);
+  if(!e){                                       /* elle silinmis olabilir */
+    e = document.createElement('div'); e.id = 'mail-' + ad;
+    var g = document.getElementById('mail-govde');
+    if(ad === 'ust') g.insertBefore(e, g.firstChild); else g.appendChild(e);
+  }
+  e.innerHTML = html;
+  _mail[ad] = e.innerHTML;
+}
+/* Bolum elle duzeltildiyse uzerine yazmadan once sorulur */
+async function mailUstuneYazilsinMi(ad){
+  var e = document.getElementById('mail-' + ad);
+  if(!e || e.innerHTML === _mail[ad]) return true;
+  return await omOnay({ baslik:'Elle düzeltmen silinsin mi?',
+    metin:'Bu bölümü elle değiştirdin. Seçimi değiştirince bölüm yeniden yazılacak.',
+    evet:'Yeniden yaz', hayir:'Düzeltmem kalsın' });
+}
+async function mailIstekDegis(kutu){
+  if(!await mailUstuneYazilsinMi('alt')){ kutu.checked = !kutu.checked; return; }
+  if(_mail) mailBolumYaz('alt', mailKonfirmeAlt(mailSecili()));
+}
+async function mailBicim(permili){
+  if(!_mail || _mail.permili === permili) return;
+  if(!await mailUstuneYazilsinMi('ust') || !_mail) return;
+  _mail.permili = permili;
+  mailBolumYaz('ust', mailKonfirmeUst(_mail.uatr, permili));
+  mailBicimCiz();
+}
+/* Yolculu / ferry OM'nin buldugundan farkliysa elle degistirilir */
+async function mailBacakSec(taraf, deger){
+  if(!_mail || _mail.bacak[taraf] === deger) return;
+  if(!await mailUstuneYazilsinMi('ust') || !_mail) return;
+  _mail.bacak[taraf] = deger;
+  mailBolumYaz('ust', mailKonfirmeUst(_mail.uatr, _mail.permili));
+  mailBicimCiz();
+}
+function mailBicimCiz(){
+  document.getElementById('mail-bacak').innerHTML = [['ARR','Geliş'],['DEP','Gidiş']].map(function(x){
+    var b = _mail.bacak[x[0]]; if(b === undefined) return '';
+    var t = function(k, ad){ return '<button class="btn btn-sm ' + (b === k ? 'btn-primary' : 'btn-outline') + '" onclick="mailBacakSec(\'' + x[0] + '\',\'' + k + '\')">' + ad + '</button>'; };
+    return '<span style="display:inline-flex;gap:6px;align-items:center;"><b>' + x[1] + '</b>' + t('pax','Yolculu') + t('ferry','Ferry') + '</span>'; }).join('');
+  document.getElementById('mail-f1').className = 'btn ' + (_mail.permili ? 'btn-primary' : 'btn-outline');
+  document.getElementById('mail-f0').className = 'btn ' + (_mail.permili ? 'btn-outline' : 'btn-primary');
+  var u = _mail.uatr, l = [], no = mailPermiNo(u);
+  if(_mail.permili && !no) l.push('Permi numarası girilmemiş. Göndermeden önce [PERMI NO] yerini doldur.');
+  if(!_mail.permili && (no || pmPermiGerekenUcus(u))) l.push('Bu uçuş için permi ' + (no ? 'numarası var: ' + no : 'gerekli görünüyor') + '.');
+  var eksik = pmFicEksikAsamalar(u);
+  if(eksik.length) l.push('Otomasyon kaydı tamam değil: ' + eksik.join(', ') + '.');
+  if(!mailSlotSatiri(u)) l.push('Kayıtlı slot numarası yok, SLOT ID boş.');
+  var belirsiz = [['ARR','Geliş'],['DEP','Gidiş']].filter(function(x){ return _mail.bacak[x[0]] === ''; }).map(function(x){ return x[1]; });
+  if(belirsiz.length) l.push(belirsiz.join(' ve ') + ' yolcu sayısı girilmemiş. Yolculu yazıldı; ferry ise Ferry’ye bas.');
+  document.getElementById('mail-uyari').innerHTML = l.length
+    ? '<div style="margin-bottom:10px;padding:9px 12px;border-left:3px solid var(--warning);background:rgba(255,184,0,.1);border-radius:5px;font-size:0.8rem;line-height:1.5;">⚠ ' +
+      l.map(tkEsc).join('<br>⚠ ') + '</div>' : '';
+}
+
+/* ---- Bicimli kopya ---- */
+function mailTemizHtml(){
+  var g = document.getElementById('mail-govde').cloneNode(true);
+  [].slice.call(g.querySelectorAll('#mail-ust,#mail-alt')).forEach(function(d){
+    while(d.firstChild) d.parentNode.insertBefore(d.firstChild, d);
+    d.remove();
+  });
+  return '<div style="font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#000000;">' + g.innerHTML + '</div>';
+}
+function mailDuzMetin(){
+  var k = document.createElement('div'); k.innerHTML = mailTemizHtml();
+  return [].map.call(k.firstChild.childNodes, function(n){
+    return String(n.textContent || '').replace(/\u00a0/g, ' ').replace(/\s+$/, ''); }).join('\n');
+}
+async function mailKopyala(){
+  if(!document.getElementById('mail-govde')) return;
+  var html = mailTemizHtml(), duz = mailDuzMetin(), oldu = false;
+  try{
+    await navigator.clipboard.write([new ClipboardItem({
+      'text/html': new Blob([html], { type:'text/html' }), 'text/plain': new Blob([duz], { type:'text/plain' }) })]);
+    oldu = true;
+  }catch(e){
+    /* Eski tarayici: secip kopyala, icerigi biz veririz */
+    var ver = function(ev){ ev.preventDefault(); ev.clipboardData.setData('text/html', html); ev.clipboardData.setData('text/plain', duz); };
+    document.addEventListener('copy', ver, true);
+    try{
+      var r = document.createRange(); r.selectNodeContents(document.getElementById('mail-govde'));
+      var s = getSelection(); s.removeAllRanges(); s.addRange(r);
+      oldu = document.execCommand('copy'); s.removeAllRanges();
+    }catch(e2){}
+    document.removeEventListener('copy', ver, true);
+  }
+  toast(oldu ? 'Mail kopyalandı — Outlook’ta yapıştır' : 'Kopyalanamadı: metni seçip Ctrl+C yap', oldu ? 'success' : 'danger', 4500);
+}
+
+/* ==================== ORNEK EVRAKLAR ====================
+   Dosyalar depoya (herkese acik) KONMAZ; Firestore'da durur, yalniz
+   giris yapan gorur. Liste ops/evrak_liste'de, icerik ops/evrak_<id>_<n>
+   belgelerinde parca parca (belge siniri 1 MB).                       */
+var EVRAK_TUR = [
+  { kod:'yetki',   ad:'Yetki belgesi (Authorization Letter)', kosul:function(){ return true; } },
+  { kod:'amac',    ad:'Flight Purpose Declaration',  kosul:function(pm){ return pm.opTipi !== 'airtaxi'; } },
+  { kod:'sigorta', ad:'Türk formatı sigorta',        kosul:function(){ return true; } },
+  { kod:'limit',   ad:'Mali mesuliyet limitleri',    kosul:function(){ return true; } },
+  { kod:'sgha',    ad:'SGHA (Ground Handling Agreement)', kosul:function(pm){ return pm.opTipi === 'airtaxi'; } },
+  { kod:'loa1',    ad:'LOA-1',                       kosul:function(pm){ return pm.tescilGrup === 'N'; } },
+  { kod:'loa2',    ad:'LOA-2',                       kosul:function(pm){ return pm.tescilGrup === 'N'; } },
+  { kod:'guide',   ad:'Travel Guide',                kosul:function(){ return false; } }
+];
+var EVRAK_KLASOR = ['OTOMASYON EVRAKLARI', 'TRAVEL GUIDE', 'DİĞER EVRAKLAR'];
+var EVRAK_PARCA = 700000, EVRAK_UST = 15 * 1024 * 1024;
+var _evrakOn = {};           /* id -> File, oturum boyunca */
+var _evrakYukle = null;      /* yuklenmeyi bekleyen dosyalar */
+function evrakBoyut(b){ return b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+function evrakTurAd(kod){ var t = EVRAK_TUR.find(function(x){ return x.kod === kod; }); return t ? t.ad : kod; }
+/* Liste ayri belgede: CFG icinde dursaydi baska bir bilgisayarin kaydi
+   ya da yedekten donus listeyi ezebilirdi.                             */
+var _evrakVeri = { liste:[], klasorler:[] }, _evrakGeldi = false;
+function evrakListe(){ return _evrakVeri.liste; }
+function evrakListeBelge(){ return window._fbDoc(window._fbDb, 'ops', 'evrak_liste'); }
+async function evrakListeOku(){
+  var s = await window._fbGetDoc(evrakListeBelge()), v = {};
+  if(s.exists()) v = JSON.parse(s.data().veri || '{}');
+  _evrakVeri = { liste:Array.isArray(v.liste) ? v.liste : [], klasorler:Array.isArray(v.klasorler) ? v.klasorler : [] };
+  /* 9.92'de CFG'ye yazilmis evrak varsa kaybolmaz */
+  (Array.isArray(CFG.evraklar) ? CFG.evraklar : []).forEach(function(e){
+    if(!(v.silinen || []).concat(_evrakVeri.liste.map(function(x){ return x.id; })).includes(e.id)) _evrakVeri.liste.push(e); });
+  _evrakVeri.silinen = v.silinen || [];
+  _evrakGeldi = true;
+}
+/* Once guncel liste okunur, sonra degisiklik islenir */
+async function evrakListeDegistir(islev){
+  await evrakListeOku();
+  islev(_evrakVeri);
+  await window._fbSetDoc(evrakListeBelge(), { ts:Date.now(), veri:JSON.stringify(_evrakVeri) });
+}
+async function evrakListeGetirCiz(){
+  try{ await evrakListeOku(); evrakCiz(); evrakOnYukle(); }
+  catch(e){ toast('Evrak listesi okunamadı: ' + evrakHataAd(e), 'danger', 8000); }
+}
+function evrakHataAd(e){ return e && e.code === 'permission-denied' ? 'Firestore kuralı izin vermiyor' : ((e && e.message) || e); }
+function evrakKlasorAd(e){ return e.tur === 'guide' ? EVRAK_KLASOR[1] : e.tur !== 'diger' ? EVRAK_KLASOR[0] : (e.klasor || EVRAK_KLASOR[2]); }
+function evrakKlasorler(){
+  var l = EVRAK_KLASOR.concat(_evrakVeri.klasorler);
+  evrakListe().forEach(function(e){ var k = evrakKlasorAd(e); if(l.indexOf(k) < 0) l.push(k); });
+  return l;
+}
+/* Mail penceresi aciksa orada, degilse Ayarlar > Evraklar sayfasinda */
+function evrakKok(){ return document.getElementById(_mail ? 'mail-evrak' : 'evrak-sayfa'); }
+function evrakTahmin(ad){
+  var a = ad.toUpperCase().replace(/[_\-.]+/g, ' ');
+  if(/GUIDE/.test(a)) return 'guide';
+  if(/AUTHORI[SZ]ATION LETTER|YETKI/.test(a)) return 'yetki';
+  if(/PURPOSE/.test(a)) return 'amac';
+  if(/ASSURANCE|LIMIT VALUE|MIN INSURANCE/.test(a)) return 'limit';
+  if(/INSURANCE|SIGORTA/.test(a)) return 'sigorta';
+  if(/SGHA|SHGA|GROUND HANDLING/.test(a)) return 'sgha';
+  if(/LOA ?1/.test(a)) return 'loa1';
+  if(/LOA ?2/.test(a)) return 'loa2';
+  return '';
+}
+/* Bu pencerede gosterilecek evraklar */
+function evrakUygun(){
+  if(!_mail) return [];
+  if(_mail.tur === 'konfirme'){
+    var ap = String(tkKayitAl(_mail.uatr).ap || '').toUpperCase();
+    return evrakListe().filter(function(e){ return e.tur === 'guide' && e.icao === ap; });
+  }
+  return evrakListe().filter(function(e){ return e.tur !== 'guide' && e.tur !== 'diger'; });
+}
+function evrakCiz(){
+  if(!_mail) return evrakSayfaCiz();
+  var el = document.getElementById('mail-evrak'); if(!el) return;
+  if(!_evrakGeldi){ el.innerHTML = '<span style="color:var(--muted);font-size:0.82rem;">Evraklar yükleniyor…</span>'; return; }
+  var pm = pmAl(_mail.uatr), l = evrakUygun(), kon = _mail.tur === 'konfirme';
+  var ap = String(tkKayitAl(_mail.uatr).ap || '').toUpperCase();
+  var gerek = function(kod){ var t = EVRAK_TUR.find(function(x){ return x.kod === kod; }); return kon || !!(t && t.kosul(pm)); };
+  var h = '<div style="font-weight:700;margin-bottom:7px;">📎 ' + (kon ? 'Travel Guide' + (ap ? ' — ' + tkEsc(ap) : '') : 'Mailin ekleri') + '</div>';
+  l.forEach(function(e){
+    h += '<div style="display:flex;gap:9px;align-items:center;margin-bottom:6px;font-size:0.82rem;">' +
+      '<label style="display:flex;gap:8px;align-items:center;flex:1;min-width:0;cursor:pointer;text-transform:none;letter-spacing:0;color:var(--text);font-weight:400;font-size:0.85rem;"><input type="checkbox" class="evrak-sec" value="' + tkEsc(e.id) + '"' + (gerek(e.tur) ? ' checked' : '') +
+      ' style="width:16px;height:16px;flex:none;accent-color:var(--accent);"><span style="min-width:0;overflow-wrap:anywhere;"><b>' + tkEsc(evrakTurAd(e.tur)) + '</b> <span style="color:var(--muted);">' + tkEsc(e.ad) + ' · ' + evrakBoyut(e.boyut) + '</span></span></label>' +
+      (_yoneticiMi ? '<button class="btn btn-outline btn-sm" title="Evrakı sil" onclick="evrakSil(\'' + tkEsc(e.id) + '\')">🗑️</button>' : '') + '</div>';
+  });
+  var yok = kon ? (l.length ? [] : ['guide']) : EVRAK_TUR.filter(function(t){ return t.kosul(pm) && !l.some(function(e){ return e.tur === t.kod; }); }).map(function(t){ return t.kod; });
+  if(yok.length) h += '<div style="font-size:0.78rem;color:var(--warning);margin-bottom:8px;">Yüklenmemiş: ' + yok.map(evrakTurAd).map(tkEsc).join(', ') + '</div>';
+  h += '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+    (l.length ? '<button class="btn btn-primary" onclick="evrakIndir(this)">⬇ Seçilenleri indir</button>' : '') +
+    (l.length && evrakPaylasilirMi() ? '<button class="btn btn-primary" onclick="evrakPaylas(this)">📤 Outlook’a paylaş</button>' : '') +
+    (_yoneticiMi ? '<button class="btn btn-outline" onclick="evrakDosyaSec(\'\')">⬆ Evrak yükle</button>' : '') + '</div><div class="evrak-yukle"></div>';
+  el.innerHTML = h;
+  evrakYukleCiz();
+}
+function evrakPaylasilirMi(){
+  try{ return !!(navigator.canShare && navigator.canShare({ files:[new File(['x'], 'x.pdf', { type:'application/pdf' })] })); }
+  catch(e){ return false; }
+}
+function evrakSeciliKayitlar(){
+  var s = [].map.call((evrakKok() || document).querySelectorAll('.evrak-sec:checked'), function(x){ return x.value; });
+  return evrakListe().filter(function(e){ return s.indexOf(String(e.id)) >= 0; });
+}
+async function evrakGetir(e){
+  if(_evrakOn[e.id]) return _evrakOn[e.id];
+  var no = []; for(var i = 0; i < e.parca; i++) no.push(i);
+  var p = await Promise.all(no.map(async function(i){
+    var s = await window._fbGetDoc(window._fbDoc(window._fbDb, 'ops', 'evrak_' + e.id + '_' + i));
+    if(!s.exists()) throw new Error(e.ad + ' eksik, yeniden yükle');
+    return s.data().veri;
+  }));
+  var ik = atob(p.join('')), b = new Uint8Array(ik.length);
+  for(var j = 0; j < ik.length; j++) b[j] = ik.charCodeAt(j);
+  if(b.length !== e.boyut) throw new Error(e.ad + ' eksik geldi');
+  return (_evrakOn[e.id] = new File([b], e.ad, { type:e.mime }));
+}
+/* Paylas tusu parmak basar basmaz acilsin diye ekler onceden indirilir */
+function evrakOnYukle(){
+  if(!_mail || !evrakPaylasilirMi()) return;
+  evrakSeciliKayitlar().forEach(function(e){ evrakGetir(e).catch(function(x){ console.warn('evrak', x); }); });
+}
+async function evrakTopla(dugme){
+  var l = evrakSeciliKayitlar();
+  if(!l.length){ toast('Önce evrak seç', 'warning'); return null; }
+  dugme.classList.add('om-mesgul');
+  try{ return await Promise.all(l.map(evrakGetir)); }
+  catch(e){ toast('Evrak alınamadı: ' + (e.message || e), 'danger', 8000); return null; }
+  finally{ dugme.classList.remove('om-mesgul'); }
+}
+async function evrakIndir(dugme){
+  var f = await evrakTopla(dugme); if(!f) return;
+  for(var i = 0; i < f.length; i++){
+    evrakDosyaVer(f[i]);
+    if(i < f.length - 1) await new Promise(function(r){ setTimeout(r, 350); });
+  }
+  toast(f.length + ' evrak indirildi', 'success');
+}
+async function evrakPaylas(dugme){
+  var f = await evrakTopla(dugme); if(!f) return;
+  try{ await navigator.share({ files:f }); }
+  catch(e){
+    if(e && e.name === 'AbortError') return;
+    toast(e && e.name === 'NotAllowedError' ? 'Evraklar hazır — Paylaş’a bir kez daha bas' : 'Paylaşılamadı: ' + (e.message || e) + ' — indirmeyi dene', 'warning', 6000);
+  }
+}
+/* ---- Ayarlar > Evraklar sayfasi ---- */
+var _evrakAcik = {}, _evrakAra = '';
+function evrakSayfaCiz(){
+  var el = document.getElementById('evrak-sayfa'); if(!el) return;
+  if(!_evrakGeldi){ el.innerHTML = '<span style="color:var(--muted);font-size:0.85rem;">Evraklar yükleniyor…</span>'; return; }
+  var toplam = evrakListe().reduce(function(t, e){ return t + e.boyut; }, 0);
+  el.innerHTML =
+    '<div style="display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">' +
+      '<input type="text" id="evrak-ara" placeholder="Ara: LTBA, SGHA…" value="' + tkEsc(_evrakAra).replace(/"/g,'&quot;') + '" oninput="_evrakAra=this.value;evrakKlasorCiz()" ' +
+        'style="flex:1 1 180px;max-width:300px;padding:8px 10px;border-radius:7px;border:1px solid var(--border);background:var(--surface2);color:var(--text);">' +
+      '<button class="btn btn-primary" onclick="evrakIndir(this)">⬇ Seçilenleri indir</button>' +
+      (evrakPaylasilirMi() ? '<button class="btn btn-primary" onclick="evrakPaylas(this)">📤 Outlook’a paylaş</button>' : '') +
+      (_yoneticiMi ? '<button class="btn btn-success" onclick="evrakDosyaSec(\'\')">⬆ Evrak yükle</button>' : '') +
+      '<span style="color:var(--muted);font-size:0.76rem;">' + evrakListe().length + ' evrak · ' + evrakBoyut(toplam) + '</span></div>' +
+    '<div class="evrak-yukle"></div><div id="evrak-klasorler"></div>' +
+    (_yoneticiMi ? '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;"><input type="text" id="evrak-yeni-klasor" maxlength="40" placeholder="Yeni klasör adı" ' +
+      'onkeydown="if(event.key===\'Enter\')evrakKlasorEkle()" style="padding:7px 10px;border-radius:7px;border:1px solid var(--border);background:var(--surface2);color:var(--text);">' +
+      '<button class="btn btn-outline" onclick="evrakKlasorEkle()">📁 Klasör ekle</button></div>' : '');
+  evrakKlasorCiz();
+  evrakYukleCiz();
+}
+function evrakKlasorCiz(){
+  var el = document.getElementById('evrak-klasorler'); if(!el) return;
+  var secili = {}; [].forEach.call(el.querySelectorAll('.evrak-sec:checked'), function(x){ secili[x.value] = 1; });
+  var ara = _evrakAra.trim().toLocaleUpperCase('tr-TR');
+  el.innerHTML = evrakKlasorler().map(function(k, no){
+    var hepsi = evrakListe().filter(function(e){ return evrakKlasorAd(e) === k; });
+    /* Aramada suzulse de secili kalan evrak gorunur; gizli secim olmaz */
+    var l = hepsi.filter(function(e){ return !ara || secili[e.id] || [e.ad, e.icao, k, e.tur === 'diger' ? '' : evrakTurAd(e.tur)].join(' ').toLocaleUpperCase('tr-TR').indexOf(ara) >= 0; })
+      .sort(function(a, b){ return (a.icao || '').localeCompare(b.icao || '') || a.ad.localeCompare(b.ad, 'tr'); });
+    if(ara && !l.length) return '';
+    var sabit = EVRAK_KLASOR.indexOf(k) >= 0;
+    return '<details' + (ara || _evrakAcik[k] ? ' open' : '') + ' ontoggle="if(!_evrakAra.trim())_evrakAcik[evrakKlasorler()[' + no + ']]=this.open" style="border:1px solid var(--border);border-radius:9px;margin-bottom:9px;">' +
+      '<summary style="cursor:pointer;padding:11px 14px;font-weight:700;">📁 ' + tkEsc(k) + ' <span style="color:var(--muted);font-weight:400;">(' + hepsi.length + ')</span></summary>' +
+      '<div style="padding:4px 14px 12px;">' + (l.map(function(e){
+        return '<div style="display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid var(--border);">' +
+          '<label style="display:flex;gap:9px;align-items:center;flex:1;min-width:0;cursor:pointer;text-transform:none;letter-spacing:0;color:var(--text);font-weight:400;font-size:0.86rem;">' +
+          '<input type="checkbox" class="evrak-sec" value="' + tkEsc(e.id) + '"' + (secili[e.id] ? ' checked' : '') + ' style="width:16px;height:16px;flex:none;accent-color:var(--accent);">' +
+          '<span style="min-width:0;overflow-wrap:anywhere;">' + (e.tur === 'diger' ? '' : '<b>' + tkEsc(e.icao || evrakTurAd(e.tur)) + '</b> ') + tkEsc(e.ad) + ' <span style="color:var(--muted);">· ' + evrakBoyut(e.boyut) + '</span></span></label>' +
+          '<button class="btn btn-outline btn-sm" title="İndir" onclick="evrakTekIndir(\'' + tkEsc(e.id) + '\',this)">⬇</button>' +
+          (_yoneticiMi ? '<button class="btn btn-outline btn-sm" title="Sil" onclick="evrakSil(\'' + tkEsc(e.id) + '\')">🗑️</button>' : '') + '</div>'; }).join('') ||
+        '<div style="color:var(--muted);font-size:0.82rem;padding:5px 0;">Boş</div>') +
+      (_yoneticiMi ? '<div style="margin-top:9px;display:flex;gap:7px;"><button class="btn btn-outline btn-sm" onclick="evrakDosyaSec(evrakKlasorler()[' + no + '])">⬆ Buraya yükle</button>' +
+        (!sabit && !hepsi.length ? '<button class="btn btn-outline btn-sm" onclick="evrakKlasorSil(evrakKlasorler()[' + no + '])">🗑️ Boş klasörü sil</button>' : '') + '</div>' : '') +
+      '</div></details>'; }).join('') || '<div style="color:var(--muted);">Aramaya uyan evrak yok.</div>';
+}
+async function evrakTekIndir(id, dugme){
+  var e = evrakListe().find(function(x){ return String(x.id) === id; }); if(!e) return;
+  dugme.classList.add('om-mesgul');
+  try{ evrakDosyaVer(await evrakGetir(e)); toast('İndirildi: ' + tkEsc(e.ad), 'success'); }
+  catch(x){ toast('Evrak alınamadı: ' + tkEsc(evrakHataAd(x)), 'danger', 8000); }
+  dugme.classList.remove('om-mesgul');
+}
+function evrakDosyaVer(f){
+  var a = document.createElement('a'), url = URL.createObjectURL(f);
+  a.href = url; a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
+}
+async function evrakKlasorEkle(){
+  var g = document.getElementById('evrak-yeni-klasor'), ad = g.value.replace(/\s+/g, ' ').trim().toLocaleUpperCase('tr-TR');
+  if(!ad){ toast('Klasör adını yaz', 'warning'); return; }
+  if(evrakKlasorler().indexOf(ad) >= 0){ toast('Bu klasör zaten var', 'warning'); return; }
+  try{ await evrakListeDegistir(function(v){ if(v.klasorler.indexOf(ad) < 0) v.klasorler.push(ad); }); _evrakAcik[ad] = true; toast('Klasör eklendi: ' + tkEsc(ad), 'success'); }
+  catch(e){ toast('Klasör eklenemedi: ' + tkEsc(evrakHataAd(e)), 'danger', 8000); }
+  evrakCiz();
+}
+async function evrakKlasorSil(ad){
+  try{ await evrakListeDegistir(function(v){ v.klasorler = v.klasorler.filter(function(k){ return k !== ad; }); }); toast('Klasör silindi', 'success'); }
+  catch(e){ toast('Klasör silinemedi: ' + tkEsc(evrakHataAd(e)), 'danger', 8000); }
+  evrakCiz();
+}
+/* ---- Yukleme (yonetici) ---- */
+function evrakDosyaSec(klasor){
+  var g = document.getElementById('evrak-dosya'); if(g) g.remove();
+  g = document.createElement('input');
+  g.type = 'file'; g.id = 'evrak-dosya'; g.multiple = true; g.style.display = 'none';
+  g.onchange = function(){ evrakSecildi(g.files, klasor); };
+  document.body.appendChild(g); g.click();
+}
+/* Hedef: tur kodu ya da "k:<klasor>" */
+function evrakSecildi(dosyalar, klasor){
+  _evrakYukle = [].map.call(dosyalar, function(f){
+    var m = f.name.toUpperCase().match(/(?:^|[^A-Z])(LT[A-Z]{2})(?![A-Z])/), t = evrakTahmin(f.name);
+    if(klasor === EVRAK_KLASOR[1]) t = 'guide';
+    else if(klasor === EVRAK_KLASOR[0]) t = (t && t !== 'guide') ? t : 'k:' + klasor;
+    else if(klasor) t = 'k:' + klasor;
+    return { f:f, tur:t, icao:m ? m[1] : '' };
+  });
+  evrakYukleCiz();
+}
+function evrakHedef(x){
+  var k = x.tur.indexOf('k:') === 0;
+  return { tur:k ? 'diger' : x.tur, klasor:k ? x.tur.slice(2) : '', icao:x.tur === 'guide' ? x.icao : '' };
+}
+/* Yeni evrak hangisinin yerine gecer: ayni tur / ayni meydan rehberi /
+   ayni klasorde ayni adli dosya                                       */
+function evrakEskiler(h, ad){
+  return evrakListe().filter(function(e){
+    return e.tur === h.tur && (h.tur === 'diger' ? (evrakKlasorAd(e) === h.klasor && e.ad === ad) : (e.icao || '') === h.icao); });
+}
+function evrakYukleCiz(){
+  var kok = evrakKok(), el = kok && kok.querySelector('.evrak-yukle'); if(!el) return;
+  var kutu = 'padding:6px 8px;border-radius:6px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:0.8rem;';
+  var sec = function(d, ad, x){ return '<option value="' + tkEsc(d).replace(/"/g,'&quot;') + '"' + (d === x.tur ? ' selected' : '') + '>' + tkEsc(ad) + '</option>'; };
+  el.innerHTML = !_evrakYukle || !_evrakYukle.length ? '' :
+    '<div style="margin:12px 0;padding:11px;border:1px solid var(--warning);border-radius:8px;">' + _evrakYukle.map(function(x, i){
+      var eski = x.tur ? evrakEskiler(evrakHedef(x), x.f.name) : [];
+      return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:7px;font-size:0.8rem;"><span style="flex:1 1 200px;overflow-wrap:anywhere;">' + tkEsc(x.f.name) + ' <span style="color:var(--muted);">' + evrakBoyut(x.f.size) + '</span>' +
+          (eski.length ? '<br><span style="color:var(--warning);">↻ yerine geçecek: ' + tkEsc(eski.map(function(e){ return e.ad; }).join(', ')) + '</span>' : '') + '</span>' +
+        '<select style="' + kutu + 'max-width:260px;" onchange="_evrakYukle[' + i + '].tur=this.value;evrakYukleCiz()"><option value="">— nereye, seç —</option>' +
+        evrakKlasorler().map(function(k, no){
+          var ic = no === 1 ? sec('guide', 'Travel Guide', x) : no === 0
+            ? EVRAK_TUR.filter(function(t){ return t.kod !== 'guide'; }).map(function(t){ return sec(t.kod, t.ad, x); }).join('') + sec('k:' + k, 'Diğer otomasyon evrakı', x)
+            : sec('k:' + k, k, x);
+          return '<optgroup label="' + tkEsc(k).replace(/"/g,'&quot;') + '">' + ic + '</optgroup>'; }).join('') + '</select>' +
+        (x.tur === 'guide' ? '<input value="' + tkEsc(x.icao) + '" maxlength="4" placeholder="LTBA" title="Meydan kodu" style="' + kutu + 'width:70px;" onchange="_evrakYukle[' + i + '].icao=this.value.toUpperCase().trim();evrakYukleCiz()">' : '') +
+        '<button class="btn btn-outline btn-sm" title="Listeden çıkar" onclick="_evrakYukle.splice(' + i + ',1);evrakYukleCiz()">✕</button></div>'; }).join('') +
+    '<button class="btn btn-success" onclick="evrakYukle(this)">⬆ ' + _evrakYukle.length + ' evrakı yükle</button> <button class="btn btn-outline" onclick="_evrakYukle=null;evrakYukleCiz()">Vazgeç</button></div>';
+}
+async function evrakYukle(dugme){
+  var l = (_evrakYukle || []).slice(), db = window._fbDb;
+  var s = l.find(function(x){ return !x.tur || (x.tur === 'guide' && !/^[A-Z]{4}$/.test(x.icao)) || x.f.size > EVRAK_UST || !x.f.size; });
+  if(s){ toast(tkEsc(s.f.name) + ': ' + (!s.tur ? 'nereye gideceğini seç' : (s.f.size > EVRAK_UST ? '15 MB’tan büyük' : (!s.f.size ? 'dosya boş' : 'meydan kodunu yaz'))), 'warning', 6000); return; }
+  dugme.classList.add('om-mesgul');
+  var n = 0, buSefer = {}, eskiler = [];
+  try{
+    for(; n < l.length; n++){
+      var x = l[n], h = evrakHedef(x);
+      omIslem('Evrak yükleniyor ' + (n + 1) + '/' + l.length + ' · ' + x.f.name);
+      var b64 = await new Promise(function(ok, hata){ var r = new FileReader(); r.onload = function(){ ok(String(r.result).split(',')[1] || ''); }; r.onerror = function(){ hata(new Error('dosya okunamadı')); }; r.readAsDataURL(x.f); });
+      var kayit = { id:Date.now().toString(36) + n, ad:x.f.name, tur:h.tur, klasor:h.klasor, icao:h.icao, boyut:x.f.size,
+                    mime:x.f.type || 'application/octet-stream', parca:Math.ceil(b64.length / EVRAK_PARCA) };
+      for(var i = 0; i < kayit.parca; i += 3)
+        await Promise.all([i, i + 1, i + 2].filter(function(p){ return p < kayit.parca; }).map(function(p){
+          return window._fbSetDoc(window._fbDoc(db, 'ops', 'evrak_' + kayit.id + '_' + p), { ts:Date.now(), veri:b64.substr(p * EVRAK_PARCA, EVRAK_PARCA) }); }));
+      await evrakGetir(kayit);                    /* geri okunup boyutu dogrulanir */
+      await evrakListeDegistir(function(v){
+        /* Ayni anda secilen iki dosya birbirinin yerine gecmez */
+        var esk = evrakEskiler(h, kayit.ad).filter(function(e){ return !buSefer[e.id]; });
+        eskiler = eskiler.concat(esk);
+        v.liste = v.liste.filter(function(e){ return esk.indexOf(e) < 0; }).concat([kayit]);
+        v.silinen = v.silinen.concat(esk.map(function(e){ return e.id; })).slice(-300);
+      });
+      buSefer[kayit.id] = 1;
+      _evrakAcik[evrakKlasorAd(kayit)] = true;
+    }
+    omIslemBitti(l.length + ' evrak yüklendi ve doğrulandı');
+    _evrakYukle = null;
+  }catch(e){
+    omIslemBitti('Yüklenemedi: ' + evrakHataAd(e) + (n ? ' (' + n + ' evrak yüklendi, kalanlar listede)' : ''), 'danger');
+    _evrakYukle = l.slice(n);
+  }
+  dugme.classList.remove('om-mesgul');
+  eskiler.forEach(function(e){ setTimeout(evrakParcaSil, 15000, e); });
+  evrakCiz(); evrakYukleCiz();
+}
+function evrakParcaSil(e){
+  for(var i = 0; i < e.parca; i++)
+    window._fbDeleteDoc(window._fbDoc(window._fbDb, 'ops', 'evrak_' + e.id + '_' + i)).catch(function(x){ console.warn('evrak silme', x); });
+}
+async function evrakSil(id){
+  var e = evrakListe().find(function(x){ return String(x.id) === id; }); if(!e) return;
+  if(!await omOnay({ baslik:'Evrak silinsin mi?', tehlike:true, metin:'<b>' + tkEsc(e.ad) + '</b> herkes için silinecek.', evet:'Sil', hayir:'Vazgeç' })) return;
+  try{
+    await evrakListeDegistir(function(v){ v.liste = v.liste.filter(function(x){ return x.id !== e.id; }); v.silinen = v.silinen.concat([e.id]).slice(-300); });
+    setTimeout(evrakParcaSil, 15000, e); toast('Silindi: ' + tkEsc(e.ad), 'success');
+  }catch(x){ toast('Silinemedi: ' + tkEsc(evrakHataAd(x)), 'danger', 8000); }
+  evrakCiz();
 }
 
 function gcrKopyala(ne){
@@ -19587,7 +20219,7 @@ function pmPermiIpucu(uatr){
   function bel(ad, iso){
     if(!iso){ bg += pmIpSatir(ad, '<span class="ip-ek">—</span>'); return; }
     var fark = gun ? tkEvGunFark(gun, iso) : null;
-    bg += pmIpSatir(ad, tkEsc(tkEvGunAy(iso)) +
+    bg += pmIpSatir(ad, tkEsc(tkEvBitisYaz(iso)) +
           (fark == null ? '' : ' <span class="ip-ek">' + fark + ' gün</span>'));
   }
   if(f){ bel('RUHSAT', f.lisans); bel('YETKI', f.otorite);
@@ -20219,7 +20851,9 @@ function acModalCiz(uatr){
          'color:'+(aktif?'#fff':'var(--muted)')+';font-weight:'+(aktif?'700':'400')+';">'+
          g.kod+'</button>';
   });
-  h += '</div></div>';
+  h += '</div>';
+  h += '<button class="btn btn-primary" style="margin-left:auto;align-self:center;" onclick="mailTalepAc(\'' + uatr + '\')">📧 YENİ TALEP - EVRAKLAR</button>';
+  h += '</div>';
 
   /* Dis isleri permisi gerekiyorsa en uste uyari */
   var di = (typeof disIsleriPermi === 'function') ? disIsleriPermi(uatr) : null;
@@ -20409,6 +21043,7 @@ function pmModalCiz(uatr){
        pmSecBtn(uatr,'icaoUye',false,'ICAO üyesi DEĞİL') + '</div>';
   h += '<div><div style="font-size:0.72rem;color:var(--muted);margin-bottom:5px;">Permi</div>'+
        pmTikBtn(uatr,'permiGerek','Münferit permi gerekli') + '</div>';
+  if(!pmOverflightMi(uatr)) h += '<button class="btn btn-primary" style="margin-left:auto;align-self:center;" onclick="mailKonfirmeAc(\'' + uatr + '\')">📧 KONFİRME MAİLİ</button>';
   h += '</div>';
 
   /* 1.5) FIC PERMISI — asamalardan once, cunku karari o veriyor */
@@ -24514,10 +25149,16 @@ function tkAgentSatir(k){
   var x = a.ARR || a.DEP;
   return [{ yon:'', kisa:x.kisa || '?', ad:x.ad }];
 }
+/* Kayitli ozet; onceki surumun bos biraktigi tamamlanmis transferde yeniden uretilir */
+function tkKayitliOzet(alan, kod){
+  if(!alan) return '';
+  if(!alan.ozet && kod === 'transport' && !alan.otoGizle && (alan.transferler || []).length) return trOzet(alan);
+  return alan.ozet || '';
+}
 function tkHucreMetni(k, s){
   if(s.kod === 'agent') return tkAgentSatir(k).map(function(x){ return x.kisa; }).join(' ');
   if(s.alan && k.status === 'I') return tkInfoMetni(k.alanlar[s.kod]);
-  if(s.alan) return (k.alanlar[s.kod] && k.alanlar[s.kod].ozet) || '';
+  if(s.alan) return tkKayitliOzet(k.alanlar[s.kod], s.kod);
   if(s.kod === 'status')  return k.status || 'A';
   if(s.kod === 'uatr')    return k._uatr;
   if(s.kod === 'remarks') return k.remarks || '';
@@ -24710,7 +25351,7 @@ function tkRender(sadeceGovde){
       }
       if(s.alan){
         var alan = k.alanlar[s.kod];
-        var ozet = alan.ozet || '';
+        var ozet = tkKayitliOzet(alan, s.kod);
         var renk = tkHucreRenk(alan, s.kod);
         /* PERMISSION ve A/C DOCS: ikisi de permi karar zincirini gosterir
            ve ikisi de ayni pencereyi acar. */
@@ -26642,7 +27283,7 @@ function rosterGSUygula(liste, sessiz){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.91.0';
+const APP_SURUM = '9.93.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
