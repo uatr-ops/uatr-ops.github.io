@@ -1,7 +1,11 @@
 {
-  "surum": "9.86.0",
+  "surum": "9.87.0",
   "tarih": "26.12.2026",
   "degisiklikler": [
+    "OM → FW: 'Yedekte olmayan uçuşları bul ve ekle' düğmesi; açılıştan sonra yedekte olmayan yakın uçuşlar için onay soruluyor (yönetici)",
+    "Açılış: değişiklik yoksa buluta yazılmıyor; çıkıp yeniden girince de çalışıyor; fark uyarısı dün ve sonrasıyla sınırlı",
+    "Vardiya güncellenince elle atanan personel, izinli görünse bile değiştirilmiyor",
+    "Açılışta sonradan belli olan kalkış/varış bacağı ve tarihi TBA duran bacak artık tamamlanıyor",
     "Girişte uçuşlar çekiliyor, sonra vardiyalar eşleştiriliyor; bitene kadar OM logolu bekleme ekranı görünüyor",
     "Otomatik çekme yalnız yeni uçuşları ekliyor; OM'deki kayıtlar ezilmiyor, farklar ayrıca bildiriliyor",
     "Uçuşun yılına göre FW 2026, FW 2027 ya da ikisine birden yazılıyor; tarama ve güncelleme de aynı kurala uyuyor",
