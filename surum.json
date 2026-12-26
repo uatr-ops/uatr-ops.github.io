@@ -1,12 +1,15 @@
 {
-  "surum": "9.82.0",
-  "tarih": "25.12.2026",
+  "surum": "9.84.0",
+  "tarih": "26.12.2026",
   "degisiklikler": [
-    "OMCL tablosu sağa kaydırılınca ST · UATR · REG · ARR · DEP · A/P sütunları yerinde donuyor. GENDEC, CATERING gibi sağdaki sütunlara bakarken hangi uçak ve hangi tarife olduğu görünür kalıyor",
-    "Donuk bölümün sağ kenarına ince bir gölge kondu; kayan içerikten ayrılıyor",
-    "UÇUŞ İPTAL (CNX) kutucuğunun yanına CNX-REV kutucuğu eklendi (yazı rengi #741b47). İşaretlenince FW'nin I sütununa CR yazılıyor",
-    "CNX ile CNX-REV aynı sütunun iki değeri olduğu için birlikte çalışıyor: CNX-REV işaretlenince CNX de işaretleniyor, CNX kaldırılınca CNX-REV de kalkıyor",
-    "İptal kaldırılınca CNX-REV işareti de temizleniyor — FW'de CR kalıntısı kalmıyor",
-    "CNX-REV işaretini değiştirmek CHECKLIST'teki 'iptal edildi' işaretlerini artık sıfırlamıyor"
+    "Kuyruk değiştiren uçuş FW'de güncellenirken yeni uçak AC sayfasında yoksa ekleniyor",
+    "Tescil farkı uyarısı netleştirildi: aynı uçuşun yeni kuyruğu mu, başka uçuş mu",
+    "Okuma ve yazma aynı dosya olduğunda (FW 2027'ye geçiş) tarama tek dosya gösteriyor",
+    "FW taraması artık iki dosyaya birden bakıyor: yedek FW (yazılan) ve orijinal FW. Yedekteki TBA/eksik kalkış satırları görünüyor",
+    "Bir bacağın FW'de satırı hiç yoksa uyarı veriliyor",
+    "'Bugün ve sonrasını tara' ve 'Tümünü tara' düğmeleri; aralık boşlukla da yazılabiliyor (5850 5900)",
+    "Değişen ve FW'ye gitmeyen uçuşlar ekranın altındaki şeritte gösteriliyor (yönetici); onaylamadan yazılmıyor",
+    "Yedekte başka tescille duran UATR ayrıca uyarılıyor ve toplu seçime girmiyor",
+    "OM → FW ekranı sadeleşti; seyrek araçlar 'Diğer araçlar' altında"
   ]
 }
