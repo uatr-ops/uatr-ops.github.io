@@ -1,7 +1,10 @@
 {
-  "surum": "9.90.0",
+  "surum": "9.91.0",
   "tarih": "26.12.2026",
   "degisiklikler": [
+    "OMCL'ye AGENT sütunu eklendi (A/P ile A/C DOCS arasında): uçuşa atanmış personelin kısaltması",
+    "INFO penceresinde konu başlığı ve REMARKS yerine AÇIKLAMA 1-7 kutuları var; her biri kendi hücresinde görünüyor",
+    "INFO notlarına renk kutucukları eklendi",
     "Basılan tuş parlıyor; iş sürerken dönüyor ve ikinci kez basılamıyor",
     "Yapılan işlem ekranın üstünde belirgin bir kutuda yazıyor: sürerken sarı, bitince yeşil, hata olursa kırmızı",
     "'Seçimleri uygula' FW'yi yeniden okuyup doğruluyor; güncellenen uçuş 'FW'ye gitmedi' diye tekrar çıkmıyor",
