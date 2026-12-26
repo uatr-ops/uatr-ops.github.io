@@ -1,7 +1,13 @@
 {
-  "surum": "9.88.1",
+  "surum": "9.89.0",
   "tarih": "26.12.2026",
   "degisiklikler": [
+    "ARR ONLY / DEP ONLY artık yalnız J sütununa yazılıyor (K ve S boş)",
+    "Eksik ve farklı uçuşlarda hangi dosya olduğu yazıyor: Yedek FW 2026 / FW 2027. Güncelleme, uçuşun durduğu bütün dosyalara gidiyor",
+    "Tarihi '2026-ONLY-ARR' gibi bozulmuş kayıtlar açılışta onarılıyor",
+    "Tarihi geçtikten sonra FW'den gelen yeni uçuşa o günün vardiyasına göre personel atanıyor",
+    "Kalkış bacağının uçuş numarası varıştan farklıysa FW'ye kendi numarası yazılıyor",
+    "Talep tarihi FW'nin B sütunundan alınıyor",
     "Canlıdaki FW_YAZ.gs eskiyse (FW 2027'ye yazmıyorsa) OM açıkça uyarıyor",
     "ARR ONLY / DEP ONLY: olmayan bacağın K ve S sütunlarına yazılıyor; FW'den çekerken boş bir bacak açılmıyor",
     "Yalnız kalkışı olan (DEP ONLY) yeni uçuş FW'ye gönderilmiyordu, düzeltildi",
