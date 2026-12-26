@@ -1,10 +1,12 @@
 {
-  "surum": "9.81.0",
+  "surum": "9.82.0",
   "tarih": "25.12.2026",
   "degisiklikler": [
-    "TRANSFER hücresi: bir talebin iki bacağı artık 'EKIP – LYTROS – ÇİFT YÖN' başlığını iki kere yazmıyor. Baş bilgisi talep başına bir kere geçiyor, kalkış bacağı arkasına ' | ' ile ekleniyor",
-    "Talep tipi (ÇİFT YÖN / TEK YÖN / TAHSİS / EK TRANSFER) artık her kaydın başında, firmadan hemen sonra yazıyor",
-    "Hücrede birden çok AYRI talep varsa numaralanıyor ve aralarına kalın ayraç konuyor: 1) …  ‖  2) …   Aynı kaydın iki bacağı ise ince ' | ' ile ayrılıyor; ikisi karışmıyor",
-    "Not (otel adı vb.) geliş bacağının sonunda kalıyor — dizilim KİM – FİRMA – TİP – AŞAMA – NOT"
+    "OMCL tablosu sağa kaydırılınca ST · UATR · REG · ARR · DEP · A/P sütunları yerinde donuyor. GENDEC, CATERING gibi sağdaki sütunlara bakarken hangi uçak ve hangi tarife olduğu görünür kalıyor",
+    "Donuk bölümün sağ kenarına ince bir gölge kondu; kayan içerikten ayrılıyor",
+    "UÇUŞ İPTAL (CNX) kutucuğunun yanına CNX-REV kutucuğu eklendi (yazı rengi #741b47). İşaretlenince FW'nin I sütununa CR yazılıyor",
+    "CNX ile CNX-REV aynı sütunun iki değeri olduğu için birlikte çalışıyor: CNX-REV işaretlenince CNX de işaretleniyor, CNX kaldırılınca CNX-REV de kalkıyor",
+    "İptal kaldırılınca CNX-REV işareti de temizleniyor — FW'de CR kalıntısı kalmıyor",
+    "CNX-REV işaretini değiştirmek CHECKLIST'teki 'iptal edildi' işaretlerini artık sıfırlamıyor"
   ]
 }

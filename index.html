@@ -238,6 +238,19 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(0,198,255,0.12)
 #tk-table thead th{position:sticky;top:0;z-index:5;background:var(--surface2,#111826);
  box-shadow:0 1px 0 var(--border);}
 #tk-table thead tr:nth-child(2) th{top:31px;z-index:4;}
+/* ---- OMCL: soldaki kimlik sutunlari (ST · UATR · REG · ARR · DEP · A/P)
+   DONUK. Tablo saga kaydirilinca GENDEC, CATERING gibi sutunlara
+   bakarken hangi ucak ve hangi tarife oldugu gorunur kalir.
+   Sol kaymalar sabit degil: tkDonukHizala() gercek sutun
+   genisliklerini olcup #tk-donuk-stil icine yazar.                */
+#tk-table thead th:nth-child(-n+6),
+#tk-table tbody td:nth-child(-n+6){position:sticky;background:var(--surface);}
+#tk-table tbody td:nth-child(-n+6){z-index:2;}
+#tk-table thead tr:nth-child(1) th:nth-child(-n+6){z-index:7;}
+#tk-table thead tr:nth-child(2) th:nth-child(-n+6){z-index:6;}
+/* Donuk bolumun sag kenari — kayan icerikten ayiran ince cizgi */
+#tk-table thead th:nth-child(6){box-shadow:0 1px 0 var(--border),2px 0 5px -2px rgba(0,0,0,.55);}
+#tk-table tbody td:nth-child(6){box-shadow:2px 0 5px -2px rgba(0,0,0,.55);}
 #tk-sarmal.suruklenirken{cursor:grabbing;user-select:none;}
 #tk-sarmal.suruklenirken *{cursor:grabbing!important;user-select:none;}
 /* Uzun metinli hucreler: once saga buyusun, asagiya az sarksin */
@@ -2202,9 +2215,16 @@ tr.tk-vurgu > td:first-child{ animation:tkSatirYanipIlk .55s ease-in-out 3;
           <div style="grid-column:1/-1;display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;
                       padding:9px 11px;margin:6px 0 4px;border:1px dashed var(--border);border-radius:8px;">
             <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:0.80rem;font-weight:700;">
-              <input type="checkbox" id="ue-iptal" onchange="ueIptalGorunum(this.checked)"
+              <input type="checkbox" id="ue-iptal" onchange="ueIptalKutuDegis('iptal')"
                      style="accent-color:var(--danger);width:16px;height:16px;cursor:pointer;">
               <span style="color:var(--danger);">UÇUŞ İPTAL (CNX)</span>
+            </label>
+            <label title="İptal edilip yerine yeni kayıt açılan uçuş — FW'nin I sütununa CR yazılır"
+                   style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:0.80rem;font-weight:700;">
+              <input type="checkbox" id="ue-cnxrev" onchange="ueIptalKutuDegis('rev')"
+                     style="accent-color:#741b47;width:16px;height:16px;cursor:pointer;">
+              <span style="color:#741b47;background:#f6e3ec;padding:2px 7px;border-radius:5px;
+                           letter-spacing:.03em;">CNX-REV</span>
             </label>
             <div class="form-group" id="ue-iptal-yerine-kutu" style="flex:0 0 215px;display:none;"
                  title="İptal yerine yeni bir UATR ile kayıt açıldıysa numarasını yaz — durum CNX-REV olur">
@@ -2573,7 +2593,10 @@ function save(){
 // UTILS
 // ============================================================
 function showPage(p,el){
-  if(p==='takip' && typeof tkRender==='function') setTimeout(tkRender,0);
+  /* Sekme acilinca once ciz, sonra donuk sol sutunlari olc: kapaliyken
+     genislikler 0 cikiyor ve hizalama yapilamiyor.                    */
+  if(p==='takip' && typeof tkRender==='function')
+    setTimeout(function(){ tkRender(); try{ tkDonukHizala(); }catch(e){} }, 0);
   if(p==='transfer' && typeof evBaslat==='function') setTimeout(evBaslat,0);
   // Roster: active eklenmeden ÖNCE kontrol et — her tıklamada scroll sıfırla
   if(p==='roster') window._rosterScrolled=false;
@@ -15969,10 +15992,27 @@ function ueIptalGorunum(acik){
     ? "Kayıt UÇUŞLAR'da CNX olarak kalır. CHECKLIST'te atılmış kalemler İPTAL EDİLECEK durumuna geçer; hepsi İPTAL EDİLDİ işaretlenince satır kendiliğinden düşer."
     : '';
 }
+/* CNX ve CNX-REV ayni sutunun (FW I) iki degeridir: C ve CR.
+   Ucus ya aktif (N/P), ya CNX, ya da CNX-REV'dir — ucu birden
+   olamaz. CNX-REV isaretlenince CNX de isaretlenir; CNX
+   kaldirilinca CNX-REV de kalkar.                              */
+function ueIptalKutuDegis(hangi){
+  var cb = document.getElementById('ue-iptal');
+  var rv = document.getElementById('ue-cnxrev');
+  if(!cb || !rv) return;
+  if(hangi === 'rev' && rv.checked) cb.checked = true;
+  if(hangi === 'iptal' && !cb.checked) rv.checked = false;
+  ueIptalGorunum(cb.checked);
+}
 function ueIptalKur(u){
   var cb = document.getElementById('ue-iptal');
+  var rv = document.getElementById('ue-cnxrev');
   var yr = document.getElementById('ue-iptal-yerine');
   if(cb) cb.checked = !!(u && u._iptal);
+  /* CNX-REV iki yoldan gelir: elle isaretlenmistir, ya da iptal
+     yerine acilan UATR yazilmistir (FW'den CR okunmussa _cnxRev). */
+  if(rv) rv.checked = !!(u && u._iptal &&
+    (u._cnxRev || String(u._iptalYerine || '').replace(/\D/g, '')));
   if(yr) yr.value = (u && u._iptalYerine) || '';
   ueIptalGorunum(!!(u && u._iptal));
 }
@@ -15980,12 +16020,19 @@ function ueIptalKur(u){
 function ueDurumUygula(uatr){
   var no = String(uatr||'').replace(/\D/g,'');
   var iptal = !!(document.getElementById('ue-iptal')||{}).checked;
+  var cnxRev = iptal && !!(document.getElementById('ue-cnxrev')||{}).checked;
   var yerine = String((document.getElementById('ue-iptal-yerine')||{}).value||'').replace(/\D/g,'');
   var ofltHedef = UE_HIZMET_HEDEF ? (UE_HIZMET_HEDEF === 'oflt') : null;
   var degisenler = [];
 
   omUcusBul(no).forEach(function(u){
     if(!!u._iptal !== iptal){ u._iptal = iptal; degisenler.push('iptal'); }
+    /* FW I sutunu bu alandan beslenir: iptal + rev -> CR, yalniz
+       iptal -> C, ikisi de yoksa N (ust ucusta P).                */
+    /* 'iptal' DEGIL 'rev' — iptal durumu degismediginde CHECKLIST
+       yeniden "iptal edilecek"e cekilmemeli, kullanicinin
+       "iptal edildi" isaretleri silinir.                         */
+    if(!!u._cnxRev !== cnxRev){ u._cnxRev = cnxRev; degisenler.push('rev'); }
     u._iptalYerine = iptal ? yerine : '';
     if(ofltHedef !== null && !!u._overflight !== ofltHedef){
       u._overflight = ofltHedef;
@@ -16209,7 +16256,7 @@ function omClDurumuUcuslaraYansit(uatr, yeniStatus){
     if(String(u.uatr||'').replace(/\D/g,'') !== no) return;
     if(!!u._iptal === iptal) return;
     u._iptal = iptal;
-    if(!iptal) u._iptalYerine = '';
+    if(!iptal){ u._iptalYerine = ''; u._cnxRev = false; }
     n++;
   });
   return n;
@@ -16286,7 +16333,7 @@ function omUcusIptalDegis(id, iptalMi){
   var u = U.find(function(x){ return x.id === id; });
   if(!u) return;
   u._iptal = !!iptalMi;
-  if(!iptalMi) u._iptalYerine = '';
+  if(!iptalMi){ u._iptalYerine = ''; u._cnxRev = false; }
   /* CHECKLIST tarafi: iptal edilen ucusun atilmis kalemleri
      "iptal edilecek" haline gecer, satir OMCL'de kalir.        */
   try{ tkIptalDurumu(u.uatr, !!iptalMi); }catch(e){}
@@ -23110,7 +23157,9 @@ function tkGunFarki(iso){
 
 function tkTarihRenk(iso){
   var f = tkGunFarki(iso);
-  if(f === null)        return { bg:'transparent', fg:'var(--text)' };
+  /* Donuk sutun: saydam birakilirsa altindan kayan icerik gorunur.
+     --surface zaten tablonun kendi zemini, gorunum degismez.      */
+  if(f === null)        return { bg:'var(--surface)', fg:'var(--text)' };
   if(f <  0)            return { bg:'#8e98a5', fg:'#2a2f36' };   /* geçmiş — soluk gri */
   if(f === 0)           return { bg:'#22c55e', fg:'#052e16' };   /* bugün  — yeşil     */
   if(f === 1)           return { bg:'#facc15', fg:'#422006' };   /* yarın  — sarı      */
@@ -23758,7 +23807,43 @@ function tkRender(sadeceGovde){
   tkUyarilariGoster(liste);
   tkSayacGuncelle();
   try{ tkTabloDavranis(); }catch(e){}
+  try{ tkDonukHizala(); }catch(e){}
 }
+
+/* ---- Donuk sol sutunlarin yerini hizala ----
+   ST · UATR · REG · ARR · DEP · A/P sutunlari soldan sabitlenir.
+   Her birinin "left" degeri kendinden onceki sutunlarin toplam
+   genisligidir. Genislikler iceriğe ve temaya gore degistiginden
+   ezbere yazilmaz, cizimden sonra OLCULUR.                       */
+var TK_DONUK_SAYI = 6;
+function tkDonukHizala(){
+  var tablo = document.getElementById('tk-table');
+  if(!tablo) return;
+  var basSatir = tablo.querySelector('thead tr');
+  if(!basSatir) return;
+  var hucreler = basSatir.children;
+  if(hucreler.length < TK_DONUK_SAYI) return;
+  var kural = [], toplam = 0;
+  for(var i = 0; i < TK_DONUK_SAYI; i++){
+    kural.push('#tk-table thead th:nth-child(' + (i+1) + '),' +
+               '#tk-table tbody td:nth-child(' + (i+1) + '){left:' + toplam + 'px;}');
+    toplam += hucreler[i].getBoundingClientRect().width;
+  }
+  /* Sekme KAPALIYKEN olculurse hepsi 0 cikar ve alti sutun ust uste
+     biner. tkRender baska sekmelerden de cagriliyor; boyle bir olcum
+     yazilmaz, bir onceki dogru deger durur. showPage('takip')
+     sekme acilinca yeniden olcturur.                                */
+  if(toplam <= 0) return;
+  var stil = document.getElementById('tk-donuk-stil');
+  if(!stil){
+    stil = document.createElement('style');
+    stil.id = 'tk-donuk-stil';
+    document.head.appendChild(stil);
+  }
+  var yeni = kural.join('\n');
+  if(stil.textContent !== yeni) stil.textContent = yeni;   /* gereksiz yeniden boyama olmasin */
+}
+window.addEventListener('resize', function(){ try{ tkDonukHizala(); }catch(e){} });
 
 /* ---------- Kaydedilen satirin 3 saniyelik vurgusu ----------
    tkRender() tabloyu bastan cizdigi icin vurgu satira degil UATR'ye
@@ -25451,7 +25536,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.81.0';
+const APP_SURUM = '9.82.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
