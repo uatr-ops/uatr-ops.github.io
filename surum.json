@@ -1,7 +1,13 @@
 {
-  "surum": "9.87.0",
+  "surum": "9.88.1",
   "tarih": "26.12.2026",
   "degisiklikler": [
+    "Canlıdaki FW_YAZ.gs eskiyse (FW 2027'ye yazmıyorsa) OM açıkça uyarıyor",
+    "ARR ONLY / DEP ONLY: olmayan bacağın K ve S sütunlarına yazılıyor; FW'den çekerken boş bir bacak açılmıyor",
+    "Yalnız kalkışı olan (DEP ONLY) yeni uçuş FW'ye gönderilmiyordu, düzeltildi",
+    "Tek bacaklı uçuş düzenlenip kaydedilince boş bir 2. bacak oluşmuyor",
+    "Tarihi okunamayan bir uçuş açılıştaki aktarmayı artık durdurmuyor ('Invalid time value'); hangi uçuş olduğu bildiriliyor",
+    "Kart ve diğer uyarılar açılış ekranı kapandıktan sonra gösteriliyor",
     "OM → FW: 'Yedekte olmayan uçuşları bul ve ekle' düğmesi; açılıştan sonra yedekte olmayan yakın uçuşlar için onay soruluyor (yönetici)",
     "Açılış: değişiklik yoksa buluta yazılmıyor; çıkıp yeniden girince de çalışıyor; fark uyarısı dün ve sonrasıyla sınırlı",
     "Vardiya güncellenince elle atanan personel, izinli görünse bile değiştirilmiyor",
