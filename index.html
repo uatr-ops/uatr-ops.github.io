@@ -9326,9 +9326,29 @@ async function fwTablosuGetir(){
      Okuma orijinal FW'den, yazma YEDEK FW'ye gittigi icin hangisinin
      hangisi oldugu her zaman gorunur olsun.                          */
   _fwOkumaKaynagi = d.kaynak || '';
+  /* 2027+ dosyalari FW_YAZ uzerinden gelir; alinamazsa 2026 yine calisir */
+  try{
+    const e=await uatrApi('omfwTablo');
+    if(e && e.ok) return fwTablolariBirlestir(d.satirlar, e.tablolar||[], new Date().getFullYear());
+    toast('FW 2027 okunamadı: '+((e&&e.error)||'?'),'warning');
+  }catch(h){ toast('FW 2027 okunamadı: '+(h.message||h),'warning'); }
   return d.satirlar;
 }
 var _fwOkumaKaynagi = '';
+
+/* Iki yila da yazilmis ucus iki kez gelmesin: icinde bulunulan yilin
+   dosyasi esas alinir.                                              */
+function fwTablolariBirlestir(ana, tablolar, buYil){
+  const sonuc=ana.slice(), yer={};
+  const anahtar=r=>{const k=String((r||[])[0]||'').trim().toUpperCase(); return /^[ABP]\d+$/.test(k)?k:'';};
+  sonuc.forEach((r,i)=>{ if(anahtar(r)) yer[anahtar(r)]=i; });
+  tablolar.forEach(t=>(t.satirlar||[]).forEach(r=>{
+    const k=anahtar(r); if(!k) return;
+    if(yer[k]===undefined){ yer[k]=sonuc.length; sonuc.push(r); }
+    else if(buYil>=t.yil) sonuc[yer[k]]=r;
+  }));
+  return sonuc;
+}
 
 function gsSyncBaslat(){
   const durum=document.getElementById('gs-durum');
@@ -10716,6 +10736,153 @@ function fbSave(){
 }
 
 // Firestore'dan dinle (gerçek zamanlı)
+/* ═══ ACILISTA OTOMATIK: UCUS CEK + VARDIYA ESLE ═══
+   Giristen sonra bir kez calisir; bitene kadar ekran kilitlidir.
+   UCUSLAR: yalniz OM'de HIC olmayan UATR eklenir. Var olan kayda
+   dokunulmaz — OM'deki elle degisiklik FW'deki eski degerle
+   ezilmez. Farklar sayilip bildirilir, karar kullanicinin.
+   OM'den silinen ucus geri gelmez (CFG.otoGorulen).
+   VARDIYALAR: "Vardiyalari Cek" ile ayni kural (elle kilitli
+   hucreler korunur).                                             */
+var OTO_BEKLEME_MS = 30000;      /* bulut verisi icin en fazla */
+var OTO_UST_MS     = 90000;      /* ekran en fazla bu kadar kilitli kalir */
+var _otoBasladi = false, _otoIptal = false;
+
+function otoBulutHazir(){
+  return !!(window._omAnaGeldi && _omParcaGeldi['_u'] && _omParcaGeldi['_v'] && _omParcaGeldi['_chk']);
+}
+function otoPerde(metin){
+  var el = document.getElementById('oto-perde');
+  if(!el){
+    el = document.createElement('div');
+    el.id = 'oto-perde';
+    el.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(10,14,26,.96);' +
+      'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;cursor:wait;';
+    var logo = document.querySelector('.giris-logo img');
+    el.innerHTML = (logo ? '<img src="' + logo.src + '" alt="OPS Manager" style="width:260px;max-width:70vw;height:auto;">'
+                         : '<b style="color:#e2e8f0;font-size:1.4rem;">OPS MANAGER</b>') +
+      '<div id="oto-perde-yazi" style="color:#e2e8f0;font-size:1rem;font-weight:700;letter-spacing:2px;text-align:center;padding:0 16px;"></div>';
+    document.body.appendChild(el);
+    document.addEventListener('keydown', otoTusKes, true);
+    if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  }
+  document.getElementById('oto-perde-yazi').textContent = metin;
+}
+function otoTusKes(e){ e.preventDefault(); e.stopImmediatePropagation(); }
+function otoPerdeKapat(){
+  var el = document.getElementById('oto-perde');
+  if(el) el.remove();
+  document.removeEventListener('keydown', otoTusKes, true);
+}
+
+async function otoUcusCek(){
+  var data = await fwTablosuGetir();
+  if(_otoIptal) return null;
+  var gelen = gsParseJSON(data);
+  if(!CFG.otoGorulen) CFG.otoGorulen = {};
+  var omde = {};
+  omTumUcuslar().forEach(function(u){ omde[gsUatrAnahtar(u.uatr)] = 1; });
+  var sinir = gsGecmisSinir();
+  var yeni = [], farkli = {};
+  gelen.forEach(function(u){
+    var a = gsUatrAnahtar(u.uatr);
+    var ck = CHK[String(u.uatr)];
+    var t = u._overflight ? '' : String(u.tarih || '');
+    if(omde[a] || (u._overflight && ck)){
+      if(t !== 'TBA' && t && t < sinir) return;
+      var om = omTumUcuslar().find(function(x){ return gsUatrAnahtar(x.uatr) === a; });
+      if(gsDurumBul(u).durum !== 'ayni' || (om && !u._overflight && (!!u._iptal) !== (!!om._iptal)))
+        farkli[u.uatr] = 1;
+      return;
+    }
+    if(CFG.otoGorulen[a] || ck) return;          /* daha once vardi, silinmis */
+    if(t && t !== 'TBA' && t < sinir) return;
+    yeni.push(u);
+  });
+  var say = {};
+  yeni.forEach(function(u){ say[u.uatr] = 1; });
+  if(yeni.length) gsUygulaManuelKoru(yeni, true);
+  omTumUcuslar().forEach(function(u){ CFG.otoGorulen[gsUatrAnahtar(u.uatr)] = 1; });
+  save();
+  return { yeni:Object.keys(say), farkli:Object.keys(farkli) };
+}
+
+async function otoVardiyaEsle(){
+  var liste = rosterListeCoz(await uatrApi('roster'));
+  if(_otoIptal) return 0;
+  if(!liste.length) throw new Error('Roster boş geldi');
+  rosterGSUygula(liste);
+  return liste.length;
+}
+
+async function otoAcilisCalistir(){
+  var hatalar = [], ucus = null;
+  _otoIptal = false;
+  var bekci = setTimeout(function(){
+    _otoIptal = true; otoPerdeKapat();
+    toast('Açılış güncellemesi zaman aşımına uğradı — VERİ sekmesinden elle yap.', 'danger', 12000);
+  }, OTO_UST_MS);
+  try{
+    otoPerde('UÇUŞLAR ÇEKİLİYOR…');
+    try{ ucus = await otoUcusCek(); }
+    catch(e){ hatalar.push('uçuşlar: ' + (e.message || e)); }
+    if(_otoIptal) return;
+    otoPerde('VARDİYALAR EŞLEŞTİRİLİYOR…');
+    try{ await otoVardiyaEsle(); }
+    catch(e){ hatalar.push('vardiyalar: ' + (e.message || e)); }
+  } finally {
+    clearTimeout(bekci);
+    if(!_otoIptal) otoPerdeKapat();
+  }
+  if(_otoIptal) return;
+  if(hatalar.length) toast('Açılışta güncellenemedi — ' + hatalar.join(' · '), 'danger', 12000);
+  if(ucus){
+    if(ucus.yeni.length) toast('FW\'den ' + ucus.yeni.length + ' yeni uçuş eklendi: ' +
+                               ucus.yeni.slice(0,8).join(', '), 'success', 8000);
+    otoFarkNotu(ucus.farkli);
+  }
+}
+function otoFarkNotu(liste){
+  var el = document.getElementById('oto-fark');
+  if(el) el.remove();
+  if(!liste.length) return;
+  el = document.createElement('div');
+  el.id = 'oto-fark';
+  el.style.cssText = 'position:fixed;right:14px;top:64px;z-index:900;max-width:340px;background:var(--surface);' +
+    'border:1px solid var(--warning);border-radius:10px;padding:10px 13px;font-size:0.8rem;box-shadow:0 6px 22px rgba(0,0,0,.45);';
+  el.innerHTML = '<div><b>' + liste.length + ' uçuşta FW ile OM farklı</b> (' + liste.slice(0,6).join(', ') +
+    (liste.length > 6 ? ' …' : '') + '). OM’deki kayda dokunulmadı.</div>' +
+    '<div style="margin-top:8px;display:flex;gap:8px;">' +
+    '<button class="btn btn-primary btn-sm" onclick="otoFarkIncele()">İncele</button>' +
+    '<button class="btn btn-outline btn-sm" onclick="this.closest(\'#oto-fark\').remove()">Kapat</button></div>';
+  document.body.appendChild(el);
+}
+function otoFarkIncele(){
+  var el = document.getElementById('oto-fark'); if(el) el.remove();
+  var sekme = Array.prototype.slice.call(document.querySelectorAll('.tab-btn')).find(function(b){
+    return String(b.getAttribute('onclick')||'').indexOf("'transfer'") >= 0; });
+  showPage('transfer', sekme);
+  gsSyncBaslat();
+}
+
+/* Giristen sonra: bulut verisi GERCEKTEN gelene kadar beklenir. Eski
+   yerel veriyle calisip uzerine yazmamak icin sart.               */
+function otoAcilisPlanla(){
+  if(_otoBasladi) return;
+  _otoBasladi = true;
+  otoPerde('VERİLER YÜKLENİYOR…');
+  var bas = Date.now();
+  (function bekle(){
+    if(otoBulutHazir()){ otoAcilisCalistir(); return; }
+    if(Date.now() - bas > OTO_BEKLEME_MS){
+      otoPerdeKapat();
+      toast('Bulut verisi gelmedi — uçuş ve vardiya otomatik güncellenmedi.', 'danger', 12000);
+      return;
+    }
+    setTimeout(bekle, 250);
+  })();
+}
+
 window._fbStartSync = function(){
   if(_snapshotUnsub) _snapshotUnsub();
   fbYazmaKilidiBaslat();
@@ -10725,7 +10892,10 @@ window._fbStartSync = function(){
   if(typeof hosgeldinYaz === 'function') hosgeldinYaz();
   const db=window._fbDb;
   const ref=window._fbDoc(db,'ops','data');
+  window._omAnaGeldi = false;
+  setTimeout(otoAcilisPlanla, 0);
   _snapshotUnsub=window._fbOnSnapshot(ref, snap=>{
+    if(snap.exists()) window._omAnaGeldi = true;
     /* Belge yoksa buluttta gerçekten veri yok demektir; yazmaya izin ver. */
     if(!snap.exists()){ fbYazmaKilidiAc(); return; }
     fbYazmaKilidiAc();
@@ -15010,7 +15180,7 @@ function omfwDeger(v){
 
 async function omfwIkiTara(numaralar, ilerle){
   var kayitlar = numaralar.map(omfwTaramaKaydi).filter(Boolean);
-  var satirlar = {}, yok = { yazma:[], okuma:[] }, bacakYok = { yazma:[], okuma:[] }, dosya = {};
+  var satirlar = {}, yok = { yazma:[], okuma:[] }, bacakYok = { yazma:[], okuma:[] }, dosya = {}, yalnizYeni = {};
   for(var i = 0; i < kayitlar.length; i += OMFW_PARCA){
     var parca = kayitlar.slice(i, i + OMFW_PARCA);
     var roller = ['yazma','okuma'];   /* tek dosyaysa ikincisi atlanir */
@@ -15025,6 +15195,7 @@ async function omfwIkiTara(numaralar, ilerle){
       if(s.rol !== rol) throw new Error('FW_YAZ.gs güncel değil. Yeni FW_YAZ.gs dosyasını Apps Script’e yapıştırıp yeniden dağıt.');
       dosya[rol] = s.dosya || '';
       if(s.tekDosya) dosya.tek = true;
+      (s.yalnizYeni || []).forEach(function(n){ yalnizYeni[n] = 1; });
       (s.farklar || []).forEach(function(d){
         if(d.durum === 'FW_DE_YOK'){ yok[rol].push(d.uatr); return; }
         if(d.durum === 'BACAK_YOK'){ bacakYok[rol].push(d.uatr + ' ' + d.bacak); return; }
@@ -15043,6 +15214,7 @@ async function omfwIkiTara(numaralar, ilerle){
     return (+x.uatr - +y.uatr) || x.bacak.localeCompare(y.bacak) ||
            (OMFW_ALAN_SIRA.indexOf(x.alan) - OMFW_ALAN_SIRA.indexOf(y.alan));
   });
+  liste.forEach(function(x){ if(yalnizYeni[x.uatr] && x.oku === null) x.oku = undefined; });
   return { satirlar:liste, yok:yok, bacakYok:bacakYok, dosya:dosya,
            bakilan:kayitlar.map(function(k){ return k.uatr; }) };
 }
@@ -15211,6 +15383,7 @@ function omfwFarkCiz(el, bakilan){
   }
   if(f.length){
     var hucre = function(v){
+      if(v === undefined) return '<span style="color:var(--muted)">—</span>';
       if(v === null) return '<span style="color:var(--muted)">aynı</span>';
       return '<span style="color:var(--warning)">' + (v ? tkEsc(v) : '<i>boş</i>') + '</span>';
     };
@@ -15374,6 +15547,10 @@ async function omfwFarkUygula(){
         var anahtar = d.uatr + '|' + d.bacak;
         fwYazilacak[anahtar] = fwYazilacak[anahtar] || { uatr:d.uatr, bacak:d.bacak, alanlar:{} };
         fwYazilacak[anahtar].alanlar[a.alan] = a.om;
+        if(!fwYazilacak[anahtar].tam){
+          var tm = omfwKayitKur(String(d.uatr));
+          if(tm && !tm.hata){ delete tm._eksik; fwYazilacak[anahtar].tam = tm; }
+        }
         if(a.alan === 'tescil'){
           var kk = omfwKayitKur(String(d.uatr));
           if(kk && kk.ucak) fwYazilacak[anahtar].ucak = kk.ucak;
@@ -17634,6 +17811,20 @@ function hotelRenk(alan){
                 : { bg:'transparent', fg:'var(--muted)' };
 }
 
+/* Durum dugmesi secili degil ama hucrede "SLOT OK" gibi bir yazi
+   varsa (elle not ya da eski kayit) renk yazidan alinir. Veri
+   degistirilmez, yalniz gorunum.                                 */
+function tkUcluMetindenRenk(alan){
+  var t = String((alan && (alan.ozet || alan.not)) || '').toLocaleUpperCase('tr').replace(/İ/g,'I');
+  if(!t || /DEGIL|DEĞIL|BEKL|IPTAL|YOK/.test(t)) return null;
+  var bul = function(k){
+    return new RegExp('(SLOT|HANDLING|MEYDAN OLURU)( REVIZE)? ' + k + '(?![A-ZÇĞÖŞÜ])').test(t);
+  };
+  var kod = bul('ATILACAK') ? 'atilacak' : bul('ATILDI') ? 'atildi' : bul('OK') ? 'ok' : '';
+  var d = kod ? tkUcluBul(kod) : null;
+  return d ? { bg:d.renk, fg:d.yazi } : null;
+}
+
 function tkHucreRenk(alan, kod){
   var elleR = tkElleRenk(alan);
   if(elleR) return elleR;
@@ -17645,7 +17836,10 @@ function tkHucreRenk(alan, kod){
     if(ynR) return ynR.renk;
   }
   if(a0 && a0.transfer)  return trRenk(alan);
-  if(a0 && a0.ucluSecim) return tkUcluOzet(kod, alan, tkAlanAp(alan)).renk;
+  if(a0 && a0.ucluSecim){
+    var rU = tkUcluOzet(kod, alan, tkAlanAp(alan)).renk;
+    return rU.bg === 'transparent' ? tkUcluMetindenRenk(alan) || rU : rU;
+  }
   if(a0 && a0.tekSecim) return tkTekSecimRenk(tkSeciliAd(alan));
   var g=0,e=0,i=0,y=0;
   (alan.items||[]).forEach(function(x){
@@ -25633,15 +25827,8 @@ function rosterOnizlemeHTML(liste){
   return h;
 }
 
-function rosterGSSyncBaslat(){
-  const durum=document.getElementById('roster-gs-durum');
-  const onizleme=document.getElementById('roster-gs-onizleme');
-  durum.textContent='Yükleniyor...';durum.style.color='var(--muted)';
-  onizleme.style.display='none';
-  /* Turkey Roster tablosu, kimlikli ortak arka uçtan gelir (uatrApi). Cevap,
-     eski Apps Script adresinin verdiğiyle aynı yapıdadır: sheetName, disp, data. */
-  uatrApi('roster')
-    .then(parsed=>{
+/* Roster cevabini vardiya listesine cevirir (elle ve otomatik ayni) */
+function rosterListeCoz(parsed){
       let liste;
       {
         let rows=null;
@@ -25664,6 +25851,19 @@ function rosterGSSyncBaslat(){
         else throw new Error('Beklenmeyen JSON format');
         liste=parseRosterRows(rows);
       }
+      return liste;
+}
+
+function rosterGSSyncBaslat(){
+  const durum=document.getElementById('roster-gs-durum');
+  const onizleme=document.getElementById('roster-gs-onizleme');
+  durum.textContent='Yükleniyor...';durum.style.color='var(--muted)';
+  onizleme.style.display='none';
+  /* Turkey Roster tablosu, kimlikli ortak arka uçtan gelir (uatrApi). Cevap,
+     eski Apps Script adresinin verdiğiyle aynı yapıdadır: sheetName, disp, data. */
+  uatrApi('roster')
+    .then(parsed=>{
+      const liste=rosterListeCoz(parsed);
       if(!liste.length){durum.textContent='Hiç vardiya bulunamadı.';durum.style.color='var(--warning)';return;}
       const perMap={};
       liste.forEach(v=>{const p=P.find(x=>x.id===v.personelId);if(p){perMap[p.ad]=(perMap[p.ad]||0)+1;}});
@@ -25759,7 +25959,7 @@ function rosterGSUygula(liste){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.84.0';
+const APP_SURUM = '9.86.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;

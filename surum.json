@@ -1,7 +1,12 @@
 {
-  "surum": "9.84.0",
+  "surum": "9.86.0",
   "tarih": "26.12.2026",
   "degisiklikler": [
+    "Girişte uçuşlar çekiliyor, sonra vardiyalar eşleştiriliyor; bitene kadar OM logolu bekleme ekranı görünüyor",
+    "Otomatik çekme yalnız yeni uçuşları ekliyor; OM'deki kayıtlar ezilmiyor, farklar ayrıca bildiriliyor",
+    "Uçuşun yılına göre FW 2026, FW 2027 ya da ikisine birden yazılıyor; tarama ve güncelleme de aynı kurala uyuyor",
+    "FW'den uçuş çekme FW 2027 satırlarını da getiriyor",
+    "SLOT/HANDLING hücresinde yazı olup durum seçili değilse renk yazıdan alınıyor",
     "Kuyruk değiştiren uçuş FW'de güncellenirken yeni uçak AC sayfasında yoksa ekleniyor",
     "Tescil farkı uyarısı netleştirildi: aynı uçuşun yeni kuyruğu mu, başka uçuş mu",
     "Okuma ve yazma aynı dosya olduğunda (FW 2027'ye geçiş) tarama tek dosya gösteriyor",
