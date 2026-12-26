@@ -1,7 +1,10 @@
 {
-  "surum": "9.93.1",
+  "surum": "9.94.0",
   "tarih": "26.12.2026",
   "degisiklikler": [
+    "UÇUŞLAR: satıra çift tıklayınca Uçuş Düzenle açılıyor",
+    "UÇUŞLAR: Sil'in yanındaki mektup simgesinden yeni talep ve konfirme mailleri açılıyor",
+    "UÇUŞLAR: İşlem sütununda yalnız simgeler var, biraz büyütüldü",
     "YENİ TALEP MAİLİ ve KONFİRME MAİLİ düğmeleri bölümün sağ üst köşesine alındı",
     "Yeni talep mailindeki gereksiz boşluklar kaldırıldı, onay süresi cümlesi koyu yazılıyor",
     "Ayarlar > Evraklar: örnek evraklar ve Travel Guide'lar klasörlerde saklanıyor, aranıp indirilebiliyor",

@@ -83,6 +83,8 @@ select option{background:var(--surface2);}
 .btn-warning{background:var(--warning);color:#000;}
 .btn-outline{background:transparent;border:1px solid var(--border);color:var(--text);}.btn-outline:hover{border-color:var(--accent);color:var(--accent);}
 .btn-sm{padding:2px 7px;font-size:0.87rem;}
+.uc-islem{white-space:nowrap;}
+.uc-islem .btn-sm{font-size:1.08rem;padding:4px 8px;line-height:1.25;}
 /* Basilan tus: bastigi an coker ve halka cizer; is surerken doner */
 button:active{transform:scale(.95);filter:brightness(1.3);}
 @keyframes omBasildi{0%{box-shadow:0 0 0 0 rgba(255,184,0,.95);}100%{box-shadow:0 0 0 11px rgba(255,184,0,0);}}
@@ -1267,7 +1269,7 @@ tr.tk-vurgu > td:first-child{ animation:tkSatirYanipIlk .55s ease-in-out 3;
         <th>Not</th>
         <th>İşlem</th>
       </tr></thead>
-      <tbody id="ucak-table"></tbody>
+      <tbody id="ucak-table" ondblclick="ucSatirCiftTik(event)"></tbody>
     </table></div>
   </div>
 </div>
@@ -7209,6 +7211,13 @@ function sortWithTechPairs(list){
   return result;
 }
 
+/* Satirin herhangi bir yerine cift tik: Ucus Duzenle */
+function ucSatirCiftTik(e){
+  if(e.target.closest('button,a,input,select')) return;      /* tuslar kendi isini yapar */
+  const tr=e.target.closest('tr[data-ucak-id]'); if(!tr) return;
+  try{ getSelection().removeAllRanges(); }catch(x){}
+  openUcakEdit(tr.getAttribute('data-ucak-id'));
+}
 function renderUcakTable(){
   const tb=document.getElementById('ucak-table');if(!tb)return;
   // Havalimanı sıralama
@@ -7263,7 +7272,7 @@ function renderUcakTable(){
             ? '<span style="color:var(--muted);font-size:0.78rem;letter-spacing:.3px;">OVERFLIGHT</span>'
             : (u._ltfmTamponIhlali?`<span style="color:var(--danger)">⚠️ Atanmamış <small style="color:var(--warning)">(LTFM tamponu)</small></span>`:(atananAdlar(u).length?atananAdlar(u).join(' + '):'<span style="color:var(--danger)">⚠️ Atanmadı</span>'))} ${conflictBadge}${u._koordine?'<span style="font-size:0.70rem;background:rgba(0,198,255,0.15);color:var(--accent);border:1px solid rgba(0,198,255,0.3);border-radius:4px;padding:1px 6px;margin-left:4px;">🔗 KRD</span>':''}</td>
       <td style="color:var(--fg);font-size:0.80rem">${u.not||'-'}</td>
-      <td style="white-space:nowrap"><button class="btn btn-edit btn-sm" onclick="openUcakEdit('${u.id}')">✏️ Düzenle</button> <button class="btn btn-outline btn-sm" title="Personeli yeniden ata" onclick="ucakYenile('${u.id}')">🔄</button>${(u.uatr&&u.havalimanıICAO==='LTBA')?` <button class="btn btn-outline btn-sm" title="DHMİ LTBA Bilgi Formu" onclick="dhmiAc('${u.uatr}')">📄</button>`:''} <button class="btn btn-danger btn-sm" onclick="ucakDirektSil('${u.id}')">🗑️ Sil</button></td>
+      <td class="uc-islem"><button class="btn btn-edit btn-sm" title="Düzenle" aria-label="Düzenle" onclick="openUcakEdit('${u.id}')">✏️</button> <button class="btn btn-outline btn-sm" title="Personeli yeniden ata" onclick="ucakYenile('${u.id}')">🔄</button>${(u.uatr&&u.havalimanıICAO==='LTBA')?` <button class="btn btn-outline btn-sm" title="DHMİ LTBA Bilgi Formu" onclick="dhmiAc('${u.uatr}')">📄</button>`:''}${u.uatr?` <button class="btn btn-outline btn-sm" title="Mailler" aria-label="Mailler" onclick="mailSecAc('${tkEsc(String(u.uatr)).replace(/'/g,'')}')">✉️</button>`:''} <button class="btn btn-danger btn-sm" title="Sil" aria-label="Sil" onclick="ucakDirektSil('${u.id}')">🗑️</button></td>
     </tr>`;
   }).join('');
 
@@ -18875,6 +18884,31 @@ function mailKonfirmeAlt(secili){
     return mailP('- ' + (x.kod === 'guide' ? 'K' : 'A') + x.bas + x.metin); }).join('');
 }
 
+/* Mail sablonlari: yeni sablon buraya bir satir eklenince UCUSLAR'daki
+   mektup dugmesinin penceresinde de cikar.                             */
+var MAIL_SABLON = [
+  { ad:'YENİ TALEP MAİLİ', aciklama:'İstenen evraklar', ac:function(u){ mailTalepAc(u); } },
+  { ad:'KONFİRME MAİLİ', aciklama:'Handling, permi ve slot konfirmesi', ac:function(u){ mailKonfirmeAc(u); },
+    kosul:function(u){ return !omUcusBul(u).some(function(x){ return x._overflight; }); } }
+];
+function mailSecAc(uatr){
+  var uc = omUcusBul(uatr)[0] || {};
+  evPencereAc('✉️ Mailler', 'UATR ' + uatr + (uc.reg ? ' · ' + tescilYaz(uc.reg) : '') + (uc.havalimanıICAO ? ' · ' + uc.havalimanıICAO : ''),
+    MAIL_SABLON.map(function(m, i){
+      if(m.kosul && !m.kosul(uatr)) return '';
+      return '<button class="btn btn-outline" style="display:block;width:100%;text-align:left;padding:13px 16px;margin-bottom:9px;" onclick="mailSecildi(' + i + ',\'' + tkEsc(uatr) + '\')">' +
+        '<b style="font-size:0.98rem;">📧 ' + m.ad + '</b><br><span style="font-size:0.78rem;color:var(--muted);font-weight:400;">' + m.aciklama + '</span></button>'; }).join(''));
+}
+function mailSecildi(i, uatr){
+  evPencereKapat();
+  /* CHECKLIST'te satiri olmayan (or. eski iptal) ucusta maile bakmak
+     kalici bos satir acmasin: pencere kapaninca gecici kayit silinir. */
+  var yeni = !CHK[uatr];
+  tkKayitAl(uatr, tkUcusHaritasi()[uatr]);
+  MAIL_SABLON[i].ac(uatr);
+  if(yeni && _mail) _mail.gecici = CHK[uatr];
+}
+
 /* ---- Pencere ---- */
 function mailPencere(baslik, altBaslik, ustHtml, evrakVar){
   mailKapat();
@@ -18902,6 +18936,7 @@ function mailPencere(baslik, altBaslik, ustHtml, evrakVar){
 function mailKapat(){
   var d = document.getElementById('mail-pencere');
   if(d) d.remove();
+  if(_mail && _mail.gecici && CHK[_mail.uatr] === _mail.gecici && !U.some(function(u){ return String(u.uatr) === _mail.uatr && !u._iptal; })) delete CHK[_mail.uatr];
   _mail = null; _evrakYukle = null;
 }
 /* Alttaki pencerenin ENTER = kaydet / ESC = kapat tuslari buraya karismasin */
@@ -27278,7 +27313,7 @@ function rosterGSUygula(liste, sessiz){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.93.1';
+const APP_SURUM = '9.94.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
