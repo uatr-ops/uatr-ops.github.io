@@ -1,7 +1,9 @@
 {
-  "surum": "9.93.0",
+  "surum": "9.93.1",
   "tarih": "26.12.2026",
   "degisiklikler": [
+    "YENİ TALEP MAİLİ ve KONFİRME MAİLİ düğmeleri bölümün sağ üst köşesine alındı",
+    "Yeni talep mailindeki gereksiz boşluklar kaldırıldı, onay süresi cümlesi koyu yazılıyor",
     "Ayarlar > Evraklar: örnek evraklar ve Travel Guide'lar klasörlerde saklanıyor, aranıp indirilebiliyor",
     "Konfirme maili: PRIVATE/BUSINESS FLIGHT birlikte yazılıyor; yolcusuz bacakta FERRY FLIGHT, geliş ve gidiş farklıysa ikisi ayrı",
     "TRANSFER: müşteriye bildirildi seçilince hücre boşalmıyor, bilgiler yeşil olarak kalıyor",

@@ -18742,17 +18742,17 @@ function gcrUret(uatr, kip){
 }
 
 /* ==================== HAZIR MAILLER ====================
-   A/C DOCS   > YENİ TALEP - EVRAKLAR : istenen evraklar maili
+   A/C DOCS   > YENİ TALEP MAİLİ : istenen evraklar maili
    PERMISSION > KONFİRME MAİLİ        : handling/permi/slot konfirmesi
    Metin pencerede elle duzeltilebilir. KOPYALA bicimiyle (koyu, sari)
    kopyalar; Outlook'ta yapistirmak yeter.                             */
 var MAIL_TALEP = [
  ["p", "Dear Colleagues,"],
- ["p", "Greetings from Istanbul."],
- ["p", "Thank you for your request. To proceed with the necessary document review and registration procedures in the Turkish CAA system, kindly provide us with the applicable documents listed below."],
- ["p", "Please note that, in accordance with Turkish CAA requirements, the approval process can only be initiated once all required documents have been received. The approval process typically takes 3–4 business days."],
- ["u", "REQUIRED DOCUMENTS"],
- ["b", "1. CERTIFICATE OF AIRWORTHINESS"],
+ ["s", "Greetings from Istanbul."],
+ ["s", "Thank you for your request. To proceed with the necessary document review and registration procedures in the Turkish CAA system, kindly provide us with the applicable documents listed below."],
+ ["k", "Please note that, in accordance with Turkish CAA requirements, the approval process can only be initiated once all required documents have been received. The approval process typically takes 3–4 business days."],
+ ["u", "REQUIRED DOCUMENTS:"],
+ ["k", "1. CERTIFICATE OF AIRWORTHINESS"],
  ["b", "2. AIRWORTHINESS REVIEW / RENEWAL CERTIFICATE (IF APPLICABLE)"],
  ["p", "Where such a certificate is not issued by the State of Registry, a copy of the relevant aircraft maintenance logbook entry confirming the completion of the most recent comprehensive maintenance inspection is required."],
  ["b", "3. CERTIFICATE OF REGISTRATION"],
@@ -18761,8 +18761,7 @@ var MAIL_TALEP = [
  ["p", "The insurance certificates must comply with the format specified in the Turkish AIP and meet the following requirements:"],
  ["m", "• The aircraft operator's full legal name, including its legal entity suffix (LLC, LTD, INC, GMBH, SRL, SA, etc.), must be stated on both insurance certificates. The Maximum Take-Off Weight (MTOW) must be stated in kilograms (kg)."],
  ["m", "• All pages must be issued on the insurer's official letterhead and must include the authorized signatory's full name (first name and surname), official title, signature and insurer's stamp. The authorized signatory's contact details (telephone number and email address) must be provided."],
- ["m", "• Combined insurance certificates are no longer accepted. The following two certificates must be issued separately:"],
- ["i", "\"NO:1 CERTIFICATE OF LIABILITY INSURANCE\" and \"NO:2 CERTIFICATE OF THIRD PARTY LIABILITY INSURANCE\""],
+ ["m", "• Combined insurance certificates are no longer accepted. The following two certificates must be issued separately:", "\"NO:1 CERTIFICATE OF LIABILITY INSURANCE\" and \"NO:2 CERTIFICATE OF THIRD PARTY LIABILITY INSURANCE\""],
  ["p", "Only insurance certificates issued separately and in full compliance with the prescribed Turkish AIP format will be accepted. Any deviation from the required format will result in rejection by the Turkish CAA. Please refer to the attached insurance templates and ensure that both certificates are prepared accordingly."],
  ["b", "6. OPERATIONS SPECIFICATIONS (OPS SPECS) (IF APPLICABLE)"],
  ["p", "Where Operations Specifications are not applicable, alternative official documentation, such as RVSM approvals, MEL approvals or NCC Declarations, identifying both the aircraft and its operator, must be provided."],
@@ -18786,35 +18785,31 @@ var MAIL_TALEP = [
  ["m", "• If the operator does not have or use an ICAO three-letter designator, a formal declaration confirming this must be provided."],
  ["m", "• The declaration must be issued on the operator's official letterhead and include the authorized signatory's full name, official title, signature and company stamp (if available)."],
  ["b", "14. STANDARD GROUND HANDLING AGREEMENT (SGHA) (REQUIRED FOR AOC HOLDERS – AS PER THE ATTACHED TEMPLATE)"],
- ["p", "The attached Standard Ground Handling Agreement must be completed in accordance with the following requirements:"],
  ["m", "• The operator's full legal name and registered company address must be entered on pages 1 and 5."],
  ["m", "• The Effective Date field on page 1 must be completed."],
  ["m", "• The final page must include the authorized signatory's full name, official title, signature and company stamp."],
  ["m", "• All pages of the agreement must be initialled by the operator's authorized signatory."],
  ["u", "IMPORTANT NOTE – CONSISTENCY OF THE OPERATOR'S LEGAL NAME"],
- ["p", "The operator's full legal name, including its legal entity suffix (LLC, LTD, INC, GMBH, SRL, SA, etc.), must be stated exactly as it appears in the relevant official documents and must be consistent across all submitted documentation."],
- ["p", "Shortened, incomplete or inconsistent operator names are not acceptable."],
- ["p", "Particular attention must be paid to this requirement when preparing the Authorization Letter, Flight Purpose Declaration Letter, Insurance Certificates and Standard Ground Handling Agreement."],
+ ["p", "The operator's full legal name, including its legal entity suffix (LLC, LTD, INC, GMBH, SRL, SA, etc.), must be stated exactly as it appears in the relevant official documents and must be consistent across all submitted documentation. Shortened, incomplete or inconsistent operator names are not acceptable."],
+ ["p", "Particular attention must be paid to this requirement when preparing the Authorization Letter, Flight Purpose Declaration Letter, Insurance Certificates, and Standard Ground Handling Agreement."],
  ["p", "Any discrepancy in the operator's legal name will result in rejection by the Turkish CAA and may cause delays in the approval process."],
- ["p", "Thank you for your cooperation."],
- ["p", "Should you require any further information or assistance, please do not hesitate to contact us. Our Operations Team is available 24/7."]
+ ["s", "Thank you for your cooperation."],
+ ["s", "Should you require any further information or assistance, please do not hesitate to contact us. Our Operations Team is available 24/7."]
 ];
 var _mail = null;            /* { tur, uatr, ust, alt } — acik pencere */
 
 function mailP(ic, ek){ return '<p style="margin:0;' + (ek || '') + '">' + (ic || '&nbsp;') + '</p>'; }
 
+/* p: metin · s: ustu bosluklu metin · k: koyu · b: ustu bosluklu koyu baslik
+   u: ustu bosluklu, alti cizili baslik · m: girintili madde (3. deger: koyu sonu) */
 function mailTalepHtml(){
-  var h = '';
-  MAIL_TALEP.forEach(function(x, i){
+  return MAIL_TALEP.map(function(x){
     var t = tkEsc(x[1]), k = x[0];
-    if(i && k !== 'm' && k !== 'i') h += mailP('');
-    h += (k === 'b') ? mailP('<b>' + t + '</b>')
-       : (k === 'u') ? mailP('<b><u>' + t + '</u></b>')
-       : (k === 'm') ? mailP(t, 'margin-left:18pt;')
-       : (k === 'i') ? mailP('<b>' + t + '</b>', 'margin-left:27pt;')
-       : mailP(t);
-  });
-  return h;
+    if(k === 'u') t = '<u>' + t + '</u>';
+    if(k === 'k' || k === 'b' || k === 'u') t = '<b>' + t + '</b>';
+    if(x[2]) t += ' <b>' + tkEsc(x[2]) + '</b>';
+    return (/[sbu]/.test(k) ? mailP('') : '') + mailP(t, k === 'm' ? 'margin-left:18pt;' : '');
+  }).join('');
 }
 
 /* Gecerli permi numarasi: onayli revize > permi > FIC */
@@ -18918,7 +18913,7 @@ window.addEventListener('keydown', function(e){
 
 function mailTalepAc(uatr){
   var k = tkKayitAl(uatr);
-  mailPencere('YENİ TALEP - EVRAKLAR', 'UATR ' + tkEsc(uatr) + (k.reg ? ' · ' + tkEsc(tescilYaz(k.reg)) : ''), '', true);
+  mailPencere('YENİ TALEP MAİLİ', 'UATR ' + tkEsc(uatr) + (k.reg ? ' · ' + tkEsc(tescilYaz(k.reg)) : ''), '', true);
   _mail = { tur:'talep', uatr:uatr };
   document.getElementById('mail-govde').innerHTML = mailTalepHtml();
   evrakCiz();
@@ -20839,8 +20834,9 @@ function acModalCiz(uatr){
   /* Operator tipi ve tescil grubu — hangi evraklarin istendigini belirler */
   h += '<div style="display:flex;gap:18px;flex-wrap:wrap;padding:10px 12px;'+
        'background:var(--surface2);border-radius:6px;margin-bottom:12px;">';
-  h += '<div><div style="font-size:0.72rem;color:var(--muted);margin-bottom:5px;">Operatör tipi</div>'+
-       pmSecBtn(uatr,'opTipi','private','Private') + pmSecBtn(uatr,'opTipi','airtaxi','Air Taxi') + '</div>';
+  h += '<div style="flex:1 1 100%;display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;"><div><div style="font-size:0.72rem;color:var(--muted);margin-bottom:5px;">Operatör tipi</div>'+
+       pmSecBtn(uatr,'opTipi','private','Private') + pmSecBtn(uatr,'opTipi','airtaxi','Air Taxi') + '</div>'+
+       '<button class="btn btn-primary" style="margin-left:auto;" onclick="mailTalepAc(\'' + uatr + '\')">📧 YENİ TALEP MAİLİ</button>' + '</div>';
   h += '<div><div style="font-size:0.72rem;color:var(--muted);margin-bottom:5px;">Tescil grubu</div>';
   TESCIL_GRUP.forEach(function(g){
     var aktif = (pm.tescilGrup === g.kod);
@@ -20852,7 +20848,6 @@ function acModalCiz(uatr){
          g.kod+'</button>';
   });
   h += '</div>';
-  h += '<button class="btn btn-primary" style="margin-left:auto;align-self:center;" onclick="mailTalepAc(\'' + uatr + '\')">📧 YENİ TALEP - EVRAKLAR</button>';
   h += '</div>';
 
   /* Dis isleri permisi gerekiyorsa en uste uyari */
@@ -21021,8 +21016,9 @@ function pmModalCiz(uatr){
   /* 1) Operator tipi ve tescil */
   h += '<div style="display:flex;gap:18px;flex-wrap:wrap;padding:10px 12px;'+
        'background:var(--surface2);border-radius:6px;margin-bottom:14px;">';
-  h += '<div><div style="font-size:0.72rem;color:var(--muted);margin-bottom:5px;">Operatör tipi</div>'+
-       pmSecBtn(uatr,'opTipi','private','Private') + pmSecBtn(uatr,'opTipi','airtaxi','Air Taxi') + '</div>';
+  h += '<div style="flex:1 1 100%;display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;"><div><div style="font-size:0.72rem;color:var(--muted);margin-bottom:5px;">Operatör tipi</div>'+
+       pmSecBtn(uatr,'opTipi','private','Private') + pmSecBtn(uatr,'opTipi','airtaxi','Air Taxi') + '</div>'+
+       (pmOverflightMi(uatr) ? '' : '<button class="btn btn-primary" style="margin-left:auto;" onclick="mailKonfirmeAc(\'' + uatr + '\')">📧 KONFİRME MAİLİ</button>') + '</div>';
   h += '<div><div style="font-size:0.72rem;color:var(--muted);margin-bottom:5px;">Tescil grubu</div>';
   TESCIL_GRUP.forEach(function(g){
     var aktif = (pm.tescilGrup === g.kod);
@@ -21043,7 +21039,6 @@ function pmModalCiz(uatr){
        pmSecBtn(uatr,'icaoUye',false,'ICAO üyesi DEĞİL') + '</div>';
   h += '<div><div style="font-size:0.72rem;color:var(--muted);margin-bottom:5px;">Permi</div>'+
        pmTikBtn(uatr,'permiGerek','Münferit permi gerekli') + '</div>';
-  if(!pmOverflightMi(uatr)) h += '<button class="btn btn-primary" style="margin-left:auto;align-self:center;" onclick="mailKonfirmeAc(\'' + uatr + '\')">📧 KONFİRME MAİLİ</button>';
   h += '</div>';
 
   /* 1.5) FIC PERMISI — asamalardan once, cunku karari o veriyor */
@@ -27283,7 +27278,7 @@ function rosterGSUygula(liste, sessiz){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM = '9.93.0';
+const APP_SURUM = '9.93.1';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
