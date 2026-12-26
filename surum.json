@@ -1,7 +1,11 @@
 {
-  "surum": "9.89.0",
+  "surum": "9.90.0",
   "tarih": "26.12.2026",
   "degisiklikler": [
+    "Basılan tuş parlıyor; iş sürerken dönüyor ve ikinci kez basılamıyor",
+    "Yapılan işlem ekranın üstünde belirgin bir kutuda yazıyor: sürerken sarı, bitince yeşil, hata olursa kırmızı",
+    "'Seçimleri uygula' FW'yi yeniden okuyup doğruluyor; güncellenen uçuş 'FW'ye gitmedi' diye tekrar çıkmıyor",
+    "'OM'e al' denince yazılan FW de aynı değeri alıyor; OM'de boş alanları FW'den topluca alma tuşu eklendi",
     "ARR ONLY / DEP ONLY artık yalnız J sütununa yazılıyor (K ve S boş)",
     "Eksik ve farklı uçuşlarda hangi dosya olduğu yazıyor: Yedek FW 2026 / FW 2027. Güncelleme, uçuşun durduğu bütün dosyalara gidiyor",
     "Tarihi '2026-ONLY-ARR' gibi bozulmuş kayıtlar açılışta onarılıyor",
