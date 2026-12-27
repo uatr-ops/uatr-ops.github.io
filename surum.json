@@ -1,7 +1,12 @@
 {
-  "surum": "9.94.0",
+  "surum": "9.95.0",
   "tarih": "26.12.2026",
   "degisiklikler": [
+    "CHECKLIST: uçuş kalkıştan sonra 3 gün daha listede kalıyor; listeden kalkmış uçuş UATR ya da tescil yazınca tek tıkla geri geliyor",
+    "CHECKLIST: günü geçmiş uçuşun durumu artık P görünüyor",
+    "OM → FW: seçenekler OM DOĞRU / FW DOĞRU / ATLA oldu; iptal durumu ve 0 yolcu da FW'den alınabiliyor",
+    "Bilgi (INFO) kaydı aynı numaralı uçuşun üstüne açılmıyor ve onu iptal etmiyor",
+    "Üst uçuşlar için konfirme maili: permi numaralı ve *BYFPL biçimleri",
     "UÇUŞLAR: satıra çift tıklayınca Uçuş Düzenle açılıyor",
     "UÇUŞLAR: Sil'in yanındaki mektup simgesinden yeni talep ve konfirme mailleri açılıyor",
     "UÇUŞLAR: İşlem sütununda yalnız simgeler var, biraz büyütüldü",
