@@ -1,7 +1,10 @@
 {
-  "surum": "9.95.0",
-  "tarih": "26.12.2026",
+  "surum": "9.96.0",
+  "tarih": "27.12.2026",
   "degisiklikler": [
+    "OM → FW / HO: uçuşlar yedek HANDLING ORDERS ile karşılaştırılıyor; seçilen yeni uçuşlar ve hücreler yazılıyor, sonuç okunarak doğrulanıyor",
+    "HANDLING ORDERS: 2026 sayfasındaki 2027 uçuşlarında M sütunu 13, 14 diye devam ediyor, 2026 raporuna karışmıyor",
+    "Uçuş formları: UTC saatin altında yerel saat (LT) ortalı ve küçük yazıyor, ertesi güne geçiyorsa +1 gün görünüyor",
     "CHECKLIST: uçuş kalkıştan sonra 3 gün daha listede kalıyor; listeden kalkmış uçuş UATR ya da tescil yazınca tek tıkla geri geliyor",
     "CHECKLIST: günü geçmiş uçuşun durumu artık P görünüyor",
     "OM → FW: seçenekler OM DOĞRU / FW DOĞRU / ATLA oldu; iptal durumu ve 0 yolcu da FW'den alınabiliyor",
