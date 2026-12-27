@@ -1,7 +1,11 @@
 {
-  "surum": "9.96.2",
+  "surum": "9.97.0",
   "tarih": "27.12.2026",
   "degisiklikler": [
+    "Ayarlar > 🩺 Denetim: bütün uçuşlar kendi içinde ve FLIGHT WATCH ile karşılaştırılıyor; çift kayıtlar tek tuşla düzeltiliyor",
+    "Aynı uçuş hem HANDLING hem OVERFLIGHT olarak kaydedilemiyor, böyle bir kayıt FW ve HANDLING ORDERS'a yazılmıyor",
+    "Üst uçuşlarda silme ve düzenleme düzeldi; FW'de iptal edilen üst uçuş OM'ye iptal olarak geliyor",
+    "Eski CHECKLIST işareti yüzünden handling uçuşunun FW ve HANDLING ORDERS'a üst uçuş diye yazılması engellendi",
     "Açılışta uçuş ve vardiya çekme, şifreyle girişte ve OM yeni açıldığında çalışıyor; oturum açıkken sayfa yenilenince çalışmıyor",
     "HANDLING ORDERS: yazılan uçuş için yanlış 'Yazılamadı' uyarısı çıkmıyor; sonuç sayfa yeniden okunarak söyleniyor",
     "HANDLING ORDERS: yazma hızlandı; tamamı 2027'de olan uçuş yalnız 2027 sayfasına yazılıyor",
