@@ -9526,15 +9526,17 @@ function omIslemSon(ad, hata){
 async function uatrApi(islem, veri, ayar){
   const ad=(ayar&&ayar.sessiz)?null:omIslemBasla(islem);
   let hata=true;
-  try{ const d=await uatrApiGonder(islem, veri); hata=false; return d; }
+  try{ const d=await uatrApiGonder(islem, veri, ayar); hata=false; return d; }
   finally{ omIslemSon(ad, hata); }
 }
-async function uatrApiGonder(islem, veri){
+async function uatrApiGonder(islem, veri, ayar){
+  /* Uzun suren yazmada ayar.sure buyutulur ve istek TEKRARLANMAZ */
+  const sure=(ayar&&ayar.sure)||30000, enCok=(ayar&&ayar.deneme)||3;
   const url=await uatrApiAdresi();
   let sonHata=null;
-  for(let deneme=1;deneme<=3;deneme++){
+  for(let deneme=1;deneme<=enCok;deneme++){
     const kesici=new AbortController();
-    const zamanlayici=setTimeout(()=>kesici.abort(),30000);
+    const zamanlayici=setTimeout(()=>kesici.abort(),sure);
     try{
       const govde=Object.assign({},veri||{},{action:islem,token:await window._fbUser.getIdToken()});
       let r;
@@ -9555,8 +9557,8 @@ async function uatrApiGonder(islem, veri){
       return d;
     }catch(e){
       if(e&&e.kalici) throw e;
-      sonHata=(e&&e.name==='AbortError')?new Error('Sunucu 30 saniye içinde yanıt vermedi.'):e;
-      if(deneme<3) console.warn('[UATR] '+islem+' yeniden deneniyor: '+sonHata.message);
+      sonHata=(e&&e.name==='AbortError')?new Error('Sunucu '+Math.round(sure/1000)+' saniye içinde yanıt vermedi.'):e;
+      if(deneme<enCok) console.warn('[UATR] '+islem+' yeniden deneniyor: '+sonHata.message);
     }finally{
       clearTimeout(zamanlayici);
     }
@@ -17760,8 +17762,8 @@ function omfwIsteyenTumListe(){
    ═══════════════════════════════════════════════════════════════ */
 var OMHO_ALAN_AD = { uatr:'UATR', musteri:'CLIENT', isteyen:'REQUESTED BY', anlasma:'AGREEMENT', tescil:'REG', tip:'AC TYPE',
                      servis:'SERVICE TYPE', meydan:'ICAO', varis:'ARR DATE', kalkis:'DEP DATE', ay:'M', not:'REMARKS' };
-var OMHO_OTO_ANAHTAR = 'v5_omho_oto', OMHO_YAZ_PARCA = 8;   /* 30 sn sinirina takilmasin */
-var OMHO_SON = null;
+var OMHO_OTO_ANAHTAR = 'v5_omho_oto', OMHO_YAZ_PARCA = 25, OMHO_ARKA_SURUM = 998;   /* beklenen FW_YAZ.gs */
+var OMHO_SON = null, OMHO_BEKLE = 8000;
 function omhoOtoMu(){ try{ return localStorage.getItem(OMHO_OTO_ANAHTAR) === '1'; }catch(e){ return false; } }
 function omhoOtoAyarla(ac){
   try{ localStorage.setItem(OMHO_OTO_ANAHTAR, ac ? '1' : '0'); }catch(e){}
@@ -17776,7 +17778,12 @@ function omhoKayit(no){
   return k;
 }
 async function omhoCagir(islem, veri, sessiz){
-  try{ return await uatrApi(islem, veri, { sessiz:sessiz }); }
+  try{
+    /* Yazma uzun surebilir: 2,5 dk beklenir ve ikinci kez GONDERILMEZ */
+    var s = await uatrApi(islem, veri, islem === 'omfwHoYaz' ? { sessiz:sessiz, sure:150000, deneme:1 } : { sessiz:sessiz });
+    window._omhoEski = !(+s.surum >= OMHO_ARKA_SURUM);
+    return s;
+  }
   catch(e){
     if(/Bilinmeyen islem/.test(e.message || '')) throw new Error('Canlıdaki FW_YAZ.gs eski. Son FW_YAZ.gs dosyasını Apps Script’e yapıştırıp yeni sürüm olarak dağıt.');
     throw e;
@@ -17821,6 +17828,7 @@ function omhoCiz(ustMetin){
   var cb = function(veri, secili){ return '<input type="checkbox" class="omho-sec" ' + veri + (secili ? ' checked' : '') + ' onchange="omhoSay()" style="accent-color:var(--accent);width:16px;height:16px;cursor:pointer;">'; };
   var cizgi = 'border-top:1px solid rgba(255,255,255,.06);';
   var h = (ustMetin || '') + '<div style="margin-bottom:8px;"><b>🔍 ' + t.bakilan + ' uçuş tarandı</b> · dosya: <b>' + tkEsc(t.dosya) + '</b> · aynı olan: ' + t.ayni + '</div>';
+  if(window._omhoEski) h += '<div style="color:var(--danger);margin-bottom:8px;">⚠ Canlıdaki FW_YAZ.gs eski: yazma yavaş ve 2027 uçuşlarını 2026 sayfasına da ekler. Son FW_YAZ.gs dosyasını Apps Script’e yapıştırıp yeni sürüm olarak dağıt.</div>';
   Object.keys(t.sayfaYok).forEach(function(y){
     h += '<div style="color:var(--warning);margin-bottom:8px;">⚠ Bu dosyada <b>SERVICE ORDERS DETAILS-' + y + '</b> sayfası yok; ' + t.sayfaYok[y].length +
          ' uçuş o sayfaya yazılamaz: ' + t.sayfaYok[y].join(', ') + '</div>';
@@ -17879,6 +17887,32 @@ async function omhoYazdir(t, secim, ilerle, sessiz){
   }
   return { tamam:tamam, hata:hata, nolar:nolar };
 }
+/* Son sozu sayfa soyler: cevap gec geldi ya da kesildiyse yazilip yazilmadigi
+   yeniden okunarak anlasilir. "yeni" ve "fark" listesinde artik gorunmeyen
+   kayit yazilmistir.                                                       */
+async function omhoKesinlestir(r, secim, t, liste, sessiz){
+  var taze = null;
+  for(var tur = 0; tur < 5; tur++){
+    if(tur) await new Promise(function(c){ setTimeout(c, OMHO_BEKLE); });
+    taze = await omhoTaraHepsi(liste, null, sessiz);
+    var kalan = [];
+    r.hata.forEach(function(x){
+      var anahtarlar = x.yil ? [x.uatr + '|' + x.yil] : Object.keys(secim).filter(function(k){ return k.split('|')[0] === String(x.uatr); });
+      var bekleyen = anahtarlar.filter(function(k){
+        var ayni = function(y){ return y.uatr + '|' + y.yil === k; };
+        if(taze.yeni.some(ayni) || taze.tekrar.some(ayni)) return true;
+        var f = taze.fark.find(ayni);
+        return !!f && f.alanlar.some(function(a){ return secim[k].yeni || (secim[k].alanlar || []).indexOf(a.alan) >= 0; });
+      });
+      if(bekleyen.length){ kalan.push(x); return; }
+      anahtarlar.forEach(function(k){ r.tamam.push({ uatr:x.uatr, yil:k.split('|')[1], yazilan:secim[k].yeni ? ['yeni satir'] : secim[k].alanlar }); });
+    });
+    r.hata = kalan;
+    /* yalniz "gec cevap" turu hatalarda beklenir */
+    if(!kalan.some(function(x){ return /yanıt vermedi|ulaşılamadı|kullaniliyor/.test(x.sebep || ''); })) break;
+  }
+  return taze;
+}
 async function omhoUygula(){
   var t = OMHO_SON; if(!t) return;
   var secim = {}, yeni = 0, alan = 0;
@@ -17895,12 +17929,16 @@ async function omhoUygula(){
   var el = document.getElementById('omho-sonuc');
   var r = await omhoYazdir(t, secim, function(n, hepsi){
     el.innerHTML = '<span class="om-ilerle">HANDLING ORDERS’a yazılıyor ' + n + '/' + hepsi + '…</span>'; omIslem('HO’ya yazılıyor ' + n + '/' + hepsi); });
+  var taze = null, okuma = '';
+  el.innerHTML = '<span class="om-ilerle">Sayfa yeniden okunup doğrulanıyor…</span>'; omIslem('HO yeniden okunuyor');
+  try{ taze = await omhoKesinlestir(r, secim, t, Object.keys(t.kayit).map(Number)); }catch(e){ okuma = e.message || String(e); }
   var ust = '<div style="margin-bottom:10px;">' + (r.tamam.length ? '<div style="color:var(--success);"><b>✔ Yazıldı ve okunarak doğrulandı</b><br>' + r.tamam.map(function(x){
-      return 'UATR ' + x.uatr + ' · HO ' + x.yil + ' satır ' + x.satir + ' · ' + x.yazilan.map(function(a){ return OMHO_ALAN_AD[a] || a; }).join(', '); }).join('<br>') + '</div>' : '') +
+      return 'UATR ' + x.uatr + ' · HO ' + x.yil + (x.satir ? ' satır ' + x.satir : '') + ' · ' + x.yazilan.map(function(a){ return OMHO_ALAN_AD[a] || a; }).join(', '); }).join('<br>') + '</div>' : '') +
     (r.hata.length ? '<div style="color:var(--danger);margin-top:6px;"><b>Yazılamadı</b><br>' + r.hata.map(function(x){ return 'UATR ' + x.uatr + (x.yil ? ' · HO ' + x.yil : '') + ' — ' + tkEsc(x.sebep || '?'); }).join('<br>') + '</div>' : '') + '</div>';
   omIslemBitti(r.hata.length ? 'HO: ' + r.hata.length + ' kayıt yazılamadı' : 'HANDLING ORDERS’a yazıldı', r.hata.length ? 'danger' : 'success');
-  try{ OMHO_SON = await omhoTaraHepsi(Object.keys(t.kayit).map(Number)); omhoCiz(ust + '<div style="margin-bottom:6px;color:var(--muted);">Yazdıktan sonraki durum:</div>'); }
-  catch(e){ OMHO_SON = null; el.innerHTML = ust + '<div style="color:var(--warning);">Yeniden okunamadı: ' + tkEsc(e.message || String(e)) + '</div>'; }
+  OMHO_SON = taze;
+  if(taze) omhoCiz(ust + '<div style="margin-bottom:6px;color:var(--muted);">Yazdıktan sonraki durum:</div>');
+  else el.innerHTML = ust + '<div style="color:var(--warning);">Yeniden okunamadı: ' + tkEsc(okuma) + '</div>';
 }
 /* Kaydedilen ucus: HO'da yoksa eklenir. Zaten varsa hucrelere DOKUNULMAZ, yalniz haber verilir */
 async function omhoOto(liste){
@@ -17912,7 +17950,8 @@ async function omhoOto(liste){
     t.yeni.forEach(function(x){ secim[x.uatr + '|' + x.yil] = { yeni:true }; });
     if(t.yeni.length){
       var r = await omhoYazdir(t, secim, null, true);
-      if(r.tamam.length) toast('HANDLING ORDERS’a eklendi: ' + r.tamam.map(function(x){ return x.uatr + ' (HO ' + x.yil + ' satır ' + x.satir + ')'; }).join(', '), 'success');
+      if(r.hata.length) await omhoKesinlestir(r, secim, t, nolar, true);
+      if(r.tamam.length) toast('HANDLING ORDERS’a eklendi: ' + r.tamam.map(function(x){ return x.uatr + ' (HO ' + x.yil + (x.satir ? ' satır ' + x.satir : '') + ')'; }).join(', '), 'success');
       if(r.hata.length) toast('HANDLING ORDERS’a yazılamadı: ' + r.hata.map(function(x){ return x.uatr + ' — ' + x.sebep; }).join(' · '), 'danger', 15000);
     }
     if(t.fark.length) toast('HANDLING ORDERS’ta farklı: ' + t.fark.map(function(x){ return x.uatr; }).join(', ') + '. Ayarlar > OM → FW / HO’dan güncelle.', 'warning', 9000);
@@ -27704,7 +27743,7 @@ function rosterGSUygula(liste, sessiz){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM='9.96.0';
+const APP_SURUM='9.96.1';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;

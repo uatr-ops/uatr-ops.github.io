@@ -1,7 +1,9 @@
 {
-  "surum": "9.96.0",
+  "surum": "9.96.1",
   "tarih": "27.12.2026",
   "degisiklikler": [
+    "HANDLING ORDERS: yazılan uçuş için yanlış 'Yazılamadı' uyarısı çıkmıyor; sonuç sayfa yeniden okunarak söyleniyor",
+    "HANDLING ORDERS: yazma hızlandı; tamamı 2027'de olan uçuş yalnız 2027 sayfasına yazılıyor",
     "OM → FW / HO: uçuşlar yedek HANDLING ORDERS ile karşılaştırılıyor; seçilen yeni uçuşlar ve hücreler yazılıyor, sonuç okunarak doğrulanıyor",
     "HANDLING ORDERS: 2026 sayfasındaki 2027 uçuşlarında M sütunu 13, 14 diye devam ediyor, 2026 raporuna karışmıyor",
     "Uçuş formları: UTC saatin altında yerel saat (LT) ortalı ve küçük yazıyor, ertesi güne geçiyorsa +1 gün görünüyor",
