@@ -1,7 +1,10 @@
 {
-  "surum": "9.97.0",
+  "surum": "9.97.1",
   "tarih": "27.12.2026",
   "degisiklikler": [
+    "Üst uçuşun iptali FW'nin P satırından okunuyor; daha önce aktif kalmış kayıtlar CNX yapılıyor",
+    "Denetim yedek FW'yi de karşılaştırıyor; bir numarada başka uçuş yazıyorsa satırları OM'ye göre baştan yazılabiliyor",
+    "HANDLING ORDERS taraması: UATR her satırda görünüyor, kırmızı numaranın anlamı ekranda yazıyor",
     "Ayarlar > 🩺 Denetim: bütün uçuşlar kendi içinde ve FLIGHT WATCH ile karşılaştırılıyor; çift kayıtlar tek tuşla düzeltiliyor",
     "Aynı uçuş hem HANDLING hem OVERFLIGHT olarak kaydedilemiyor, böyle bir kayıt FW ve HANDLING ORDERS'a yazılmıyor",
     "Üst uçuşlarda silme ve düzenleme düzeldi; FW'de iptal edilen üst uçuş OM'ye iptal olarak geliyor",

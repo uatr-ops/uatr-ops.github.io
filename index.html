@@ -9496,7 +9496,7 @@ document.addEventListener('click', function(e){
 }, true);
 var OM_ISLEM_AD = {
   fwtablo:'Uçuşlar FW’den çekiliyor', omfwTablo:'FW 2027 okunuyor', roster:'Vardiyalar çekiliyor',
-  omfwHoTara:'HANDLING ORDERS taranıyor', omfwHoYaz:'HANDLING ORDERS’a yazılıyor',
+  omfwBastanYaz:'Yedek FW’ye yazılıyor', omfwHoTara:'HANDLING ORDERS taranıyor', omfwHoYaz:'HANDLING ORDERS’a yazılıyor',
   omfwKarsilastir:'FW taranıyor', omfwGuncelle:'FW güncelleniyor', omfwYaz:'FW’ye yazılıyor',
   omfwOnizle:'Önizleme alınıyor', omfwDurum:'FW durumu okunuyor', omfwUatrKontrol:'UATR FW’de aranıyor',
   omfwOku:'FW okunuyor', omfwSiraDenetim:'Sıra denetleniyor', omfwSiraPlan:'Taşıma planı hazırlanıyor',
@@ -11192,6 +11192,7 @@ async function otoUcusCek(){
     var no = String(o.uatr).replace(/\D/g,''), onayli = CFG.fwImza && CFG.fwImza[no] === omfwImza(no), dolan = false;
     [['pax', u.pax], ['ekip', u.crw]].forEach(function(x){
       if(omSayi(o[x[0]], null) === null && omSayi(x[1], null) !== null){ o[x[0]] = omSayi(x[1], null); dolan = true; } });
+    if(omOfltIptalOnar(o, u, true)) dolan = true;
     if(dolan){ isaret = true; if(onayli) CFG.fwImza[no] = omfwImza(no); }
   });
   /* Talep tarihi bos olan eski kayitlara FW'deki tarih (bir kez) */
@@ -11229,6 +11230,19 @@ function otoFarkVarMi(u, enEski){
   return otoTescil(om.reg) !== otoTescil(u.reg) || m(om.tarih) !== m(u.tarih) || m(om.saat) !== m(u.saat) ||
          m(om.havalimanıICAO) !== m(u.havalimanıICAO) || m(om.ucusNo) !== m(u.ucusNo) ||
          m(om.pax) !== m(u.pax) || m(om.ekip) !== m(u.ekip);
+}
+/* Ust ucusun iptali FW'nin P satirindan okunur (A/B yer tutucularinda C
+   yazmak unutuluyor). OM eskiden bunu okumuyordu; kaydi bir kez duzeltir.
+   Sonradan elle aktif edilirse acilis yeniden iptal ETMEZ.              */
+function omOfltIptalOnar(o, u, birKez){
+  if(!o || !u || !u._overflight || !u._iptal || o._iptal) return false;
+  var no = omUatrNo(o.uatr); CFG.ofltIptal = CFG.ofltIptal || {};
+  if(birKez && CFG.ofltIptal[no]) return false;
+  CFG.ofltIptal[no] = 1;
+  o._iptal = true; if(u._cnxRev) o._cnxRev = true;
+  var ck = CHK[no];
+  if(ck && ck.status === 'O'){ ck.status = 'C'; ck._iptalNot = 'FW\'de CNX — ' + todayStr(); }
+  return true;
 }
 function otoTaraf(tip){ return (tip === 'inis' || tip === 'tech_in') ? 'A' : 'B'; }
 function otoTescil(r){ return String(r || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
@@ -17870,6 +17884,7 @@ var OM_DEN_TUR = {
   tescil:   [1, 'Tescili FW’den farklı'],
   meydan:   [1, 'Meydanı FW’den farklı'],
   tarih:    [1, 'Tarihi FW’den farklı'],
+  yedekbaska:[1, 'YEDEK FW’de bu numarada başka uçuş yazıyor'],
   omfazla:  [2, 'OM’de var, FW’de yok'],
   ayniucus: [2, 'Aynı uçak, aynı meydan ve gün, iki ayrı UATR'],
   yerde:    [2, 'Aynı uçak aynı anda iki meydanda görünüyor'],
@@ -17878,6 +17893,8 @@ var OM_DEN_TUR = {
   yolcu:    [2, 'Yolcu ya da ekip sayısı FW’den farklı'],
   sefer:    [2, 'Uçuş numarası FW’den farklı'],
   yerine:   [2, 'CNX-REV: yerine açılan UATR bulunamadı'],
+  yedekfark:[2, 'YEDEK FW’de farklı'],
+  yedekyok: [2, 'YEDEK FW’de yok'],
   bilgi:    [2, 'Yaklaşan uçuşta eksik bilgi']
 };
 function omUatrNo(x){ return String(x == null ? '' : x).replace(/\D/g, ''); }
@@ -17999,9 +18016,11 @@ function omDenetim(fw){
     }
   });
   if(fw) omDenetimFw(g, f, ekle, ad);
+  return omDenSirala(b);
+}
+function omDenSirala(b){
   var sira = Object.keys(OM_DEN_TUR);
-  b.sort(function(x, y){ return sira.indexOf(x.t) - sira.indexOf(y.t) || (y.yak - x.yak) || (+y.no - +x.no); });
-  return b;
+  return b.sort(function(x, y){ return sira.indexOf(x.t) - sira.indexOf(y.t) || (y.yak - x.yak) || (+y.no - +x.no); });
 }
 function omDenetimFw(g, f, ekle, ad){
   var enBuyuk = 0, silinen = CFG.otoGorulen || {};
@@ -18053,15 +18072,81 @@ async function omDenetle(){
     try{ fw = gsParseJSON(tablo); } finally { window._gsSinirYok = false; }
     if(!fw.length){ fw = null; hata = 'FW tablosu boş geldi'; }
   }catch(e){ fw = null; hata = e.message || String(e); }
-  OM_DEN = { b:omDenetim(fw), adet:omTumUcuslar().length, hata:hata, fwVar:!!fw };
+  OM_DEN = { b:omDenetim(fw), adet:omTumUcuslar().length, hata:hata, fwVar:!!fw, fw:fw, yedek:'YEDEK FW okunuyor…' };
   omDenetimCiz();
+  try{ var y = await omDenetimYedek(); OM_DEN.b = omDenSirala(OM_DEN.b.concat(y.b)); OM_DEN.yedek = ''; OM_DEN.yedekAd = y.dosya; }
+  catch(e){ OM_DEN.yedek = '⚠ YEDEK FW okunamadı: ' + (e.message || e); }
+  omDenetimCiz();
+}
+/* OM ile YAZMA dosyasi (yedek FW 2026 + FW 2027) */
+async function omDenetimYedek(){
+  var kay = omfwTumNumaralar().map(omfwTaramaKaydi).filter(Boolean), g = {}, b = [], dosya = '', dun = dateAddDays(todayStr(), -1);
+  for(var i = 0; i < kay.length; i += OMFW_PARCA){
+    var s = await uatrApi('omfwKarsilastir', { kayitlar:kay.slice(i, i + OMFW_PARCA), rol:'yazma' }, { sessiz:true });
+    if(!s || !s.ok || s.rol !== 'yazma') throw new Error((s && s.error) || 'yanıt beklenmedik');
+    dosya = s.dosya || dosya;
+    (s.farklar || []).forEach(function(d){ (g[d.uatr] = g[d.uatr] || []).push(d); });
+  }
+  kay.forEach(function(k){
+    var no = String(k.uatr), l = g[no]; if(!l) return;
+    var x = k.p || k.b || k.a || {}, t = x.depTarih || x.arrTarih || '', yak = String(t) >= dun, reg = tescilYaz(k.ortak.tescil);
+    var ekle = function(tur, m){ b.push({ t:tur, no:no, m:reg + ' · ' + m, yak:yak }); };
+    if(l.some(function(d){ return d.durum === 'FW_DE_YOK'; })){ ekle('yedekyok', 'kaydı yok'); return; }
+    var fw = null, metin = [];
+    l.forEach(function(d){
+      if(d.durum === 'BACAK_YOK'){ if(d.bacak === 'P') fw = fw || 'HANDLING kaydı'; else metin.push(d.bacak + ' satırı yok'); return; }
+      d.alanlar.forEach(function(a){
+        var om = omfwDeger(a.om), f = omfwDeger(a.fw); if(om === f) return;
+        if(a.alan === 'tescil'){ if(tescilYaz(a.fw) !== reg) fw = tescilYaz(a.fw) || fw || 'bu blokta boş (OVERFLIGHT)'; return; }
+        if(!om) return;                                   /* OM'de bos: fark sayilmaz */
+        if(a.alan === 'ucusNo' && tescilYaz(a.om) === tescilYaz(a.fw)) return;
+        metin.push(d.bacak + ' ' + (OMFW_FARK_ALAN_AD[a.alan] || a.alan) + ' OM ' + a.om + ', yedek ' + (a.fw || 'boş'));
+      });
+    });
+    if(fw) ekle('yedekbaska', 'yedekte: ' + fw);
+    else if(metin.length) ekle('yedekfark', metin.join(' · '));
+  });
+  return { b:b, dosya:dosya };
+}
+async function omOfltIptalUygula(){
+  var l = ((OM_DEN && OM_DEN.fw) || []).filter(function(u){ return u._overflight && u._iptal; }), n = [];
+  l.forEach(function(u){ var o = UO.find(function(x){ return omUatrNo(x.uatr) === omUatrNo(u.uatr); }); if(o && !o._iptal) n.push([o, u]); });
+  if(!n.length){ toast('Düzeltilecek üst uçuş yok', 'warning'); return; }
+  if(!await omOnay({ baslik:'Üst uçuşlar iptal edilsin mi?', metin:'FW’nin P satırında iptal olan ' + n.length + ' üst uçuş OM’de de CNX olacak:<br><b>' + n.map(function(x){ return x[0].uatr + (x[1]._cnxRev ? ' (CNX-REV)' : ''); }).join(', ') + '</b>', evet:'CNX yap', hayir:'Vazgeç' })) return;
+  n.forEach(function(x){ omOfltIptalOnar(x[0], x[1], false); });
+  save(); renderAll(); try{ tkRender(); }catch(e){}
+  toast(n.length + ' üst uçuş CNX yapıldı', 'success');
+  await omDenetle();
+}
+/* Yedekte baska ucus yazan numara: satirlari OM'ye gore bastan yazilir */
+async function omYedekBastan(no){
+  var kotu = {}, d = OM_DEN; if(!d) return;
+  d.b.forEach(function(x){ if(['cift','ikiz','tur','tescil','tarih','iptal','omfazla'].indexOf(x.t) >= 0) kotu[x.no] = 1; });
+  var l = (no ? [String(no)] : d.b.filter(function(x){ return x.t === 'yedekbaska'; }).map(function(x){ return x.no; })), atla = l.filter(function(n){ return kotu[n]; });
+  l = l.filter(function(n){ return !kotu[n]; });
+  if(!l.length){ toast('OM ile asıl FW de uyuşmuyor (' + atla.join(', ') + '). Önce onu düzelt.', 'warning', 9000); return; }
+  if(!await omOnay({ baslik:'📤 Yedek FW’de baştan yazılsın mı?', tehlike:true,
+       metin:'<div style="margin-bottom:8px;">Dosya: <b>' + tkEsc(d.yedekAd || 'YEDEK FW') + '</b></div>' + l.map(function(n){ var k = omfwTaramaKaydi(n), x = k.p || k.a || k.b || {}; return '<b>' + n + '</b> · ' + tkEsc(k.ortak.tescil) + ' · ' + (k.oflt ? 'OVERFLIGHT ' : '') + (x.from || '?') + '→' + (x.to || '?') + ' ' + (isoToDisplay(x.depTarih) || ''); }).join('<br>') +
+             (atla.length ? '<div style="margin-top:8px;color:var(--warning);">Atlandı (OM ile asıl FW uyuşmuyor): ' + atla.join(', ') + '</div>' : ''),
+       ayrinti:'Bu numaraların yedekteki satırları OM’deki uçuşla değişir. Başka satıra dokunulmaz, satır silinmez.', evet:'Baştan yaz', hayir:'Vazgeç' })) return;
+  var ok = [], hata = [];
+  for(var i = 0; i < l.length; i++){
+    omIslem('Yedek FW yazılıyor ' + (i + 1) + '/' + l.length + ' · UATR ' + l[i]);
+    try{ var s = await uatrApi('omfwBastanYaz', { kayit:omfwTaramaKaydi(l[i]) }, { sessiz:true, sure:120000, deneme:1 }); if(!s.ok) throw new Error(s.error); ok.push(l[i]); }
+    catch(e){ hata.push(l[i] + ': ' + (/Bilinmeyen islem/.test(e.message) ? 'canlıdaki FW_YAZ.gs eski, yenisini dağıt' : e.message)); }
+  }
+  await omDenetle();                                       /* son sozu dosya soyler */
+  var kalan = OM_DEN.yedek ? hata : OM_DEN.b.filter(function(x){ return x.t === 'yedekbaska' && l.indexOf(x.no) >= 0; }).map(function(x){ return x.no; });
+  if(kalan.length) toast('Yedekte hâlâ farklı: ' + kalan.join(', ') + (hata.length ? ' · ' + hata.join(' · ') : ''), 'danger', 15000);
+  omIslemBitti(kalan.length ? 'Yedek FW: ' + kalan.length + ' uçuş yazılamadı' : l.length + ' uçuş yedek FW’ye baştan yazıldı, okunup doğrulandı', kalan.length ? 'danger' : 'success');
 }
 function omDenetimCiz(){
   var el = document.getElementById('den-sonuc'), d = OM_DEN; if(!d) return;
   var sv = function(n){ return d.b.filter(function(x){ return OM_DEN_TUR[x.t][0] === n; }).length; };
   var h = '<div style="margin-bottom:10px;"><b>' + d.adet + ' uçuş kaydı denetlendi</b> · <span style="color:var(--danger);">' + sv(1) + ' hata</span> · <span style="color:var(--warning);">' + sv(2) + ' kontrol edilecek</span></div>';
   if(!d.fwVar) h += '<div style="color:var(--danger);margin-bottom:10px;">⚠ FW okunamadı (' + tkEsc(d.hata) + '); yalnız OM’nin kendi içindeki hatalar gösteriliyor.</div>';
-  if(!d.b.length) h += '<div style="color:var(--success);">✔ Hata bulunmadı.</div>';
+  if(d.yedek) h += '<div style="margin-bottom:10px;color:var(--warning);">' + tkEsc(d.yedek) + '</div>';
+  if(!d.b.length && !d.yedek) h += '<div style="color:var(--success);">✔ Hata bulunmadı.</div>';
   Object.keys(OM_DEN_TUR).forEach(function(t){
     var l = d.b.filter(function(x){ return x.t === t; }); if(!l.length) return;
     var yak = l.filter(function(x){ return x.yak; }).length;
@@ -18070,10 +18155,15 @@ function omDenetimCiz(){
       (yak ? ' <span style="color:var(--text);font-weight:600;">· ' + yak + ' tanesi dün ve sonrası</span>' : '') + '</summary>';
     if(t === 'cift' && l.some(function(x){ return /FW’de: /.test(x.m); }))
       h += '<div style="margin:8px 0;"><button class="btn btn-primary btn-sm" onclick="omCiftDuzelt()">Hepsinde FW’deki türü bırak, ötekini sil</button></div>';
+    var tus = function(is, ad){ return '<div style="margin:8px 0;"><button class="btn btn-primary btn-sm" onclick="' + is + '">' + ad + '</button></div>'; };
+    if(t === 'iptal' && (d.fw || []).some(function(u){ return u._overflight && u._iptal && l.some(function(x){ return x.no === omUatrNo(u.uatr); }); })) h += tus('omOfltIptalUygula()', 'Üst uçuşları FW’deki P satırına göre CNX yap');
+    if(t === 'yedekbaska') h += tus('omYedekBastan()', 'Hepsini OM’ye göre baştan yaz');
+    if(t === 'yedekfark') h += tus('omfwEkranAc(OM_DEN.b.filter(function(x){return x.t===\'yedekfark\'}).map(function(x){return +x.no}))', 'OM → FW ekranında aç ve seç');
     h += '<div style="max-height:46vh;overflow:auto;margin-top:6px;">' + l.map(function(x){
       return '<div style="padding:4px 0;border-top:1px solid rgba(255,255,255,.06);' + (x.yak ? '' : 'opacity:.8;') + '">' +
         (x.no ? '<a href="#" onclick="omDenetimGit(\'' + x.no + '\');return false;" style="color:var(--accent);font-weight:700;text-decoration:none;" title="Uçuşlar sayfasında göster">' + x.no + '</a> · ' : '') + tkEsc(x.m) +
-        (t === 'cift' ? ' <button class="btn btn-outline btn-sm" onclick="omCiftDuzelt(\'' + x.no + '\',\'spv\')">HANDLING kalsın</button> <button class="btn btn-outline btn-sm" onclick="omCiftDuzelt(\'' + x.no + '\',\'oflt\')">OVERFLIGHT kalsın</button>' : '') + '</div>'; }).join('') + '</div></details>';
+        (t === 'cift' ? ' <button class="btn btn-outline btn-sm" onclick="omCiftDuzelt(\'' + x.no + '\',\'spv\')">HANDLING kalsın</button> <button class="btn btn-outline btn-sm" onclick="omCiftDuzelt(\'' + x.no + '\',\'oflt\')">OVERFLIGHT kalsın</button>' : '') +
+        (t === 'yedekbaska' ? ' <button class="btn btn-outline btn-sm" onclick="omYedekBastan(\'' + x.no + '\')">Baştan yaz</button>' : '') + '</div>'; }).join('') + '</div></details>';
   });
   el.innerHTML = h;
   document.getElementById('den-kopya').style.display = d.b.length ? '' : 'none';
@@ -18128,7 +18218,7 @@ async function omCiftDuzelt(no, kalan){
 
 var OMHO_ALAN_AD = { uatr:'UATR', musteri:'CLIENT', isteyen:'REQUESTED BY', anlasma:'AGREEMENT', tescil:'REG', tip:'AC TYPE',
                      servis:'SERVICE TYPE', meydan:'ICAO', varis:'ARR DATE', kalkis:'DEP DATE', ay:'M', not:'REMARKS' };
-var OMHO_OTO_ANAHTAR = 'v5_omho_oto', OMHO_YAZ_PARCA = 25, OMHO_ARKA_SURUM = 998;   /* beklenen FW_YAZ.gs */
+var OMHO_OTO_ANAHTAR = 'v5_omho_oto', OMHO_YAZ_PARCA = 25, OMHO_ARKA_SURUM = 999;   /* beklenen FW_YAZ.gs */
 var OMHO_SON = null, OMHO_BEKLE = 8000;
 function omhoOtoMu(){ try{ return localStorage.getItem(OMHO_OTO_ANAHTAR) === '1'; }catch(e){ return false; } }
 function omhoOtoAyarla(ac){
@@ -18194,7 +18284,7 @@ function omhoCiz(ustMetin){
   var cb = function(veri, secili){ return '<input type="checkbox" class="omho-sec" ' + veri + (secili ? ' checked' : '') + ' onchange="omhoSay()" style="accent-color:var(--accent);width:16px;height:16px;cursor:pointer;">'; };
   var cizgi = 'border-top:1px solid rgba(255,255,255,.06);';
   var h = (ustMetin || '') + '<div style="margin-bottom:8px;"><b>🔍 ' + t.bakilan + ' uçuş tarandı</b> · dosya: <b>' + tkEsc(t.dosya) + '</b> · aynı olan: ' + t.ayni + '</div>';
-  if(window._omhoEski) h += '<div style="color:var(--danger);margin-bottom:8px;">⚠ Canlıdaki FW_YAZ.gs eski: yazma yavaş ve 2027 uçuşlarını 2026 sayfasına da ekler. Son FW_YAZ.gs dosyasını Apps Script’e yapıştırıp yeni sürüm olarak dağıt.</div>';
+  if(window._omhoEski) h += '<div style="color:var(--danger);margin-bottom:8px;">⚠ Canlıdaki FW_YAZ.gs eski. Son FW_YAZ.gs dosyasını Apps Script’e yapıştırıp yeni sürüm olarak dağıt.</div>';
   Object.keys(t.sayfaYok).forEach(function(y){
     h += '<div style="color:var(--warning);margin-bottom:8px;">⚠ Bu dosyada <b>SERVICE ORDERS DETAILS-' + y + '</b> sayfası yok; ' + t.sayfaYok[y].length +
          ' uçuş o sayfaya yazılamaz: ' + t.sayfaYok[y].join(', ') + '</div>';
@@ -18215,18 +18305,19 @@ function omhoCiz(ustMetin){
   if(t.fark.length){
     h += '<div style="margin:14px 0 5px;display:flex;gap:9px;align-items:center;flex-wrap:wrap;"><b>HO’da farklı olanlar (' + t.fark.length + ' satır)</b>' +
          '<span style="color:var(--muted);">Yalnız işaretlediğin hücre değişir; HO’daki doğruysa işaretleme.</span>' +
-         '<button class="btn btn-outline btn-sm" onclick="omhoHepsi(true)">Hepsini seç</button><button class="btn btn-outline btn-sm" onclick="omhoHepsi(false)">Seçimi kaldır</button></div>';
+         '<button class="btn btn-outline btn-sm" onclick="omhoHepsi(true)">Hepsini seç</button><button class="btn btn-outline btn-sm" onclick="omhoHepsi(false)">Seçimi kaldır</button></div>' +
+         '<div style="color:var(--muted);margin-bottom:6px;">Her satır tek bir hücredir; bir uçuşta birkaç hücre farklıysa numarası her satırda yinelenir. ' +
+         '<b style="color:var(--danger);">Kırmızı numara</b>: tescil de farklı, HO’da bu numarada başka bir uçuş yazıyor olabilir. “Hepsini seç” kırmızıları seçmez.</div>';
     h += tablo(th(['', 'UATR', 'SAYFA', 'ALAN', 'HO’DA', 'OM’DE']) + t.fark.map(function(x){
       var baska = x.alanlar.some(function(a){ return a.alan === 'tescil'; });
       return x.alanlar.map(function(a, i){
         return '<tr style="' + (i ? '' : cizgi) + '">' + td(cb('data-alan="' + x.uatr + '|' + x.yil + '|' + a.alan + '"' + (baska ? ' data-baska="1"' : ''), false)) +
-          td(i ? '' : '<b' + (baska ? ' style="color:var(--danger)" title="Tescil farklı: aynı uçuş mu, kontrol et"' : '') + '>' + x.uatr + '</b>') +
+          td('<b style="' + (baska ? 'color:var(--danger);' : '') + (i ? 'opacity:.45;' : '') + '">' + x.uatr + '</b>' +
+             (baska && !i ? ' <button class="btn btn-outline btn-sm" onclick="omhoUcusSec(\'' + x.uatr + '|' + x.yil + '\')">Uçuşun tümünü seç</button>' : ''), 'white-space:nowrap;') +
           td(i ? '' : x.yil + ' · satır ' + x.satir, 'white-space:nowrap;color:var(--muted);') + td(OMHO_ALAN_AD[a.alan] || a.alan) +
           td(tkEsc(omhoTarih(a.ho)) || '<i>boş</i>', 'color:var(--warning);') + td(tkEsc(omhoTarih(a.om)) || '<i>boş</i>', 'color:var(--accent);') + '</tr>';
       }).join('');
     }).join(''));
-    if(t.fark.some(function(x){ return x.alanlar.some(function(a){ return a.alan === 'tescil'; }); }))
-      h += '<div style="color:var(--danger);margin-top:6px;">Numarası kırmızı olanlarda tescil de farklı. “Hepsini seç” bunları seçmez; tek tek bakıp işaretle.</div>';
   }
   h += '<div style="margin-top:12px;"><button class="btn btn-primary" id="omho-yaz-tus" onclick="omhoUygula()"></button></div>';
   el.innerHTML = h;
@@ -18238,6 +18329,10 @@ function omhoSay(){
 }
 function omhoHepsi(sec){
   document.querySelectorAll('.omho-sec[data-alan]').forEach(function(c){ c.checked = sec && !c.dataset.baska; });
+  omhoSay();
+}
+function omhoUcusSec(anahtar){
+  document.querySelectorAll('.omho-sec[data-alan]').forEach(function(c){ if(c.dataset.alan.indexOf(anahtar + '|') === 0) c.checked = true; });
   omhoSay();
 }
 async function omhoYazdir(t, secim, ilerle, sessiz){
@@ -28109,7 +28204,7 @@ function rosterGSUygula(liste, sessiz){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM='9.97.0';
+const APP_SURUM='9.97.1';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
