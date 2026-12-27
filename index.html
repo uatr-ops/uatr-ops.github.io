@@ -9423,8 +9423,10 @@ function fbLogin(){
   const errEl=document.getElementById('fb-err');
   errEl.style.display='none';
   if(!kullanici||!pass){ errEl.textContent='Kullanıcı adı ve şifre giriniz.'; errEl.style.display='block'; return; }
+  window._omElleGiris = true;       /* sifreyle giris: acilis cekmesi calisir */
   window._fbSignIn(window._fbAuth, email, pass)
     .catch(err=>{
+      window._omElleGiris = false;
       errEl.style.display='block';
       if(err.code==='auth/invalid-credential'||err.code==='auth/wrong-password'||err.code==='auth/user-not-found')
         errEl.textContent='Kullanıcı adı veya şifre hatalı.';
@@ -11020,7 +11022,9 @@ function fbSave(){
 
 // Firestore'dan dinle (gerçek zamanlı)
 /* ═══ ACILISTA OTOMATIK: UCUS CEK + VARDIYA ESLE ═══
-   Giristen sonra bir kez calisir; bitene kadar ekran kilitlidir.
+   Kullanici adi ve sifreyle giriste ya da OM yeni acildiginda bir kez
+   calisir; bitene kadar ekran kilitlidir. Oturum acikken sayfa
+   YENILENIRSE calismaz (otoGerekliMi).
    UCUSLAR: yalniz OM'de HIC olmayan UATR eklenir. Var olan kayda
    dokunulmaz — OM'deki elle degisiklik FW'deki eski degerle
    ezilmez. Farklar sayilip bildirilir, karar kullanicinin.
@@ -11210,6 +11214,7 @@ async function otoAcilisCalistir(){
     catch(e){ hatalar.push('vardiyalar: ' + (e.message || e)); }
   } finally {
     clearTimeout(bekci);
+    otoOturum('om_oto_yarim', false);
     if(!_otoIptal) otoPerdeKapat();
   }
   if(_otoIptal) return;
@@ -11280,11 +11285,42 @@ async function omfwEkranAc(liste){
   await omfwFarkTara(liste);
 }
 
+function otoOturum(ad, deger){       /* yalniz bu sekmede duran kucuk isaret */
+  try{
+    if(deger === undefined) return sessionStorage.getItem(ad) === '1';
+    if(deger) sessionStorage.setItem(ad, '1'); else sessionStorage.removeItem(ad);
+  }catch(e){}
+  return false;
+}
+function otoSayfaYenilendi(){
+  try{ var n = performance.getEntriesByType('navigation')[0]; return !!n && n.type === 'reload'; }
+  catch(e){ return false; }
+}
+/* Sifreyle giris: evet. Yarida kalmis cekme: evet. Sayfa yenileme ya da
+   surum guncellemesinin yenilemesi: hayir. OM'nin yeni acilisi: evet.   */
+function otoGerekliMi(){
+  var elle = !!window._omElleGiris, surum = otoOturum('om_oto_surum');
+  window._omElleGiris = false;
+  otoOturum('om_oto_surum', false);
+  if(elle || otoOturum('om_oto_yarim')) return true;
+  return !(surum || otoSayfaYenilendi());
+}
+/* Cekme yok: perde de yok. Uyarilar yine bulut verisi gelince cikar. */
+function otoYalnizBekle(){
+  var bas = Date.now();
+  (function bekle(){
+    if(otoBulutHazir() || Date.now() - bas > OTO_BEKLEME_MS){ window._otoBitti = true; toastSirayiBosalt(); return; }
+    setTimeout(bekle, 250);
+  })();
+}
+
 /* Giristen sonra: bulut verisi GERCEKTEN gelene kadar beklenir. Eski
    yerel veriyle calisip uzerine yazmamak icin sart.               */
 function otoAcilisPlanla(){
   if(_otoBasladi) return;
   _otoBasladi = true;
+  if(!otoGerekliMi()){ otoYalnizBekle(); return; }
+  otoOturum('om_oto_yarim', true);
   otoPerde('VERİLER YÜKLENİYOR…');
   var bas = Date.now();
   (function bekle(){
@@ -27743,7 +27779,7 @@ function rosterGSUygula(liste, sessiz){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM='9.96.1';
+const APP_SURUM='9.96.2';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
@@ -27777,6 +27813,7 @@ async function surumSunucudanOku(){
 function surumYenidenYukle(){
   /* Adrese zaman damgası eklenir: önbellekteki eski kopya değil,
      sunucudaki yeni dosya yüklenir. */
+  otoOturum('om_oto_surum', true);   /* bu da bir yenilemedir */
   const temiz = location.pathname + '?v=' + Date.now();
   location.replace(temiz);
 }

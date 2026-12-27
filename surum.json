@@ -1,7 +1,8 @@
 {
-  "surum": "9.96.1",
+  "surum": "9.96.2",
   "tarih": "27.12.2026",
   "degisiklikler": [
+    "Açılışta uçuş ve vardiya çekme, şifreyle girişte ve OM yeni açıldığında çalışıyor; oturum açıkken sayfa yenilenince çalışmıyor",
     "HANDLING ORDERS: yazılan uçuş için yanlış 'Yazılamadı' uyarısı çıkmıyor; sonuç sayfa yeniden okunarak söyleniyor",
     "HANDLING ORDERS: yazma hızlandı; tamamı 2027'de olan uçuş yalnız 2027 sayfasına yazılıyor",
     "OM → FW / HO: uçuşlar yedek HANDLING ORDERS ile karşılaştırılıyor; seçilen yeni uçuşlar ve hücreler yazılıyor, sonuç okunarak doğrulanıyor",
