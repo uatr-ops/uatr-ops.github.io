@@ -1,7 +1,13 @@
 {
-  "surum": "9.97.1",
-  "tarih": "27.12.2026",
+  "surum": "9.97.3",
+  "tarih": "28.12.2026",
   "degisiklikler": [
+    "OM - FW karşılaştırma tablosu: her dosya kendi sütununda ve gerçek değeriyle; düğmede hangi dosyaya yazılacağı yazıyor",
+    "Denetim: yedek FW, asıl FW ile talep eden, ödeme, ref ve talep tarihi dahil bütün sütunlarda karşılaştırılıyor ve tek tuşla eşitleniyor",
+    "Yedek FW'ye baştan yazmada satır yarım kalmıyor; kuyruk AC sayfasındaki yazımıyla yazılıyor",
+    "Gece yarısını aşan uçuşlarda karşı ucun tarihi artık doğru günle kaydediliyor",
+    "Denetim: FW'deki değer tek tuşla OM'ye alınıyor, OM'de boş alanlar FW'den doluyor; yedek FW'de yalnız gerçekten yanlış olan hücreler düzeltiliyor",
+    "Test (T) ve medevac (M) uçuş kodları FW'ye N diye yazılmıyor",
     "Üst uçuşun iptali FW'nin P satırından okunuyor; daha önce aktif kalmış kayıtlar CNX yapılıyor",
     "Denetim yedek FW'yi de karşılaştırıyor; bir numarada başka uçuş yazıyorsa satırları OM'ye göre baştan yazılabiliyor",
     "HANDLING ORDERS taraması: UATR her satırda görünüyor, kırmızı numaranın anlamı ekranda yazıyor",
