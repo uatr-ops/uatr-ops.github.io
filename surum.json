@@ -1,7 +1,10 @@
 {
-  "surum": "9.97.3",
+  "surum": "9.97.4",
   "tarih": "28.12.2026",
   "degisiklikler": [
+    "Kalkışı belli olmayan (TBA) uçuş her taramada yeniden çıkmıyor; yedek FW'de eski tarih kaldıysa tek tuşla TBA yazılıyor",
+    "CNX ve CNX-REV uçuşlarda OM - FW karşılaştırması yalnız iptal kodunu arıyor; tarih, saat ve yolcu farkı uyarı vermiyor",
+    "Karşılaştırma tablosunda sütun başlıkları kaydırınca kaybolmuyor",
     "OM - FW karşılaştırma tablosu: her dosya kendi sütununda ve gerçek değeriyle; düğmede hangi dosyaya yazılacağı yazıyor",
     "Denetim: yedek FW, asıl FW ile talep eden, ödeme, ref ve talep tarihi dahil bütün sütunlarda karşılaştırılıyor ve tek tuşla eşitleniyor",
     "Yedek FW'ye baştan yazmada satır yarım kalmıyor; kuyruk AC sayfasındaki yazımıyla yazılıyor",
