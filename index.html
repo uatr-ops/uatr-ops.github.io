@@ -18240,6 +18240,8 @@ async function omDenetle(){
   try{ var y = await omDenetimYedek(); OM_DEN.b = omDenSirala(OM_DEN.b.concat(y.b)); OM_DEN.yedek = ''; OM_DEN.yedekAd = y.yedekAd || y.dosya; }
   catch(e){ OM_DEN.yedek = '⚠ YEDEK FW okunamadı: ' + (e.message || e); }
   omDenetimCiz();
+  /* Alttaki "degisti, FW'ye gitmedi" listesi: FW'si zaten ayni olanlar duser */
+  if(!OM_DEN.yedek) try{ var bk = omfwBekleyenler(); if(bk.length) omfwTemizleriOnayla(await omfwIkiTara(bk, null, true)); }catch(e){ console.warn('bekleyen kontrol', e); }
 }
 /* OM ile YAZMA dosyasi (yedek FW 2026 + FW 2027) */
 var OM_YA_AD = { istekTarihi:'Talep tarihi', isteyen:'Requested By', odemeTipi:'Ödeme', refNo:'Ref No' };
@@ -18286,7 +18288,8 @@ async function omDenetimYedek(){
     });
     var yak = String((leg && (leg.depTarih || leg.arrTarih)) || '') >= dun;
     if(al.length) b.push({ t:'yedekfark', no:no, m:r.k[0] + ' ' + (tescilYaz(r.reg) || '') + ' · satır ' + r.satir + ' · ' + dolu.join(' · '), yak:yak, esit:{ k:r.k, alanlar:al } });
-    if(bosA.length) b.push({ t:'asilbos', no:no, m:r.k[0] + ' ' + (tescilYaz(r.reg) || '') + ' · satır ' + r.satir + ' · ' + bosA.join(' · '), yak:yak });
+    /* FW'de MUKERRER KAYIT yazilan numara bilerek bosaltilmistir (5416) */
+    if(bosA.length && !/M[UÜ]KERRER/i.test(['A','B','P'].map(function(h){ return String(((OM_DEN && OM_DEN.ham || {})[h + no] || [])[4] || ''); }).join(' '))) b.push({ t:'asilbos', no:no, m:r.k[0] + ' ' + (tescilYaz(r.reg) || '') + ' · satır ' + r.satir + ' · ' + bosA.join(' · '), yak:yak });
   });
   return { b:b, dosya:dosya, yedekAd:ya.yedek };
 }
@@ -18820,34 +18823,14 @@ function trGecmisUcus(alan){
   return !!(gun && typeof tkGecmisMi === 'function' && tkGecmisMi(gun));
 }
 
-/* GUNU GECMIS UCUS OZETI
-   Ucus gectikten sonra arac/sofor detayi onemini yitirir; onemli olan
-   faturalandirma icin TRANSFER ADEDI ve TIPIDIR. Operasyon icin onemli
-   olan guncel ve gelecekteki talepler oldugundan gecmis ucuslarda hucre
-   sadeleşir.                                                          */
-function trGecmisOzet(alan){
-  var liste = alan.transferler || [];
-  if(!liste.length) return '';
-  var sayim = {};
-  liste.forEach(function(t){
-    var tt = TR_TIP.find(function(x){ return x.kod === t.tip; });
-    var ad = trKimAd(t.kim) + ' ' + (tt ? tt.uzun : String(t.tip||'').toUpperCase());
-    sayim[ad] = (sayim[ad] || 0) + 1;
-  });
-  var parca = Object.keys(sayim).map(function(ad){
-    return (sayim[ad] > 1 ? sayim[ad] + ' ' : '') + ad;
-  });
-  return liste.length + ' TRANSFER: ' + parca.join(', ');
-}
-
 function trOzet(alan, hepsi){
   if(!alan) return '';
   if(alan.durum && TR_TALEP.indexOf(alan.durum) < 0 && alan.durum !== 'yok'){
     var u = TR_UST.find(function(x){ return x.kod === alan.durum; });
     return u ? u.yazi : '';
   }
-  /* Gunu gecmis ucus: adet ve tip — detay degil */
-  if(!hepsi && trGecmisUcus(alan)) return trGecmisOzet(alan);
+  /* Gunu gecmis ucusta butun transferler tam notuyla durur (fatura icin) */
+  if(trGecmisUcus(alan)){ if(!(alan.transferler || []).length) return ''; hepsi = true; }
   var acik = trTalepAcik(alan);
   var iki  = (acik.length > 1);
   var liste = (alan.transferler||[]).filter(function(t){ return hepsi || !trBittiMi(t); });
@@ -18877,12 +18860,8 @@ function trRenk(alan){
     var u = TR_UST.find(function(x){ return x.kod === alan.durum; });
     return u ? { bg:u.bg, fg:u.fg } : { bg:'transparent', fg:'var(--muted)' };
   }
-  /* Gunu gecmis ucus: operasyonel uyari degil, fatura kaydi — notr renk */
-  if(trGecmisUcus(alan)){
-    return (alan.transferler && alan.transferler.length)
-           ? { bg:'rgba(148,163,184,.18)', fg:'var(--text)' }
-           : { bg:'transparent', fg:'var(--muted)' };
-  }
+  /* Gunu gecmis ucusta kayit varsa renk ayni kuralla verilir */
+  if(trGecmisUcus(alan) && !(alan.transferler || []).length) return { bg:'transparent', fg:'var(--muted)' };
   var acik = trTalepAcik(alan);
   var hepsiL = alan.transferler || [];
   var liste  = hepsiL.filter(function(t){ return !trBittiMi(t); });
@@ -19044,7 +19023,7 @@ function trGovdeCiz(){
   h += '<div style="margin-top:12px;padding:9px 11px;background:var(--surface2);' +
        'border-radius:6px;border-left:3px solid var(--accent);">' +
        '<div style="font-size:0.72rem;color:var(--muted);margin-bottom:4px;">' +
-       'Hücreye yazılacak özet (yalnızca aktif talepler)</div>' +
+       'Hücreye yazılacak not</div>' +
        '<span style="display:inline-block;padding:4px 9px;border-radius:5px;background:' +
        rn.bg + ';color:' + rn.fg + ';font-size:0.84rem;font-weight:600;">' +
        tkEsc(oz || '(boş)') + '</span></div>';
@@ -26258,6 +26237,8 @@ function tkAgentSatir(k){
 function tkKayitliOzet(alan, kod){
   if(!alan) return '';
   if(!alan.ozet && kod === 'transport' && !alan.otoGizle && (alan.transferler || []).length) return trOzet(alan);
+  /* Eski surumun kisalttigi not ("1 TRANSFER: EKIP CIFT YON") tam haliyle yeniden uretilir */
+  if(kod === 'transport' && /(^|\s)\d+ TRANSFER: (EKIP|PAX) /.test(alan.ozet) && (alan.transferler || []).length) return tkOzetUret(alan, kod);
   return alan.ozet || '';
 }
 function tkHucreMetni(k, s){
@@ -28402,7 +28383,7 @@ function rosterGSUygula(liste, sessiz){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM='9.97.4';
+const APP_SURUM='9.97.5';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
