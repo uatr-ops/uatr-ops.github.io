@@ -1,7 +1,10 @@
 {
-  "surum": "9.97.6",
+  "surum": "9.98.0",
   "tarih": "28.12.2026",
   "degisiklikler": [
+    "OMCL HAND. REQ.: Lavatory, Pot. Water, GPU, İtfaiye (Arr / Dep) ve Apron Kart kutucukları; seçilenler hücrede HANDLING durumunun altına yazılıyor",
+    "Uçak tipi: G500, G600 ve G800 artık G700 (GA7C) sanılmıyor; Falcon 6X, Falcon 8X ve Legacy 500 kodları düzeltildi",
+    "HANDLING ORDERS: aynı uçakta elle yazılmış AC TYPE korunuyor; REQUESTED BY HO’daki yazımıyla yazılıyor (FW_YAZ 1001 gerekir)",
     "'Bu adres doğrudan kullanılamaz' hatası: tarama ve veri çekmede OM kendiliğinden yeniden deniyor; yazmada tekrar göndermiyor, önce kontrol etmeni söylüyor",
     "Günü geçmiş uçuşlarda TRANSFER hücresi kısaltılmıyor: araç, şoför ve pick up bilgisi tam yazıyor, rengi duruyor",
     "Denetimden sonra, FW'si zaten aynı olan uçuşlar 'değişti, FW'ye gitmedi' uyarısından düşüyor",

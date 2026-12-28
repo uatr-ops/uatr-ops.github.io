@@ -10917,7 +10917,7 @@ function omVeriYaz(ad, deger){
     case 'CFG': CFG=deger; break;  case 'KARTLAR': KARTLAR=deger; break;
     case 'CHK': CHK=deger; break;
     case 'RNOT': RNOT=deger; break;
-    case 'EVU': EVU=deger;
+    case 'EVU': EVU=evTipDuzelt(deger);
       try{ localStorage.setItem('v5_evu', JSON.stringify(EVU)); }catch(e){}
       break;
     case 'EVF': EVF=deger;
@@ -11584,6 +11584,71 @@ function tkUcluMetin(alanKod, itemAd, durum, ap){
   if(itemAd === 'REVIZE') return asil + ' REVIZE ' + d.ad;
   return asil + ' ' + d.ad;                          /* SLOT ATILACAK            */
 }
+/* ==================== HANDLING REQ HIZMETLERI ====================
+   alan.hizmet = { lav:{v,arr,dep}, su:…, gpu:…, itf:…, apron:{v,not} }
+   v = kutucuk isaretli. Her hizmet hucrede ayri satira yazilir:
+     HANDLING OK
+     Dep Lavatory                                                    */
+var HND_HIZMET = [
+  { kod:'lav', ad:'Lavatory',   yazi:'Lavatory' },
+  { kod:'su',  ad:'Pot. Water', yazi:'Pot. Water' },
+  { kod:'gpu', ad:'GPU',        yazi:'GPU' },
+  { kod:'itf', ad:'İtfaiye',    yazi:'Yakıt alımına itfaiye ayarla' }
+];
+function hndHizmetSatir(alan){
+  var h = (alan && alan.hizmet) || {}, l = [];
+  if(alan && alan._uatr && typeof CHK !== 'undefined' && CHK[alan._uatr] && CHK[alan._uatr].status === 'C') return l;
+  HND_HIZMET.forEach(function(x){
+    var d = h[x.kod]; if(!d || !d.v) return;
+    var yon = [d.arr ? 'Arr' : '', d.dep ? 'Dep' : ''].filter(Boolean).join(' + ');
+    l.push((yon ? yon + ' ' : '') + x.yazi);
+  });
+  if(h.apron && h.apron.v){ var n = String(h.apron.not || '').trim(); l.push('Apron Kart' + (n ? ': ' + n : '')); }
+  return l;
+}
+function hndAlan(){
+  if(!_tkAcik) return null;
+  var a = tkKayitAl(_tkAcik.uatr).alanlar.handling;
+  if(!a.hizmet) a.hizmet = {};
+  return a;
+}
+/* yon: '' = hizmetin kendi kutusu · arr / dep = bacak kutusu */
+function hndSec(kod, yon, acik){
+  var a = hndAlan(); if(!a) return;
+  var d = a.hizmet[kod] || (a.hizmet[kod] = {});
+  if(yon){ d[yon] = !!acik; if(acik) d.v = true; else if(!d.arr && !d.dep) d.v = false; }
+  else { d.v = !!acik; if(!acik){ d.arr = false; d.dep = false; } }
+  tkModalItemleriCiz();
+  tkModalOzetGuncelle();
+}
+function hndApronNot(deger){
+  var a = hndAlan(); if(!a) return;
+  var d = a.hizmet.apron || (a.hizmet.apron = {});
+  d.not = deger; d.v = d.v || !!String(deger).trim();
+  var k = document.getElementById('hnd-apron'); if(k) k.checked = !!d.v;
+  tkModalOzetGuncelle();
+}
+function hndHizmetHtml(alan){
+  var h = (alan && alan.hizmet) || {};
+  var kutu = function(ad, acik, is, id){
+    return '<label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-size:0.84rem;">' +
+      '<input type="checkbox"' + (id ? ' id="' + id + '"' : '') + (acik ? ' checked' : '') + ' onchange="' + is + '" style="accent-color:var(--accent);width:16px;height:16px;cursor:pointer;">' + ad + '</label>';
+  };
+  var g = '<div id="hnd-hizmet" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">' +
+          '<div style="font-size:0.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px;">Hizmetler</div>';
+  var sat = '<div style="display:grid;grid-template-columns:150px 70px 70px;align-items:center;gap:8px;padding:6px 0;">';
+  HND_HIZMET.forEach(function(x){
+    var d = h[x.kod] || {};
+    g += sat + kutu('<b>' + x.ad + '</b>', d.v, "hndSec('" + x.kod + "','',this.checked)") +
+         kutu('Arr', d.arr, "hndSec('" + x.kod + "','arr',this.checked)") + kutu('Dep', d.dep, "hndSec('" + x.kod + "','dep',this.checked)") + '</div>';
+  });
+  var ap = h.apron || {};
+  return g + '<div style="display:grid;grid-template-columns:150px 1fr;align-items:center;gap:8px;padding:6px 0;">' +
+    kutu('<b>Apron Kart</b>', ap.v, "hndSec('apron','',this.checked)", 'hnd-apron') +
+    '<input type="text" value="' + tkEsc(ap.not || '').replace(/"/g, '&quot;') + '" placeholder="Not…" oninput="hndApronNot(this.value)" ' +
+    'style="width:100%;box-sizing:border-box;padding:7px 10px;border-radius:6px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:0.82rem;font-family:inherit;"></div></div>';
+}
+
 /* Alanin uclu ozeti ve rengi — en kotu durum rengi kazanir */
 function tkUcluOzet(alanKod, alan, ap){
   var metin = [], enKotu = '';
@@ -12659,6 +12724,8 @@ function tkOzetUret(alan, kod){
   if(a0 && a0.ucluSecim){
     var u = tkUcluOzet(kod, alan, tkAlanAp(alan));
     var elleU = (alan.not||'').trim();
+    /* HANDLING REQ: secilen hizmetler durumun altina, her biri ayri satira */
+    if(kod === 'handling') u.yazi = [u.yazi].concat(hndHizmetSatir(alan)).filter(Boolean).join('\n');
     return tkNotBirlestir(elleU, u.yazi, tkNotYeri(alan));
   }
   /* Tek secimli alanlar: ozet, secili kalemin adidir */
@@ -18432,7 +18499,7 @@ async function omCiftDuzelt(no, kalan){
 
 var OMHO_ALAN_AD = { uatr:'UATR', musteri:'CLIENT', isteyen:'REQUESTED BY', anlasma:'AGREEMENT', tescil:'REG', tip:'AC TYPE',
                      servis:'SERVICE TYPE', meydan:'ICAO', varis:'ARR DATE', kalkis:'DEP DATE', ay:'M', not:'REMARKS' };
-var OMHO_OTO_ANAHTAR = 'v5_omho_oto', OMHO_YAZ_PARCA = 25, OMHO_ARKA_SURUM = 999;   /* beklenen FW_YAZ.gs */
+var OMHO_OTO_ANAHTAR = 'v5_omho_oto', OMHO_YAZ_PARCA = 25, OMHO_ARKA_SURUM = 1001;   /* beklenen FW_YAZ.gs */
 var OMHO_SON = null, OMHO_BEKLE = 8000;
 function omhoOtoMu(){ try{ return localStorage.getItem(OMHO_OTO_ANAHTAR) === '1'; }catch(e){ return false; } }
 function omhoOtoAyarla(ac){
@@ -19560,6 +19627,7 @@ function tkModalItemleriCiz(){
        'background:var(--surface2);color:var(--text);font-size:0.8rem;">'+
        '<button class="btn btn-outline" style="padding:6px 12px;" onclick="tkItemEkle()">➕ Ekle</button>'+
        '</div>';
+  if(_tkAcik.alanKod === 'handling') h += hndHizmetHtml(alan);
   /* SLOT alaninda GCR mesaj bolumu de gosterilir */
   if(_tkAcik.alanKod === 'slot') h += gcrPanelHtml(_tkAcik.uatr);
   document.getElementById('tk-modal-items').innerHTML = h;
@@ -20714,7 +20782,7 @@ function tkModalOzetGuncelle(){
   /* Onizleme hucrenin birebir aynisi olsun — rengiyle birlikte */
   var renk = tkElleRenk(alan) || tkHucreRenk(alan, _tkAcik.alanKod);
   var el = document.getElementById('tk-modal-ozet');
-  el.innerHTML = '<span style="display:inline-block;padding:4px 9px;border-radius:5px;' +
+  el.innerHTML = '<span style="display:inline-block;white-space:pre-line;padding:4px 9px;border-radius:5px;' +
                  'background:' + renk.bg + ';color:' + renk.fg + ';">' +
                  tkEsc(ozet || '(boş)') + '</span>';
   alan.ozet = ozet;
@@ -22583,7 +22651,7 @@ var EV_TIP_TABLOSU = [
   ['GALAXY','GALX'], ['G200','GALX'],
 
   /* Dassault Falcon */
-  ['FALCON 8X','F8X'], ['FALCON 7X','FA7X'], ['FALCON 6X','F6X'],
+  ['FALCON 8X','FA8X'], ['FALCON 7X','FA7X'], ['FALCON 6X','FA6X'],
   ['FALCON 2000','F2TH'], ['FALCON 900','F900'], ['FALCON 50','FA50'],
 
   /* Embraer */
@@ -22823,21 +22891,23 @@ var EV_TIP_KURAL = [
   { tok:['510'],              kod:'C510' },
   /* Embraer */
   { tok:['EMB135'],           kod:'E35L' }, { tok:['LEGACY600'],     kod:'E35L' },
-  { tok:['LEGACY650'],        kod:'E35L' }, { tok:['EMB550'],        kod:'E55L' },
-  { tok:['LEGACY500'],        kod:'E55L' }, { tok:['EMB505'],        kod:'E55P' },
+  { tok:['LEGACY650'],        kod:'E35L' }, { tok:['EMB550'],        kod:'E550' },
+  { tok:['LEGACY500'],        kod:'E550' }, { tok:['EMB505'],        kod:'E55P' },
   { tok:['EMB500'],           kod:'E50P' }, { tok:['PHENOM300'],     kod:'E55P' },
   { tok:['PHENOM100'],        kod:'E50P' },
   /* Gulfstream */
   { tok:['GVSP'],             kod:'GLF5' }, { tok:['G550'],          kod:'GLF5' },
-  { tok:['GVIII'],            kod:'GA7C' }, { tok:['G700'],          kod:'GA7C' },
-  { tok:['GVII'],             kod:'GA7C' }, { tok:['G650'],          kod:'GLF6' },
+  { tok:['G800'],             kod:'GA8C' }, { tok:['G700'],          kod:'GA7C' },
+  /* GVII = G500 ya da G600; hangisi oldugu yazmiyorsa tahmin edilmez */
+  { tok:['GVII','G600'],      kod:'GA6C' }, { tok:['GVII','G500'],   kod:'GA5C' },
+  { tok:['GVIII'],            kod:'GA7C' }, { tok:['GVII'],          kod:''     }, { tok:['G650'],          kod:'GLF6' },
   { tok:['GVI'],              kod:'GLF6' }, { tok:['G600'],          kod:'GA6C' },
   { tok:['G500'],             kod:'GA5C' }, { tok:['GV'],            kod:'GLF5' },
   { tok:['GIV'],              kod:'GLF4' },
   /* Dassault */
-  { tok:['FALCON8X'],         kod:'F8X'  }, { tok:['8X'],            kod:'F8X'  },
+  { tok:['FALCON8X'],         kod:'FA8X' }, { tok:['8X'],            kod:'FA8X' },
   { tok:['FALCON7X'],         kod:'FA7X' }, { tok:['7X'],            kod:'FA7X' },
-  { tok:['FALCON6X'],         kod:'F6X'  }, { tok:['6X'],            kod:'F6X'  },
+  { tok:['FALCON6X'],         kod:'FA6X' }, { tok:['6X'],            kod:'FA6X' },
   { tok:['2000EX'],           kod:'F2TH' }, { tok:['900EX'],         kod:'F900' },
   /* Digerleri */
   { tok:['HA420'],            kod:'HDJT' }, { tok:['ECLIPSE','500'], kod:'EA50' },
@@ -22849,6 +22919,19 @@ var EV_TIP_KURAL = [
   { tok:['800XP'],            kod:'H25B' }, { tok:['850XP'],         kod:'H25B' }
 ];
 
+/* Eski kurallarin yanlis kaydettigi tipler: yalniz bilinen yanlislar duzelir */
+var EV_TIP_YANLIS = { F8X:'FA8X', F6X:'FA6X', E55L:'E550' };
+function evTipDuzelt(liste){
+  Object.keys(liste || {}).forEach(function(r){
+    var u = liste[r]; if(!u || !u.icao) return;
+    if(EV_TIP_YANLIS[u.icao]) u.icao = EV_TIP_YANLIS[u.icao];
+    else if(u.icao === 'GA7C'){
+      var t = [u.uretici, u.tipAd, u.model, u.tamTip].filter(Boolean).join(' ');
+      if(/G[\s-]*V[\s-]*II(?!I)|G[\s-]*[568]00/i.test(t)) u.icao = evIcaoKod('', '', t);
+    }
+  });
+  return liste;
+}
 function evIcaoKod(uretici, tip, model){
   var tam = [uretici, tip, model].filter(Boolean).join(' ');
   var sik = evNrm(tam).replace(/[^A-Z0-9]/g,'');
@@ -23252,7 +23335,7 @@ async function evXlsxOku(arrayBuffer){
                         kullanilabiliyor — ornegin PVT — bu yuzden
                         anahtar koda DEGIL, kod+ad ikilisine baglandi) */
 var EVU = {}, EVF = {};
-try{ var _h1 = localStorage.getItem('v5_evu'); if(_h1) EVU = JSON.parse(_h1) || {}; }catch(e){ EVU = {}; }
+try{ var _h1 = localStorage.getItem('v5_evu'); if(_h1) EVU = evTipDuzelt(JSON.parse(_h1) || {}); }catch(e){ EVU = {}; }
 try{ var _h2 = localStorage.getItem('v5_evf'); if(_h2) EVF = JSON.parse(_h2) || {}; }catch(e){ EVF = {}; }
 
 function evKaydet(){
@@ -26498,7 +26581,7 @@ function tkRender(sadeceGovde){
         return '<td onclick="' + tiklama + '"' +
                tkIpOznitelik(tkHucreIpucuHtml(u, s.kod, s.ad, hucreIpucu)) + ' ' +
                'style="cursor:pointer;font-size:0.82rem;max-width:230px;background:' + renk.bg +
-               ';color:' + renk.fg + ';white-space:normal;line-height:1.45;">' +
+               ';color:' + renk.fg + ';white-space:' + (s.kod === 'handling' ? 'pre-line' : 'normal') + ';line-height:1.45;">' +
                (ozet ? tkEsc(ozet) : '<span style="opacity:.35">+</span>') + '</td>';
       }
       if(s.kod === 'arr' || s.kod === 'dep') return tkTarihHucresi(tkHucreMetni(k, s));
@@ -28396,7 +28479,7 @@ function rosterGSUygula(liste, sessiz){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM='9.97.6';
+const APP_SURUM='9.98.0';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
