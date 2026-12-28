@@ -9553,9 +9553,14 @@ async function uatrApi(islem, veri, ayar){
   try{ const d=await uatrApiGonder(islem, veri, ayar); hata=false; return d; }
   finally{ omIslemSon(ad, hata); }
 }
+/* Yalniz OKUYAN islemler: tekrar gonderilmesi hicbir seyi degistirmez */
+var OM_OKUMA_ISLEM = /^(fwtablo|roster|omfw(Tablo|Karsilastir|Durum|UatrKontrol|Oku|SiraDenetim|SiraPlan|AcOku|HoTara|YedekAsil|\w*Onizle))$/;
 async function uatrApiGonder(islem, veri, ayar){
   /* Uzun suren yazmada ayar.sure buyutulur ve istek TEKRARLANMAZ */
   const sure=(ayar&&ayar.sure)||30000, enCok=(ayar&&ayar.deneme)||3;
+  /* Google bazen istegi doPost yerine doGet'e dusuruyor; yanit "Bu adres
+     dogrudan kullanilamaz" oluyor. Okumada kisa beklenip yeniden denenir. */
+  let sapma=0;
   const url=await uatrApiAdresi();
   let sonHata=null;
   for(let deneme=1;deneme<=enCok;deneme++){
@@ -9575,6 +9580,14 @@ async function uatrApiGonder(islem, veri, ayar){
       const d=await r.json();
       if(d&&d.yetki===false){
         const h=new Error('Yetkisiz: oturum geçersiz ya da bu hesabın erişimi yok. Çıkış yapıp yeniden girin.');
+        h.kalici=true; throw h;
+      }
+      if(d&&d.ok===false&&/do[gğ]rudan kullan[iı]lamaz/i.test(d.error||'')){
+        const oku=OM_OKUMA_ISLEM.test(islem);
+        if(oku&&sapma<3){ sapma++; deneme--; console.warn('[UATR] '+islem+': istek arka uca ulaşmadı, yeniden deneniyor ('+sapma+')');
+          await new Promise(t=>setTimeout(t,sapma*1500)); continue; }
+        const h=new Error(oku?'Google isteği arka uca iletmedi (4 kez denendi). Bir iki dakika sonra yeniden dene.'
+          :'Google’dan yazma sonucu alınamadı; yazılmış da olabilir. Tekrar yazdırmadan önce tarayıp kontrol et.');
         h.kalici=true; throw h;
       }
       if(!d||d.ok!==true){ const h=new Error((d&&d.error)||'Sunucudan beklenmeyen yanıt geldi.'); h.kalici=true; throw h; }
@@ -28383,7 +28396,7 @@ function rosterGSUygula(liste, sessiz){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM='9.97.5';
+const APP_SURUM='9.97.6';
 const SURUM_TARIH = '06.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
