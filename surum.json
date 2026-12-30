@@ -1,7 +1,14 @@
 {
-  "surum": "9.98.0",
-  "tarih": "28.12.2026",
+  "surum": "9.99.1",
+  "tarih": "29.12.2026",
   "degisiklikler": [
+    "OM DOĞRU deyince asıl FLIGHT WATCH 2026'ya da yazılıyor; önce eski ve yeni değer gösterilip soruluyor (FW_YAZ 1002 gerekir)",
+    "ARR ve DEP uçuş numarası (callsign) ayrı ayrı kaydediliyor; 1. bacaktaki artık 2. bacağı ezmiyor",
+    "Aynı anda çalışan iki kişi artık birbirinin kaydını silmiyor: bulut kaydı birleştirilerek yazılıyor",
+    "ESC: kaydedilmemiş not varsa sorar, arka arkaya basılsa da yazılanı silmez",
+    "CHECKLIST'te P yapınca 'Insyght'tan uçuşu kapattın mı?' sorusu (Enter = EVET, Esc = HAYIR)",
+    "İşlem Kaydı: checklist notları, durumlar, transferler, permi ve üst uçuşlar da kaydediliyor; Uçuş Düzenle penceresinde '📜 İşlem geçmişi' düğmesi",
+    "CoLet-ApiX açılınca OM oturumu kapanmasın diye OM oturumu ayrıldı (herkes bir kez yeniden giriş yapar)",
     "OMCL HAND. REQ.: Lavatory, Pot. Water, GPU, İtfaiye (Arr / Dep) ve Apron Kart kutucukları; seçilenler hücrede HANDLING durumunun altına yazılıyor",
     "Uçak tipi: G500, G600 ve G800 artık G700 (GA7C) sanılmıyor; Falcon 6X, Falcon 8X ve Legacy 500 kodları düzeltildi",
     "HANDLING ORDERS: aynı uçakta elle yazılmış AC TYPE korunuyor; REQUESTED BY HO’daki yazımıyla yazılıyor (FW_YAZ 1001 gerekir)",
