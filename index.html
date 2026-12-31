@@ -1618,6 +1618,8 @@ tr.tk-vurgu > td:first-child{ animation:tkSatirYanipIlk .55s ease-in-out 3;
         <button class="btn btn-outline" onclick="evUcusKarsilastirAc()"
                 title="Uçuş kayıtlarındaki operatör ve yolcu bilgisini uçak listesiyle karşılaştırır">🛫 Uçuşlarla karşılaştır</button>
         <button class="btn btn-outline" onclick="evYeniKayit()">➕ Elle ekle</button>
+        <button class="btn btn-outline" id="ev-arsiv-dugme" onclick="evArsivGoster()"
+                title="Eski operatör kayıtları: permi kararında kullanılmaz, silinmez">📦 Arşivdekileri göster</button>
         <button class="btn btn-outline" id="ev-filtre-dugme" onclick="evFiltreAcKapa()">⚙️ Filtre</button>
         <button class="btn btn-outline" id="ev-liste-dugme" onclick="evListeAcKapa()">▼ Listeyi gizle</button>
       </div>
@@ -1625,6 +1627,7 @@ tr.tk-vurgu > td:first-child{ animation:tkSatirYanipIlk .55s ease-in-out 3;
     <div id="ev-filtre" style="display:none;margin-bottom:12px;padding:12px 14px;
          border:1px solid var(--border);border-radius:9px;background:var(--surface2);"></div>
     <div id="ev-liste">
+      <div id="ev-arsiv-not" style="margin-bottom:8px;"></div>
       <div id="ev-uyari" style="margin-bottom:10px;"></div>
       <div id="ev-ozet" style="margin-bottom:10px;"></div>
       <div style="overflow-x:auto;">
@@ -11850,7 +11853,7 @@ function gcrPad3(n){
 /* Ucak alani: koltuk sayisi 3 hane + ICAO tip — "015GLEX" */
 function gcrAcAlan(reg){
   var r = String(reg || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  var u = (typeof EVU !== 'undefined') ? EVU[r] : null;
+  var u = EVU[r] || evArsivUcak(r);        /* tip ve koltuk arsivdeki kayittan da okunur */
   if(!u) return { deger:'', hata: r + ' uçak listesinde yok.' };
   var tip = String(u.icao || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   var koltuk = parseInt(u.koltuk, 10);
@@ -13142,9 +13145,9 @@ function pmKararUret(uatr){
 
   /* EVU/EVF'ye DOGRUDAN erisilmez: anahtarlari "KOD~AD" bicimindedir.
      Programin kendi arama yardimcilari kullanilir. */
-  var ucak  = (typeof evUcakBul === 'function') ? evUcakBul(k.reg || '') : null;
-  var firma = (ucak && typeof evFirmaBul === 'function')
-              ? evFirmaBul(ucak.firmaKod, ucak.firmaAd) : null;
+  var ucak  = pmUcakBul(uatr);
+  var firma = ucak
+              ? pmFirmaBul(uatr, ucak) : null;
 
   /* Bir asama, elle onaylandiysa VEYA evrak tarihleri gecerliyse tamamdir.
      Elle onay her zaman tarihin onune gecer: SHGM onayi verdiyse surec
@@ -13400,12 +13403,12 @@ function tkEvrakBitis(uatr, t){
   }
   if(!t.kaynak) return '';
   var k = tkKayitAl(uatr);
-  var u = (typeof evUcakBul === 'function') ? evUcakBul(k.reg || '') : null;
+  var u = pmUcakBul(uatr);
   var parca = t.kaynak.split('.');
   var kayit = null;
   if(parca[0] === 'ucak')  kayit = u;
-  if(parca[0] === 'firma') kayit = (u && typeof evFirmaBul === 'function')
-                                   ? evFirmaBul(u.firmaKod, u.firmaAd) : null;
+  if(parca[0] === 'firma') kayit = u
+                                   ? pmFirmaBul(uatr, u) : null;
   if(!kayit) return '';
   var d = String(kayit[parca[1]] || '');
   return /^\d{4}-\d{2}-\d{2}/.test(d) ? d.slice(0,10) : '';
@@ -13484,7 +13487,7 @@ function pmFirmaUyumsuzlugu(uatr){
   if(!k) return null;
   var ucusFirma = String(k.operator || '').trim();
   if(!ucusFirma) return null;
-  var ucak = evUcakBul(k.reg || '');
+  var ucak = pmUcakBul(uatr);
   if(!ucak) return null;
   var kayitli = String(ucak.firmaAd || '').trim();
   if(!kayitli) return null;
@@ -13496,16 +13499,18 @@ function pmFirmaUyumsuzlugu(uatr){
   /* Biri digerinin icinde geciyorsa ayni firma sayilir
      ("AVCAIR LTD PTY" ~ "AVCAIR")                                    */
   if(a1.indexOf(a2) >= 0 || a2.indexOf(a1) >= 0) return null;
-  return { ucus:ucusFirma, kayitli:kayitli };
+  return { ucus:ucusFirma, kayitli:kayitli, arsivde:!!evArsivUcak(k.reg, ucusFirma) };
 }
 
 function pmAsamaTamamMi(uatr, kod){
   var pm = pmAl(uatr);
+  /* Arsivdeki ucagin / firmanin onayi elle isaretlenmis olsa da sayilmaz;
+     isaret silinmez, kayit aktife alininca yine gecerli olur.           */
+  if(/^(firma|hmms|kuyruk|thirdp)$/.test(kod) && pmArsivEngeli(uatr)) return false;
   if(pmAsamaOk(pm, kod)) return true;
-  var k = tkKayitAl(uatr);
-  var ucak  = (typeof evUcakBul === 'function') ? evUcakBul(k.reg || '') : null;
-  var firma = (ucak && typeof evFirmaBul === 'function')
-              ? evFirmaBul(ucak.firmaKod, ucak.firmaAd) : null;
+  var ucak  = pmUcakBul(uatr);
+  var firma = ucak
+              ? pmFirmaBul(uatr, ucak) : null;
   var airtaxi = (pm.opTipi === 'airtaxi');
   if(kod === 'firma'){
     /* Ucagin operatoru degismisse eski firmanin onayi sayilmaz */
@@ -13680,19 +13685,22 @@ function pmPermiKarar(uatr){
     return 'UST UCUS — OVERFLIGHT PERMI BEKLENIYOR';
   }
 
-  var ucak  = (typeof evUcakBul === 'function') ? evUcakBul(k.reg || '') : null;
-  var firma = (ucak && typeof evFirmaBul === 'function')
-              ? evFirmaBul(ucak.firmaKod, ucak.firmaAd) : null;
+  var ucak  = pmUcakBul(uatr);
+  var firma = ucak
+              ? pmFirmaBul(uatr, ucak) : null;
 
   /* ---- 0) OPERATOR DEGISMIS MI ----
      Uyusmuyorsa eski firmanin onayina GUVENILMEZ; zincir burada durur. */
   var uyms = pmFirmaUyumsuzlugu(uatr);
   if(uyms){
     pmPermiKarar.seviye = 'kirmizi';
+    if(uyms.arsivde) return 'UCUSTA ESKI OPERATOR YAZIYOR: ' + uyms.ucus.toUpperCase() + ' (ARSIVDE), GUNCEL OPERATOR ' + uyms.kayitli.toUpperCase() + ' — UCUSUN OPERATORUNU DUZELT';
     return 'OPERATOR DEGISMIS: UCAK KAYDINDA ' + uyms.kayitli.toUpperCase() +
            ', UCUSTA ' + uyms.ucus.toUpperCase() +
            ' — YENI FIRMA KAYDI YAPILMADAN ESKI ONAY SAYILMAZ';
   }
+  var arsE = pmArsivEngeli(uatr);
+  if(arsE) return arsE + ' — AKTIFE AL YA DA YENI OPERATORE GECIR';
 
   /* ---- 0.5) KALKIS BELLI DEGIL ----
      Ucus gunu girilmeden evrak zinciri uyari vermez: hangi tarihe
@@ -14518,14 +14526,15 @@ function omfwKayitKur(uatr){
 
   /* AC sayfasi icin ucak bilgisi — tescil AC'de yoksa oraya eklenir */
   var ev = (typeof EVU !== 'undefined' && EVU) ? EVU[ortak.tescil] : null;
+  var evF = ev || evArsivUcak(ortak.tescil);       /* arsivdeyse yalniz fiziksel bilgisi alinir */
   var ucakBilgi = {
     reg: ortak.tescil,
     operator: (ev && (ev.firmaAd || '')) || String(ilk.operator || '').trim(),
     typ: 'EX',                              /* ambulans ucuslarda AB */
-    tip: (ev && (ev.icao || ev.tamTip || '')) || '',
-    mtow: ev ? ev.mtow : '',
-    koltuk: ev ? ev.koltuk : '',
-    msn: ev ? (ev.seri || '') : ''
+    tip: (evF && (evF.icao || evF.tamTip || '')) || '',
+    mtow: evF ? evF.mtow : '',
+    koltuk: evF ? evF.koltuk : '',
+    msn: evF ? (evF.seri || '') : ''
   };
   /* Ambulans / medevac ucus ise TYP = AB */
   var ambu = [ilk.not, ilk.ucusNo].join(' ').toUpperCase();
@@ -21566,7 +21575,7 @@ function pmTescil(uatr){
 function pmKoltukSayisi(uatr){
   if(!uatr || typeof evUcakBul !== 'function') return null;
   var k = tkKayitAl(uatr);
-  var u = evUcakBul(k.reg || '');
+  var u = pmUcakBul(uatr) || evArsivUcak(k.reg);          /* koltuk ucagindir, operatore bagli degil */
   if(!u) return null;
   var n = parseInt(String(u.koltuk || '').replace(/[^0-9]/g,''), 10);
   return isNaN(n) ? null : n;
@@ -21590,10 +21599,10 @@ function pmUcusGunuBelliMi(uatr){
 function pmFirmaEksikleri(uatr){
   var pm = pmAl(uatr);
   var k  = tkKayitAl(uatr);
-  var u  = (typeof evUcakBul === 'function') ? evUcakBul(k.reg || '') : null;
-  if(!u) return ['TESCIL KAYITLARDA YOK'];
-  var f  = (typeof evFirmaBul === 'function') ? evFirmaBul(u.firmaKod, u.firmaAd) : null;
-  if(!f) return ['FIRMA KAYDI YOK'];
+  var u  = pmUcakBul(uatr);
+  if(!u) return [evArsivUcak(k.reg) ? 'TESCIL ARSIVDE' : 'TESCIL KAYITLARDA YOK'];
+  var f  = pmFirmaBul(uatr, u);
+  if(!f) return [evArsivFirma(u.firmaKod, u.firmaAd) ? 'FIRMA ARSIVDE' : 'FIRMA KAYDI YOK'];
   var airtaxi = (pm.opTipi === 'airtaxi');
   /* KALKIS TARIHI BELLI DEGILSE evrak bitis uyarisi verilmez.
      Hangi tarihe yetmesi gerektigi bilinmeden "yetmiyor" demek
@@ -21650,8 +21659,8 @@ function pmIpBlok(baslik, govde, sinif){
 
 function pmPermiIpucu(uatr){
   var pm = pmAl(uatr), k = tkKayitAl(uatr);
-  var u  = (typeof evUcakBul === 'function') ? evUcakBul(k.reg || '') : null;
-  var f  = (u && typeof evFirmaBul === 'function') ? evFirmaBul(u.firmaKod, u.firmaAd) : null;
+  var u  = pmUcakBul(uatr);
+  var f  = u ? pmFirmaBul(uatr, u) : null;
   var gun = k._depISO || k._arrISO || '';
 
   /* --- 1) Ucusun kimligi --- */
@@ -21718,8 +21727,8 @@ function pmHmmsGerekli(uatr, pm){
   if(!pm) return false;
   if(pm.opTipi === 'airtaxi') return true;
   var k = (typeof tkKayitAl === 'function') ? tkKayitAl(uatr) : null;
-  var u = (k && typeof evUcakBul === 'function') ? evUcakBul(k.reg || '') : null;
-  var f = (u && typeof evFirmaBul === 'function') ? evFirmaBul(u.firmaKod, u.firmaAd) : null;
+  var u = k ? pmUcakBul(uatr) : null;
+  var f = u ? pmFirmaBul(uatr, u) : null;
   return !!(f && f.sigorta);
 }
 
@@ -21960,12 +21969,12 @@ var PERMI_TARIH = [
 function pmKaynakTarih(uatr, kaynak){
   if(!kaynak) return '';
   var k = tkKayitAl(uatr);
-  var u = (typeof evUcakBul === 'function') ? evUcakBul(k.reg || '') : null;
+  var u = pmUcakBul(uatr);
   var parca = kaynak.split('.');
   var kayit = null;
   if(parca[0] === 'ucak')  kayit = u;
-  if(parca[0] === 'firma') kayit = (u && typeof evFirmaBul === 'function')
-                                   ? evFirmaBul(u.firmaKod, u.firmaAd) : null;
+  if(parca[0] === 'firma') kayit = u
+                                   ? pmFirmaBul(uatr, u) : null;
   if(!kayit) return '';
   var iso = kayit[parca[1]] || '';
   var m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -21980,12 +21989,12 @@ function pmKaynagaYaz(uatr, kaynak, gg){
   var iso = (typeof tkTarihGir === 'function') ? tkTarihGir(gg) : '';
   if(gg && !iso) return false;
   var k = tkKayitAl(uatr);
-  var u = (typeof evUcakBul === 'function') ? evUcakBul(k.reg || '') : null;
+  var u = pmUcakBul(uatr);
   var parca = kaynak.split('.');
   var kayit = null;
   if(parca[0] === 'ucak')  kayit = u;
-  if(parca[0] === 'firma') kayit = (u && typeof evFirmaBul === 'function')
-                                   ? evFirmaBul(u.firmaKod, u.firmaAd) : null;
+  if(parca[0] === 'firma') kayit = u
+                                   ? pmFirmaBul(uatr, u) : null;
   if(!kayit) return false;
   kayit[parca[1]] = iso;
   return true;
@@ -22028,7 +22037,7 @@ function pmAl(uatr){
   }
   /* Operator tipi firma KOD'undan: PVT -> Private, digeri -> Air Taxi */
   if(!k.permi._opSecildi && k.reg && typeof evUcakBul === 'function'){
-    var _ua = evUcakBul(k.reg);
+    var _ua = pmUcakBul(uatr);
     if(_ua && _ua.firmaKod){
       k.permi.opTipi = (String(_ua.firmaKod).toUpperCase().trim() === 'PVT')
                        ? 'private' : 'airtaxi';
@@ -23948,7 +23957,18 @@ function evCakismalariCoz(ucaklar){
 function evOnizlemeGoster(){
   var kutu = document.getElementById('ev-onizleme');
   if(!kutu || !_evBekleyen) return;
+  /* Arsivdeki kayit Excel'de hala duruyorsa aktif listeye geri gelmez */
+  var arsN = [], ayn = function(x, y){ return !!x && evAyniFirma(x, y); };
+  _evBekleyen.ucaklar = _evBekleyen.ucaklar.filter(function(u){
+    var akt = EVU[u.reg]; if(!u.firmaAd || (akt && ayn(akt.firmaAd, u.firmaAd)) || !evArsivUcak(u.reg, u.firmaAd)) return true;
+    arsN.push((tescilYaz(u.reg) || u.reg) + ' · ' + u.firmaAd); return false; });
+  _evBekleyen.firmalar = _evBekleyen.firmalar.filter(function(f){
+    if(!f.ad || EVF[evFirmaAnahtar(f.kod, f.ad)] || !evArsivFirma(f.kod, f.ad)) return true;
+    arsN.push(f.ad); return false; });
+  if(arsN.length) _evBekleyen.arsivli = (_evBekleyen.arsivli || []).concat(arsN);
+  arsN = _evBekleyen.arsivli || [];
   var coz = evCakismalariCoz(_evBekleyen.ucaklar);
+  var gecen = coz.ucaklar.filter(function(u){ var v = EVU[u.reg]; return v && v.firmaAd && u.firmaAd && !ayn(v.firmaAd, u.firmaAd); });
   _evBekleyen.cozulmus = coz.ucaklar;
   _evBekleyen.cakisma  = coz.uyari;
 
@@ -23979,6 +23999,9 @@ function evOnizlemeGoster(){
       m:'↯ ' + ((el.ucak||0)+(el.firma||0)) + ' mükerrer satır elendi (en güncel tarih seçildi)' });
   if(on.surec) rozet.push({ renk:'#334155', yazi:'#e2e8f0',
       m:'⚙ ' + on.surec + ' kayıt SHGM sürecinde — alındı, işaretlendi' });
+  if(arsN.length) rozet.push({ renk:'#334155', yazi:'#e2e8f0', m:'📦 ' + arsN.length + ' kayıt arşivde olduğu için alınmadı: ' + arsN.slice(0, 5).join(', ') + (arsN.length > 5 ? ' …' : '') });
+  if(gecen.length) rozet.push({ renk:'#b45309', yazi:'#fffbeb', m:'🔁 ' + gecen.length + ' uçağın operatörü değişmiş, eski kaydı arşive gidecek: ' +
+      gecen.slice(0, 6).map(function(u){ return (tescilYaz(u.reg) || u.reg) + ' ' + EVU[u.reg].firmaAd + ' → ' + u.firmaAd; }).join(' · ') + (gecen.length > 6 ? ' …' : '') });
   if(rozet.length){
     h += '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px;">';
     rozet.forEach(function(x){
@@ -24155,6 +24178,8 @@ function evOnayla(){
   (_evBekleyen.cozulmus || []).forEach(function(u){
     var v = EVU[u.reg];
     if(v){ guncelU++; } else { yeniU++; }
+    /* Operatoru degismis: eski kayit arsive, eski onay tarihleri yeni firmaya TASINMAZ */
+    if(v && v.firmaAd && u.firmaAd && !evAyniFirma(v.firmaAd, u.firmaAd)){ evArsiveKoy('u', v, 'Excel’de yeni operatör: ' + u.firmaAd); v = null; }
     var korusun = !elleEz && !!(v && v.elle);
     if(korusun) korunan++;
     EVU[u.reg] = {
@@ -24245,7 +24270,7 @@ function evListeDurumunuYukle(){
 var _evSira  = { alan:'reg', yon:1 };
 
 function evSekme(ad){
-  _evSekme = ad;
+  _evSekme = ad; _evAcilan = null;
   ['ucak','firma'].forEach(function(x){
     var b = document.getElementById('evtab-' + x);
     if(b) b.classList.toggle('active', x === ad);
@@ -24560,6 +24585,7 @@ function evFiltreGecer(k){
 }
 
 function evKayitlar(){
+  if(_evArsivGor) return evArsivKayitlar();
   if(_evSekme === 'firma'){
     return Object.keys(EVF).map(function(a){
       var f = EVF[a]; f._anahtar = a;
@@ -24610,7 +24636,7 @@ function evFwKarsilastir(){
       var ad = String(b.operator || '').trim();
       if(!ad) return;
       if(omAd && typeof firmaAyniMi === 'function' && firmaAyniMi(ad, omAd)) return;
-      if(!omAd) return;                      /* OM tarafi bos — ayri baslik */
+      if(!omAd || evArsivUcak(reg, ad)) return;   /* OM bos: ayri baslik · eski operator arsivde: fark degil */
       gorulen[ad] = (gorulen[ad] || 0) + 1;
     });
     Object.keys(gorulen).forEach(function(ad){
@@ -25426,10 +25452,10 @@ function evOzetCiz(liste, ara){
     });
     if(firmalar.length && firmalar.length <= 3){
       firmalar.forEach(function(k){
-        var f = evFirmaBul(k.firmaKod, k.firmaAd);
+        var f = evFirmaBul(k.firmaKod, k.firmaAd) || (_evArsivGor && evArsivFirma(k.firmaKod, k.firmaAd));
         kartlar.push(f ? evFirmaKarti(f) : evOzetKart('Firma · ' + tkEsc(k.firmaKod || ''), [
           evOzetSatir('Firma', '<b>' + tkEsc(k.firmaAd || '—') + '</b>'),
-          evOzetSatir('Kayıt', '<span style="color:var(--danger);">Firmalar listesinde kaydı yok</span>') ], 'var(--danger)'));
+          evOzetSatir('Kayıt', '<span style="color:var(--danger);">' + (evArsivFirma(k.firmaKod, k.firmaAd) ? 'Firma arşivde' : 'Firmalar listesinde kaydı yok') + '</span>') ], 'var(--danger)'));
       });
     } else if(firmalar.length > 3){
       kutu.innerHTML = '<div style="font-size:0.75rem;color:var(--muted);">' +
@@ -25465,6 +25491,8 @@ function evRender(){
         {a:'mtow',ad:'MTOW'}, {a:'koltuk',ad:'KOLTUK'},
         {a:'aw',ad:'UÇUŞA ELVERİŞLİLİK',t:1},
         {a:'sigorta3',ad:'3. ŞAHIS SİGORTA',t:1}, {a:'not',ad:'NOT'} ];
+  if(_evArsivGor) sutunlar[sutunlar.length - 1] = {a:'arsivYazi',ad:'ARŞİVE ALINMA'};
+  evArsivDugmeTazele(ara);
 
   thead.innerHTML = '<tr>' + sutunlar.map(function(s){
       var ok = (_evSira.alan === s.a) ? (_evSira.yon > 0 ? ' ▲' : ' ▼') : '';
@@ -25531,10 +25559,10 @@ function evRender(){
       if(s.a === acAlan){
         return '<td style="font-size:0.76rem;cursor:pointer;user-select:none;" ' +
           'onclick="evSatirAc(' + evJsMetin(k._anahtar) + ')" ' +
-          'ondblclick="event.stopPropagation();evDuzenle(' + evJsMetin(k._anahtar) + ')" ' +
+          (_evArsivGor ? '' : 'ondblclick="event.stopPropagation();evDuzenle(' + evJsMetin(k._anahtar) + ')" ') +
           'title="Tek tık: ' +
             (_evSekme === 'firma' ? 'uçaklarını göster' : 'uçuşlarını göster') +
-            ' · Çift tık: düzenle">' +
+            (_evArsivGor ? '' : ' · Çift tık: düzenle') + '">' +
           '<span style="color:var(--accent);font-size:0.7rem;">' +
           (acik ? '\u25be' : '\u25b8') + '</span> ' +
           evEsc(v === 0 ? '0' : (v || '')) + '</td>';
@@ -25542,8 +25570,7 @@ function evRender(){
       return '<td style="font-size:0.76rem;">' + evEsc(v === 0 ? '0' : (v || '')) + '</td>';
     }).join('');
     var sat = '<tr>' + hucre +
-      '<td style="white-space:nowrap;"><button class="btn btn-outline" style="padding:3px 8px;font-size:0.7rem;" ' +
-      'onclick="evDuzenle(' + evJsMetin(k._anahtar) + ')">✏️</button></td></tr>';
+      '<td style="white-space:nowrap;">' + evSatirTuslari(k) + '</td></tr>';
     if(acik) sat += '<tr><td colspan="' + (sutunlar.length + 1) +
       '" style="padding:0 10px 10px;background:var(--surface2);">' +
       evAcilanIcerik(k) + '</td></tr>';
@@ -25571,7 +25598,7 @@ function evAcilanIcerik(k){
   var td  = 'padding:3px 8px;border-bottom:1px solid var(--border);white-space:nowrap;';
 
   if(_evSekme === 'firma'){
-    var ucaklar = (evFirmaUcaklari()[evFirmaAnahtar(k.kod, k.ad)] || [])
+    var ucaklar = (_evArsivGor ? evArsivListe('u').filter(function(u){ return evAyniFirma(u.firmaAd, k.ad); }) : evFirmaUcaklari()[evFirmaAnahtar(k.kod, k.ad)] || [])
       .sort(function(a, b){ return String(a.reg).localeCompare(String(b.reg), 'tr'); });
     if(!ucaklar.length)
       return '<div style="' + bas + '">Bu firmaya bağlı uçak yok.</div>';
@@ -25636,6 +25663,262 @@ function evUyariOzeti(liste){
   if(sari)   p.push('<span style="color:#ffe08a;font-weight:700;">' + sari + ' yaklaşıyor (' + evEsik1() + ' gün)</span>');
   kutu.innerHTML = '<div style="background:var(--surface2);border:1px solid var(--border);' +
     'border-radius:7px;padding:8px 12px;font-size:0.8rem;">⏰ ' + p.join('  ·  ') + '</div>';
+}
+
+/* ==================== ARSIV: ESKI OPERATOR KAYITLARI ====================
+   Ucak baska operatore gecince eski kaydi (firma, ucusa elverislilik, sigorta)
+   arsive gider; permi ve CL kararinda artik kullanilmaz, silinmez. Arsivlendigi
+   gunden ONCEKI ucuslar kendi operatorunun kaydiyla gorunmeye devam eder.
+   CFG.evArsiv = { u:{ 'REG~FIRMA':kayit }, f:{ 'KOD~AD':kayit } } — herkeste
+   ortak, JSON yedegine de girer. kayit._arsiv = { t:gun, kim, neden }.     */
+function evArsiv(){
+  var a = CFG.evArsiv; if(!a || typeof a !== 'object') a = CFG.evArsiv = {};
+  if(!a.u) a.u = {}; if(!a.f) a.f = {};
+  return a;
+}
+function evArsivListe(tur){ var a = (CFG.evArsiv || {})[tur] || {}; return Object.keys(a).map(function(k){ return a[k]; }); }
+function evAyniFirma(a, b){ return !!evNrm(a) && (evNrm(a) === evNrm(b) || firmaAyniMi(a, b)); }
+function evRegSade(r){ return evNrm(r).replace(/[^A-Z0-9]/g, ''); }
+/* Tescilin arsivdeki kaydi: firma verilirse yalniz onunki, yoksa en son arsivlenen */
+function evArsivUcak(reg, firma){
+  var r = evRegSade(reg), en = null; if(!r) return null;
+  evArsivListe('u').forEach(function(x){
+    if(evRegSade(x.reg) !== r || (firma && !evAyniFirma(x.firmaAd, firma))) return;
+    if(!en || String(x._arsiv.t) >= String(en._arsiv.t)) en = x;
+  });
+  return en;
+}
+function evArsivFirma(kod, ad){
+  return evArsivListe('f').find(function(f){ return ad ? evAyniFirma(f.ad, ad) : (!evOzelKodMu(kod) && evNrm(kod) && evNrm(f.kod) === evNrm(kod)); }) || null;
+}
+/* Ucusun kayitlari: gunu arsiv gununden once olan ucus eski operatorun
+   kaydina bakar, otekiler yalniz aktif kayda.                          */
+function pmArsivGun(uatr){ var k = tkKayitAl(uatr); return tkGunKismi(k._depISO) || tkGunKismi(k._arrISO); }
+function pmUcakBul(uatr){
+  var k = tkKayitAl(uatr), akt = evUcakBul(k.reg || ''), op = String(k.operator || '').trim();
+  if(!CFG.evArsiv || (akt && (!op || evAyniFirma(akt.firmaAd, op)))) return akt;
+  var eski = evArsivUcak(k.reg, op), gun = pmArsivGun(uatr);
+  return (eski && gun && gun < eski._arsiv.t) ? eski : akt;
+}
+function pmFirmaBul(uatr, u){
+  var f = evFirmaBul(u.firmaKod, u.firmaAd); if(f || !CFG.evArsiv) return f;
+  var a = evArsivFirma(u.firmaKod, u.firmaAd), gun = pmArsivGun(uatr);
+  return (a && gun && gun < a._arsiv.t) ? a : null;
+}
+/* Ucusun dayandigi kayit arsivde mi? Arsiv gununden onceki ucusa karismaz. */
+function pmArsivEngeli(uatr){
+  if(!CFG.evArsiv) return '';
+  var k = tkKayitAl(uatr), u = pmUcakBul(uatr), gun = pmArsivGun(uatr), a;
+  if(!u){ a = evArsivUcak(k.reg); return (a && !(gun && gun < a._arsiv.t)) ? 'TESCIL ARSIVDE (' + String(a.firmaAd || '—').toUpperCase() + ')' : ''; }
+  var uy = pmFirmaUyumsuzlugu(uatr);
+  if(uy && uy.arsivde) return 'ESKI OPERATOR ARSIVDE (' + uy.ucus.toUpperCase() + ')';
+  if(pmFirmaBul(uatr, u)) return '';
+  a = evArsivFirma(u.firmaKod, u.firmaAd);
+  return (a && !(gun && gun < a._arsiv.t)) ? 'FIRMA ARSIVDE (' + String(a.ad || a.kod).toUpperCase() + ')' : '';
+}
+function evArsivLog(islem, ad, alanlar){
+  try{ logDosyaYaz([{ tur:'EV', islem:islem, ad:ad, alanlar:alanlar || [] }]); }catch(e){}
+}
+/* Kaydi arsive koyar (aktif listeden silmek cagiranin isi) */
+function evArsiveKoy(tur, kayit, neden){
+  var a = evArsiv()[tur], x = JSON.parse(JSON.stringify(kayit)), kok, an, n = 1;
+  delete x._anahtar; delete x._durum; delete x._kr;
+  x._arsiv = { t:todayStr(), kim:girisAdiKisa((window._fbUser || {}).email || ''), neden:neden || '' };
+  kok = an = (tur === 'u') ? evRegSade(x.reg) + '~' + evNrm(x.firmaAd || x.firmaKod) : evFirmaAnahtar(x.kod, x.ad);
+  while(a[an]) an = kok + '#' + (++n);
+  a[an] = x;
+  evArsivLog('silme', (tur === 'u' ? (tescilYaz(x.reg) || x.reg) + ' · ' + (x.firmaAd || '—') : x.ad || x.kod) + ' → arşive alındı' + (neden ? ' (' + neden + ')' : ''));
+  return an;
+}
+function evArsivTemiz(x){ var y = JSON.parse(JSON.stringify(x)); delete y._arsiv; delete y._anahtar; delete y._durum; return y; }
+function evArsivBitir(mesaj){
+  evKaydet(); evPencereKapat(); evRender();
+  try{ tkRender(); }catch(e){} try{ omfwSeritPlanla(); }catch(e){}
+  if(mesaj) toast(mesaj, 'success', 8000);
+}
+/* Tescilin bugun ve sonrasi, iptal olmayan ucuslari: [{ no, tarih, rota, operator, not }] */
+function evOnundekiUcuslar(reg){
+  var r = evRegSade(reg), bugun = todayStr(), h = {};
+  omTumUcuslar().forEach(function(u){
+    var no = omUatrNo(u.uatr); if(!no || evRegSade(u.reg) !== r || u._iptal) return;
+    var x = h[no] = h[no] || { no:no, tarih:'', son:'', operator:'', yer:[] }, t = String(u.tarih || '');
+    if(omIsoTarihMi(t)){ if(!x.tarih || t < x.tarih) x.tarih = t; if(t > x.son) x.son = t; } else x.son = '9999';
+    x.operator = x.operator || u.operator || ''; x.yer.push(u.havalimanıICAO || (u._overflight ? 'O/FLT' : ''));
+  });
+  return Object.keys(h).map(function(n){ return h[n]; }).filter(function(x){
+    var k = CHK[x.no]; if(k && /^(C|CR)$/.test(k.status)) return false;
+    x.yer = x.yer.filter(function(y, i, l){ return y && l.indexOf(y) === i; }).join(', ');
+    x.not = String((k && k.permi && k.permi.not) || '').trim();
+    return x.son >= bugun;
+  }).sort(function(a, b){ return a.no - b.no; });
+}
+
+/* ---- 📦 Arsive al ---- */
+async function evArsivle(anahtar){
+  if(_evSekme === 'firma') return evFirmaArsivle(anahtar);
+  var u = EVU[anahtar]; if(!u) return;
+  var on = evOnundekiUcuslar(u.reg), ad = tescilYaz(u.reg) || u.reg;
+  if(!await omOnay({ baslik:'📦 Arşive alınsın mı?',
+      metin:'<b>' + tkEsc(ad) + '</b> · ' + tkEsc(u.firmaAd || '—') + ' kaydı arşive gidecek.' +
+        (on.length ? '<br><br><span style="color:var(--warning);">Önünde ' + on.length + ' uçuş var (' + on.slice(0, 6).map(function(x){ return x.no; }).join(', ') + '). Bu uçuşlarda CL “TESCIL ARSIVDE” yazar.</span>' : ''),
+      ayrinti:'Silinmez, Arşiv’den geri alabilirsin. Uçak yeni operatöre geçtiyse bunun yerine 🔁 düğmesini kullan: yeni kaydı da açar.',
+      evet:'Arşive al', hayir:'Vazgeç' })) return;
+  evArsiveKoy('u', u, ''); delete EVU[anahtar];
+  evArsivBitir(ad + ' arşive alındı');
+}
+function evFirmaArsivle(anahtar){
+  var f = EVF[anahtar]; if(!f) return;
+  var bagli = evFirmaUcaklari()[evFirmaAnahtar(f.kod, f.ad)] || [];
+  var yap = function(ucaklarla){
+    if(ucaklarla) bagli.forEach(function(u){ evArsiveKoy('u', u, 'firması arşive alındı'); delete EVU[evRegSade(u.reg)]; });
+    evArsiveKoy('f', f, ''); delete EVF[anahtar];
+    evArsivBitir((f.ad || f.kod) + (ucaklarla ? ' ve ' + bagli.length + ' uçağı' : '') + ' arşive alındı');
+  };
+  evPencereAc('📦 Firmayı arşive al', f.ad || f.kod,
+    '<div style="font-size:0.86rem;line-height:1.6;"><b>' + tkEsc(f.ad || f.kod) + '</b> arşive gidecek; ruhsat ve yetki tarihleri permi kararında artık kullanılmaz. Silinmez, geri alabilirsin.' +
+    (bagli.length ? '<br><br>Bu firmaya bağlı <b>' + bagli.length + ' aktif uçak</b> var: ' + tkEsc(bagli.slice(0, 12).map(function(u){ return tescilYaz(u.reg) || u.reg; }).join(', ')) + (bagli.length > 12 ? ' …' : '') +
+      '.<br><span style="color:var(--muted);">Yalnız firmayı alırsan bu uçakların uçuşlarında CL “FIRMA ARSIVDE” yazar.</span>' : '') + '</div>',
+    [ bagli.length ? { ad:'📦 Firma ve ' + bagli.length + ' uçağı', sinif:'btn-outline', islev:function(){ yap(true); } } : null,
+      { ad:bagli.length ? 'Yalnız firma' : '📦 Arşive al', sinif:'btn-outline', islev:function(){ yap(false); } },
+      { ad:'Vazgeç', sinif:'btn-outline', islev:evPencereKapat } ].filter(Boolean));
+}
+
+/* ---- ↩ Aktife al ---- */
+async function evAktifeAl(anahtar){
+  var a = evArsiv();
+  if(_evSekme === 'firma'){
+    var f = a.f[anahtar]; if(!f) return;
+    var ya = evFirmaAnahtar(f.kod, f.ad);
+    if(EVF[ya]){ omBilgi({ baslik:'Zaten aktif', metin:'<b>' + tkEsc(f.ad || f.kod) + '</b> aktif listede de var.', ayrinti:'Önce aktif kaydı arşive al ya da sil.' }); return; }
+    var uc = Object.keys(a.u).filter(function(k){ return evAyniFirma(a.u[k].firmaAd, f.ad) && !EVU[evRegSade(a.u[k].reg)]; });
+    if(!await omOnay({ baslik:'↩ Aktife alınsın mı?', metin:'<b>' + tkEsc(f.ad || f.kod) + '</b> yeniden aktif olacak; tarihleri permi kararında kullanılacak.' +
+        (uc.length ? '<br><br>Arşivdeki uçakları (' + tkEsc(uc.map(function(k){ return tescilYaz(a.u[k].reg) || a.u[k].reg; }).join(', ')) + ') arşivde kalır; Uçaklar sekmesinden ayrıca alabilirsin.' : ''),
+        evet:'Aktife al', hayir:'Vazgeç' })) return;
+    EVF[ya] = evArsivTemiz(f); delete a.f[anahtar];
+    evArsivLog('ekleme', (f.ad || f.kod) + ' → arşivden aktife alındı');
+    evArsivBitir((f.ad || f.kod) + ' aktife alındı'); return;
+  }
+  var u = a.u[anahtar]; if(!u) return;
+  var reg = evRegSade(u.reg), akt = EVU[reg], ad = tescilYaz(u.reg) || u.reg, fAn = Object.keys(a.f).find(function(k){ return evAyniFirma(a.f[k].ad, u.firmaAd); });
+  if(fAn && evFirmaBul(u.firmaKod, u.firmaAd)) fAn = '';
+  if(!await omOnay({ baslik:'↩ Aktife alınsın mı?', metin:'<b>' + tkEsc(ad) + '</b> · ' + tkEsc(u.firmaAd || '—') + ' kaydı yeniden aktif olacak.' +
+      (akt ? '<br><br><span style="color:var(--warning);">Şu anki aktif kayıt (<b>' + tkEsc(akt.firmaAd || '—') + '</b>) onun yerine arşive gidecek.</span>' : '') +
+      (fAn ? '<br><br>Firması da arşivde; o da aktife alınacak.' : ''),
+      ayrinti:'Uçuşların operatörü değişmez; gerekiyorsa uçuştan düzelt.', evet:'Aktife al', hayir:'Vazgeç' })) return;
+  delete a.u[anahtar];
+  if(akt) evArsiveKoy('u', akt, (u.firmaAd || '') + ' yeniden aktif');
+  EVU[reg] = evArsivTemiz(u);
+  if(fAn){ var ff = evArsivTemiz(a.f[fAn]); EVF[evFirmaAnahtar(ff.kod, ff.ad)] = ff; delete a.f[fAn]; }
+  evArsivLog('ekleme', ad + ' · ' + (u.firmaAd || '—') + ' → arşivden aktife alındı');
+  evArsivBitir(ad + ' aktife alındı');
+}
+
+/* ---- 🔁 Yeni operatore gecis ---- */
+function evOpFirmaBak(){
+  var ad = document.getElementById('evo-ad').value.trim(), kod = document.getElementById('evo-kod'), b = document.getElementById('evo-bilgi');
+  var f = ad && evFirmaBul('', ad), ar = ad && !f && evArsivFirma('', ad);
+  if(!kod._elle) kod.value = f ? f.kod : ar ? ar.kod : 'PVT';
+  b.innerHTML = !ad ? '' : f ? '<span style="color:var(--success);">✔ Firma kaydı var. CL, ruhsat ve yetki tarihlerine göre karar verir.</span>'
+    : ar ? '<span style="color:var(--warning);">⚠ Bu firma arşivde. Geçişten sonra Firmalar › Arşiv’den aktife al.</span>'
+    : '<span style="color:var(--warning);">Firma kaydı yok: boş tarihlerle açılır, CL “FIRMA BASVURULACAK” yazar.</span>';
+}
+function evOperatorDegis(anahtar){
+  var u = EVU[anahtar]; if(!u) return;
+  var on = evOnundekiUcuslar(u.reg), ad = tescilYaz(u.reg) || u.reg, eski = evFirmaBul(u.firmaKod, u.firmaAd);
+  var tek = eski && (evFirmaUcaklari()[evFirmaAnahtar(eski.kod, eski.ad)] || []).length === 1;
+  var g = {}, adlar = Object.keys(EVF).map(function(k){ return EVF[k].ad; }).filter(function(x){ if(!x || g[x]) return false; g[x] = 1; return true; }).sort();
+  var kutu = 'width:100%;padding:8px 10px;border-radius:6px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:0.86rem;';
+  var tik = function(id, yazi, isaret){ return '<label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer;margin-top:9px;font-size:0.82rem;line-height:1.45;text-transform:none;letter-spacing:normal;font-weight:400;color:var(--text);"><input type="checkbox" id="' + id + '"' + (isaret ? ' checked' : '') + ' style="accent-color:var(--accent);width:16px;height:16px;flex:none;margin-top:1px;"><span>' + yazi + '</span></label>'; };
+  var h = '<div style="font-size:0.84rem;margin-bottom:12px;">Şu anki operatör: <b>' + tkEsc(u.firmaAd || '—') + '</b><br><span style="color:var(--muted);">Bu kayıt onaylarıyla birlikte arşive gider. Uçağın tipi, MTOW’u ve koltuğu yeni kayda taşınır; uçuşa elverişlilik ve sigorta tarihleri boş açılır.</span></div>' +
+    '<div style="display:grid;grid-template-columns:1fr 120px;gap:10px;"><div><label style="font-size:0.74rem;color:var(--muted);">Yeni operatör</label><input id="evo-ad" list="evo-liste" autocomplete="off" placeholder="ör. CAVOK AVIATION GROUP" oninput="evOpFirmaBak()" onkeydown="if(event.key===\'Enter\'){event.preventDefault();event.stopPropagation();}" style="' + kutu + 'text-transform:uppercase;"></div>' +
+    '<div><label style="font-size:0.74rem;color:var(--muted);">Firma kodu</label><input id="evo-kod" value="PVT" oninput="this._elle=true" style="' + kutu + 'text-transform:uppercase;"></div></div>' +
+    '<datalist id="evo-liste">' + adlar.map(function(x){ return '<option value="' + evEsc(x) + '">'; }).join('') + '</datalist><div id="evo-bilgi" style="font-size:0.78rem;margin-top:7px;min-height:18px;"></div>' +
+    '<div style="margin-top:12px;font-weight:700;font-size:0.84rem;">Bugün ve sonrasındaki uçuşlar' + (on.length ? '' : ': <span style="font-weight:400;color:var(--muted);">yok</span>') + '</div>' +
+    (on.length ? '<div style="font-size:0.76rem;color:var(--muted);">İşaretli uçuşların operatörü değişir; firma, HMMS, kuyruk, sigorta, permi onayları ve evrak işaretleri sıfırlanır. Yeni operatörle ilgisi olmayanın işaretini kaldır.</div>' : '') +
+    on.map(function(x){ return tik('evo-u-' + x.no, '<b>' + x.no + '</b> · ' + (x.tarih ? isoToDisplay(x.tarih) : 'TBA') + ' · ' + tkEsc(x.yer) + ' · ' + tkEsc(x.operator || '—') +
+      (x.not ? '<br><span style="color:var(--warning);">Elle yazılmış permi notu var, silinmez: ' + tkEsc(x.not.slice(0, 80)) + '</span>' : ''), true); }).join('') +
+    '<div style="border-top:1px dashed var(--border);margin-top:12px;"></div>' +
+    tik('evo-ac', 'FW 2027’nin AC sayfasındaki OPERATOR’u da değiştir <span style="color:var(--muted);">(işaretlemezsen FW’den elle uçuş aktarınca eski ad geri gelebilir)</span>', true) +
+    (tek ? tik('evo-firma', tkEsc(u.firmaAd) + ' firmasının başka aktif uçağı yok, firmayı da arşive al', false) : '');
+  evPencereAc('🔁 Yeni operatöre geçir', ad, h,
+    [ { ad:'🔁 Yeni operatöre geçir', sinif:'btn-primary', islev:function(){ evOperatorUygula(anahtar, on); } },
+      { ad:'Vazgeç', sinif:'btn-outline', islev:evPencereKapat } ]);
+  setTimeout(function(){ var e = document.getElementById('evo-ad'); if(e) e.focus(); }, 40);
+}
+/* Ucusun eski operatorle alinmis onaylari sifirlanir, kopyasi pm._eskiOperator'da kalir */
+function evUcusGecir(no, yeniAd, eskiAd){
+  omTumUcuslar().forEach(function(u){ if(omUatrNo(u.uatr) === no) u.operator = yeniAd; });
+  var k = CHK[no]; if(!k) return; k.operator = yeniAd;
+  var pm = k.permi; if(!pm) return;
+  var s = { operator:eskiAd, t:todayStr() };
+  if(pm.permiNo) try{ ofltPermiCLdenGeldi(no, ''); }catch(e){}
+  ['asamalar','evraklar','tarihler','permiNo','ofltPermiNo','ficNo','ficAnlik','ficZaman','permiAnd','revizeAnd','revizeDurum','revizePermiNo','revizeAyni'].forEach(function(a){
+    var v = pm[a]; if(v && (typeof v !== 'object' || Object.keys(v).length)) s[a] = v; delete pm[a]; });
+  pm.asamalar = {}; pm.evraklar = {}; pm.tarihler = {}; delete pm._opSecildi;
+  (pm._eskiOperator = pm._eskiOperator || []).push(s);
+}
+async function evOperatorUygula(anahtar, on){
+  var u = EVU[anahtar], al = function(id){ return document.getElementById(id); };
+  var ad = al('evo-ad').value.trim().toLocaleUpperCase('en-US').replace(/\s+/g, ' '), kod = evNrm(al('evo-kod').value) || 'PVT';
+  if(!ad){ toast('Yeni operatörün adını yaz', 'warning'); al('evo-ad').focus(); return; }
+  if(evAyniFirma(ad, u.firmaAd)){ toast('Uçak zaten bu firmada: ' + u.firmaAd, 'warning'); return; }
+  var secili = on.filter(function(x){ var c = al('evo-u-' + x.no); return c && c.checked; }), ac = al('evo-ac').checked, fa = al('evo-firma') && al('evo-firma').checked;
+  var eskiAd = u.firmaAd || '', eskiF = evFirmaBul(u.firmaKod, u.firmaAd), reg = evRegSade(u.reg);
+  evArsiveKoy('u', u, 'yeni operatör: ' + ad);
+  var y = {}; ['reg','ulke','uretici','tipAd','model','tamTip','icao','seri','mtow','koltuk'].forEach(function(a){ y[a] = u[a] === undefined ? '' : u[a]; });
+  y.firmaKod = kod; y.firmaAd = ad; y.aw = ''; y.sigorta3 = ''; y.not = ''; y.elle = false; y.surec = false; y.guncelleme = todayStr();
+  delete EVU[anahtar]; EVU[reg] = y;
+  if(!evFirmaBul(kod, ad) && !evArsivFirma(kod, ad))
+    EVF[evFirmaAnahtar(kod, ad)] = { kod:kod, ad:ad, uyruk:'', lisans:'', otorite:'', anlasma:'', sigorta:'', not:'', elle:false, surec:false, guncelleme:todayStr() };
+  if(fa && eskiF){ evArsiveKoy('f', eskiF, reg + ' yeni operatöre geçti'); delete EVF[evFirmaAnahtar(eskiF.kod, eskiF.ad)]; }
+  secili.forEach(function(x){ evUcusGecir(x.no, ad, eskiAd); });
+  evArsivLog('değişiklik', (tescilYaz(reg) || reg) + ' yeni operatöre geçti' + (secili.length ? ' · uçuşlar: ' + secili.map(function(x){ return x.no; }).join(', ') : ''), [{ alan:'operatör', eski:eskiAd || '(boş)', yeni:ad }]);
+  evArsivBitir((tescilYaz(reg) || reg) + ' → ' + ad + '. Eski kayıt arşivde' + (secili.length ? ', ' + secili.length + ' uçuş yeni operatöre geçti' : ''));
+  try{ renderAll(); }catch(e){}
+  if(ac) await evAcOperatorYaz(reg, ad);
+}
+async function evAcOperatorYaz(reg, ad){
+  var sorun = '';
+  try{
+    var ham = await evAcVeriAl(); if(ham.hata) throw new Error(ham.hata);
+    var s = (ham.satirlar || []).find(function(x){ return evRegSade(x.reg) === reg; });
+    if(!s) throw new Error(reg + ' AC sayfasında yok');
+    if(String(s.operator || '').trim().toUpperCase() === ad){ return; }
+    var c = await uatrApi('omfwAcYaz', { yazilar:[{ reg:reg, satir:s.satir, alan:'operator', deger:ad }] });
+    if(!c || !c.ok || !(c.yazilan || []).length) throw new Error((c && c.atlanan && c.atlanan[0] && c.atlanan[0].sebep) || (c && c.error) || 'yazılamadı');
+    evArsivLog('değişiklik', 'FW 2027 · AC sayfası satır ' + s.satir + ' · ' + reg, [{ alan:'operatör', eski:c.yazilan[0].eski || '(boş)', yeni:c.yazilan[0].yeni }]);
+    toast('AC sayfası: ' + (tescilYaz(reg) || reg) + ' ' + c.yazilan[0].eski + ' → ' + c.yazilan[0].yeni, 'success', 8000);
+  }catch(e){ sorun = e.message || String(e); toast('AC sayfasındaki operatör değişmedi: ' + sorun + '. FW 2027’de elle düzelt.', 'danger', 15000); }
+}
+
+/* ---- Liste gorunumu ---- */
+var _evArsivGor = false;
+function evArsivGoster(ac){
+  _evArsivGor = (ac === undefined) ? !_evArsivGor : !!ac; _evAcilan = null; evRender();
+}
+function evArsivKayitlar(){
+  var firma = _evSekme === 'firma', a = (CFG.evArsiv || {})[firma ? 'f' : 'u'] || {};
+  return Object.keys(a).map(function(an){
+    var x = JSON.parse(JSON.stringify(a[an])), z = x._arsiv || {};
+    x._anahtar = an; x._durum = firma ? evEnKotu([x.lisans, x.otorite, x.anlasma, x.sigorta]) : evDurum(x.aw);
+    x.arsivYazi = [z.t ? isoToDisplay(z.t) : '', z.kim, z.neden].filter(Boolean).join(' · ');
+    return x;
+  });
+}
+function evArsivDugmeTazele(ara){
+  var b = document.getElementById('ev-arsiv-dugme'), firma = _evSekme === 'firma', n = Object.keys((CFG.evArsiv || {})[firma ? 'f' : 'u'] || {}).length;
+  if(b){ b.textContent = _evArsivGor ? '← Aktif listeye dön' : '📦 Arşivdekileri göster (' + n + ')';
+    b.style.borderColor = b.style.color = _evArsivGor ? 'var(--warning)' : ''; }
+  var k = document.getElementById('ev-arsiv-not'); if(!k) return;
+  if(_evArsivGor){ k.innerHTML = '<div style="border:1px solid var(--warning);border-radius:8px;padding:8px 12px;font-size:0.8rem;"><b>📦 Arşiv</b> · buradaki ' + (firma ? 'firmalar' : 'uçaklar') + ' permi ve CL kararında kullanılmaz. ↩ ile aktife alabilirsin.</div>'; return; }
+  var bul = ara ? evArsivKayitlar().filter(function(x){ return [x.reg, x.firmaAd, x.ad, x.kod].join(' ').toUpperCase().indexOf(ara) >= 0; }) : [];
+  k.innerHTML = bul.length ? '<div style="font-size:0.78rem;color:var(--muted);">📦 Arşivde de var: ' + tkEsc(bul.slice(0, 4).map(function(x){ return firma ? x.ad : (tescilYaz(x.reg) || x.reg) + ' · ' + x.firmaAd; }).join(', ')) +
+    ' <a href="#" onclick="evArsivGoster(true);return false;" style="color:var(--accent);">göster</a></div>' : '';
+}
+function evSatirTuslari(k){
+  var t = function(is, ikon, ad){ return '<button class="btn btn-outline" title="' + ad + '" aria-label="' + ad + '" style="padding:3px 8px;font-size:0.7rem;" onclick="' + is + '(' + evJsMetin(k._anahtar) + ')">' + ikon + '</button> '; };
+  if(_evArsivGor) return t('evAktifeAl', '↩ Aktife al', 'Arşivden aktif listeye al');
+  return t('evDuzenle', '✏️', 'Düzenle') + (_evSekme === 'firma' ? '' : t('evOperatorDegis', '🔁', 'Yeni operatöre geçir')) + t('evArsivle', '📦', 'Arşive al');
 }
 
 /* ==================== ELLE EKLE / DUZENLE ==================== */
@@ -27745,8 +28028,8 @@ function dhmiGerekli(uatr){ return dhmiMeydan(uatr) === 'LTBA'; }
 function dhmiVeri(uatr){
   var k  = tkKayitAl(uatr);
   var reg = (typeof tescilYaz === 'function') ? tescilYaz(k.reg) : String(k.reg||'');
-  var u  = (typeof evUcakBul  === 'function') ? evUcakBul(reg) : null;
-  var f  = (u && typeof evFirmaBul === 'function') ? evFirmaBul(u.firmaKod, u.firmaAd) : null;
+  var u  = pmUcakBul(uatr);
+  var f  = u ? pmFirmaBul(uatr, u) : null;
 
   /* Ucuslari UATR ile bul: gelis (inis/tech_in) ve gidis (kalkis/tech_out) */
   var gelis = null, gidis = null;
@@ -28151,8 +28434,8 @@ async function dhmiPdf(){
 function tkRegBilgi(uatr){
   var k = tkKayitAl(uatr);
   var reg = k.reg || '';
-  var u = (typeof evUcakBul === 'function') ? evUcakBul(reg) : null;
-  var f = (u && typeof evFirmaBul === 'function') ? evFirmaBul(u.firmaKod, u.firmaAd) : null;
+  var u = pmUcakBul(uatr);
+  var f = u ? pmFirmaBul(uatr, u) : null;
 
   var h = '';
   if(!reg){
@@ -28160,7 +28443,7 @@ function tkRegBilgi(uatr){
   } else if(!u){
     h = '<div style="background:rgba(255,159,10,.14);border:1px solid rgba(255,159,10,.4);' +
         'border-radius:7px;padding:11px 13px;font-size:0.84rem;">' +
-        '<b>' + tkEsc(reg) + '</b> firma/uçak kayıtlarında bulunamadı.<br>' +
+        '<b>' + tkEsc(reg) + '</b> ' + (evArsivUcak(reg) ? 'arşivde (' + tkEsc(evArsivUcak(reg).firmaAd || '—') + '), aktif kaydı yok.' : 'firma/uçak kayıtlarında bulunamadı.') + '<br>' +
         '<span style="color:var(--muted);font-size:0.79rem;">VERİ sekmesindeki ' +
         '<b>FIRMA VE UCAKLARIN VERILERINI GUNCELLE</b> bölümünden Excel yükleyin ' +
         'ya da elle ekleyin.</span></div>';
@@ -28245,7 +28528,7 @@ function tkRegBilgi(uatr){
    Firma ve kuyruk permi bilgisi burada YOK — o PERMISSION tarafinda.   */
 function tkAcDocsAc(uatr){
   var k = tkKayitAl(uatr);
-  var u = (typeof evUcakBul === 'function') ? evUcakBul(k.reg) : null;
+  var u = pmUcakBul(uatr);
   _tkAcik = { uatr:uatr, alanKod:'acdocs' };
   tkModalYedekAl(uatr, 'acdocs');
   tkModalTuslariBagla();
@@ -28881,7 +29164,7 @@ function rosterGSUygula(liste, sessiz){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM='10.0.3';
+const APP_SURUM='10.1.0';
 const SURUM_TARIH = '31.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
@@ -29214,7 +29497,7 @@ function logFarkBul(eski, yeni){
   });
   /* Ayarlar */
   /* FW imzasi, otomatik cekme isareti gibi ic defterler ayar degildir */
-  var ayikla = function(c){ var o = {}; Object.keys(c || {}).forEach(function(k){ if(['fwImza','hoImza','otoGorulen','ofltIptal'].indexOf(k) < 0) o[k] = c[k]; }); return o; };
+  var ayikla = function(c){ var o = {}; Object.keys(c || {}).forEach(function(k){ if(['fwImza','hoImza','otoGorulen','ofltIptal','fwBirak','evArsiv'].indexOf(k) < 0) o[k] = c[k]; }); return o; };
   var ca = ayikla(eski.CFG), cb = ayikla(yeni.CFG);
   var cf = logAlanFarki(ca, cb);
   if(cf.length) kalemler.push({ tur:'CFG', islem:'değişiklik', ad:'Ayarlar', alanlar:cf });
@@ -29307,7 +29590,7 @@ async function logYenile(){
   }
 }
 
-function logTurAd(t){ return (LOG_TURLER[t]&&LOG_TURLER[t].ad) || ({ CFG:'Ayarlar', CHK:'Checklist', FW:'Flight Watch', HO:'Handling Orders' })[t] || t; }
+function logTurAd(t){ return (LOG_TURLER[t]&&LOG_TURLER[t].ad) || ({ CFG:'Ayarlar', CHK:'Checklist', FW:'Flight Watch', HO:'Handling Orders', EV:'Uçak / Firma' })[t] || t; }
 function logSuzgecDoldur(){
   var k = document.getElementById('log-kullanici');
   var t = document.getElementById('log-tur');

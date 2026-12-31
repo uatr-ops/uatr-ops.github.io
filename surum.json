@@ -1,7 +1,11 @@
 {
-  "surum": "10.0.3",
+  "surum": "10.1.0",
   "tarih": "31.12.2026",
   "degisiklikler": [
+    "Uçak ve firma arşivi: 📦 ile arşive alınan kayıt aktif listede görünmez, permi ve CL kararında kullanılmaz; 'Arşivdekileri göster' ile bakılır, ↩ ile aktife alınır",
+    "🔁 Yeni operatöre geçir: eski kayıt arşive gider, yeni kayıt boş onaylarla açılır; seçilen uçuşların operatörü değişir, firma, kuyruk, sigorta ve permi onayları sıfırlanır, AC sayfası düzeltilir",
+    "Arşive alınma gününden önceki uçuşlar eski operatörün kaydıyla görünmeye devam eder",
+    "Excel yüklenince arşivdeki kayıt geri gelmez; operatörü değişen uçak onaydan önce gösterilir ve eski onay tarihleri yeni firmaya taşınmaz",
     "PVT kodlu uçağın firması yalnız adından bulunur; kayıt yoksa listedeki ilk PVT firmanın ruhsat ve yetki tarihi kullanılmaz",
     "Uçaklar listesinde firma kartı uçağın kendi firmasını gösterir; Firmalar listesinde tescille arama ve bağlı uçaklar da firmaya göre",
     "Münferit Permi: işaretli BAŞVURULDU'ya tekrar basınca başvuru geri alınır, CL'de PERMI BASVURULACAK yazar",
