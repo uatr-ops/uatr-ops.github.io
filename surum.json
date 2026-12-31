@@ -1,7 +1,9 @@
 {
-  "surum": "10.0.1",
+  "surum": "10.0.2",
   "tarih": "31.12.2026",
   "degisiklikler": [
+    "Münferit Permi: işaretli BAŞVURULDU'ya tekrar basınca başvuru geri alınır, CL'de PERMI BASVURULACAK yazar",
+    "Günü ve saati geçen slot için iptal mesajı üretilmez (SLOT YANDI); onaylı slotun altında iptal için son saat yerel saatle görünür",
     "CoLet-ApiX yalnız yeni sekmede açılır; OM'nin sekmesi yerinde kalır, yeniden uçuş çekmez",
     "'FW ile OM farklı' ve 'FW'ye gitmedi' uyarıları tek kutuda: FW 2027 ve HO 2027 satırları, uçuşun yanında farklı alanın adı",
     "FW'yle farklı bırakılan uçuş ('Olduğu gibi kalsın' / atla) her girişte yeniden sorulmaz; FW'deki değer değişirse sorulur",

@@ -12200,7 +12200,26 @@ function gcrIptalSatirlari(ap){
   return o;
 }
 
+/* Slotun iptal edilebilecegi son an, yerel saatle: "30.12.2026 16:15" */
+function gcrSonAn(iso, hhmm){
+  if(!iso || String(hhmm || '').length !== 4) return '';
+  var d = new Date(Date.parse(iso + 'T' + hhmm.slice(0,2) + ':' + hhmm.slice(2) + ':00Z') + 3 * 3600000).toISOString();
+  return d.slice(8,10) + '.' + d.slice(5,7) + '.' + d.slice(0,4) + ' ' + d.slice(11,16);
+}
 function gcrIptalMesaj(t, ap){
+  /* Gunu ve saati gecen slot iptal edilemez: slot yanar */
+  var kilit = gcrKilit(t, ap || {});
+  if(ap && kilit.gelis && (ap.turnaround || !ap.dep || kilit.gidis))
+    return 'SLOT YANDI — ' + gcrSonAn(kilit.iso, kilit.c.arrSaat) + ' LT (' + kilit.c.tarih + ' ' + kilit.c.arrSaat +
+           'Z) geçti. Günü ve saati geçen slot iptal edilemez, mesaj üretilmez.\n\nOnaylı : K' + (ap.turnaround || ap.arr) +
+           (!ap.turnaround && ap.dep ? '\n         K ' + ap.dep : '');
+  if(ap && kilit.gidis && !ap.turnaround && !ap.arr)
+    return 'SLOT YANDI — kalkış slotunun günü ve saati geçti. İptal edilemez, mesaj üretilmez.\n\nOnaylı : K ' + ap.dep;
+  /* Ayri slotlarda yalniz gecmemis olan iptal edilir */
+  if(ap && !ap.turnaround && (kilit.gelis || kilit.gidis)){
+    t.kilitNot = (kilit.gelis ? 'Geliş' : 'Kalkış') + ' slotunun günü ve saati geçti, o slot yandı. Mesaj yalnız ' + (kilit.gelis ? 'kalkış' : 'geliş') + ' slotunu iptal eder.';
+    ap = { meydan:ap.meydan, arr:kilit.gelis ? '' : ap.arr, dep:kilit.gidis ? '' : ap.dep };
+  }
   var satirlar = gcrIptalSatirlari(ap || {});
   if(!satirlar.length)
     return 'Kayıtlı onaylı slot yok. İptal mesajı, onaylı slotla birebir aynı ' +
@@ -12370,7 +12389,7 @@ function gcrMesaj(uatr, kip){
   if(t.depDDMMM) konu.push(t.depDDMMM);
   konu.push('UATR' + t.uatr);
   return { konu: (secilen === 'iptal' ? 'CNX: ' : '') + konu.join(' - '),
-           metin: metin, veri: t, onayli: ap, kip: secilen, not: (secilen === 'revize' && t.kilitNot) || '' };
+           metin: metin, veri: t, onayli: ap, kip: secilen, not: (secilen !== 'yeni' && t.kilitNot) || '' };
 }
 
 /* Onayli slot CHECKLIST kaydinda durur */
@@ -12666,6 +12685,7 @@ function pmFicBolumuHtml(uatr){
 
 /* Munferit permi asamasinin kendi durumlari — digerlerinden farkli */
 var PM_PERMI_DURUM = [
+  { kod:'basvurulacak', ad:'BAŞVURULACAK',   renk:'#dc2626', yazi:'#fff1f0' },   /* basvuru geri alindi / reddedildi */
   { kod:'basvuruldu', ad:'BAŞVURULDU',       renk:'#ea7317', yazi:'#1f1300' },
   { kod:'revize',     ad:'REVIZE BASVURULDU',renk:'#eab308', yazi:'#2b1a00' },
   { kod:'onaylandi',  ad:'ONAYLANDI',        renk:'#16a34a', yazi:'#f0fdf4' }
@@ -12679,6 +12699,7 @@ function pmPermiAsamaMetni(uatr, onEk){
   if(d === 'onaylandi')  return ad + ' PERMI OK' + (no ? ' ' + no : '');
   if(d === 'revize')     return ad + ' PERMI REVIZESI BASVURULDU TAKIP';
   if(d === 'basvuruldu') return ad + ' PERMI BASVURULDU';
+  if(d === 'basvurulacak') return ad + ' PERMI BASVURULACAK';
   return '';
 }
 
@@ -13545,7 +13566,7 @@ function pmOfltZincirMetni(uatr){
     return 'OFLT PERMI BASVURULDU' + EK;
   }
 
-  var SON = ' + MUNFERIT PERMI AL' + EK;
+  var SON = (dP === 'basvurulacak' ? ' + MUNFERIT PERMI BASVURULACAK' : ' + MUNFERIT PERMI AL') + EK;
   pmPermiKarar.seviye = 'kirmizi';
 
   /* 1) FIRMA KAYDI */
@@ -19971,7 +19992,7 @@ function gcrPanelHtml(uatr){
     if(ap.idArr || ap.idDep) sat.push([ap.idArr, ap.idDep].filter(Boolean).join('   '));
     h += '<div style="font-family:ui-monospace,monospace;font-size:0.76rem;' +
          'color:#16a34a;margin-top:3px;white-space:pre-wrap;">' +
-         tkEsc(sat.join('\n')) + '</div>' +
+         tkEsc(sat.join('\n')) + '</div>' + gcrSonAnHtml(t, ap) +
          '<button onclick="gcrOnayliSil(' + U + ')" style="' + kutu +
          'margin-top:5px;color:var(--muted);">kaydi sil</button>';
   } else h += '<span style="color:var(--muted);">yok</span>';
@@ -20006,6 +20027,15 @@ function gcrPanelHtml(uatr){
   return h + '</div>';
 }
 
+/* Onayli slotun altinda: iptal ya da degisiklik icin son saat */
+function gcrSonAnHtml(t, ap){
+  var kl = gcrKilit(t, ap), c, iso, saat, gecti;
+  if(kl.c && kl.c.arrSaat){ iso = kl.iso; saat = kl.c.arrSaat; gecti = kl.gelis; }
+  else if(ap.dep && (c = gcrGovdeCoz(ap.dep))){ iso = gcrSlotIso(c.tarih, t.depISO || t.arrISO); saat = c.depSaat; gecti = kl.gidis; }
+  var an = gcrSonAn(iso, saat); if(!an) return '';
+  return '<div id="gcr-son-an" style="font-size:0.74rem;margin-top:4px;color:var(--' + (gecti ? 'danger' : 'warning') + ');">' +
+    (gecti ? '🔒 İptal süresi ' + an + ' LT’de doldu' : '⏳ İptal için son saat: ' + an + ' LT') + '</div>';
+}
 function gcrUret(uatr, kip){
   var r = gcrMesaj(uatr, kip);
   var el = document.getElementById('gcr-cikti');
@@ -22497,12 +22527,12 @@ function pmModalCiz(uatr){
        gorunmeye devam eder, yoksa durumlarini degistiremezlerdi.  */
     var durumlar = a.permiAsama
       ? PM_PERMI_DURUM.filter(function(x){
-          return x.kod !== 'revize' || d === 'revize'; })
+          return (x.kod !== 'revize' && x.kod !== 'basvurulacak') || d === x.kod; })
       : tkDurumSecenek('permi');
     durumlar.forEach(function(dd){
       var aktif = (d === dd.kod);
       h += '<button onclick="pmAsamaDegis(\''+uatr+'\',\''+a.kod+'\',\''+dd.kod+'\')" '+
-           'title="'+dd.ad+'" '+
+           'title="'+dd.ad+(a.permiAsama && aktif && dd.kod !== 'onaylandi' ? ' — tekrar basınca geri alınır' : '')+'" '+
            'style="margin-left:4px;padding:3px 9px;border-radius:4px;cursor:pointer;'+
            'font-size:0.72rem;border:1px solid '+(aktif?dd.renk:'var(--border)')+';'+
            'background:'+(aktif?dd.renk:'transparent')+';'+
@@ -22772,6 +22802,12 @@ function pmPermiNoDegis(uatr, deger){
 
 function pmAsamaDegis(uatr, kod, deger){
   var pm = pmAl(uatr);
+  /* Munferit permide "—" dugmesi yok: isaretli BASVURULDU'ya tekrar basmak
+     basvuruyu geri alir (reddedildi, yeniden basvurulacak). BASVURULACAK'a
+     tekrar basmak ilk hale doner. ONAYLANDI yanlislikla silinmesin diye
+     tekrar basinca degismez; once BASVURULDU'ya cekilir.                  */
+  if(kod === 'permi' && deger !== 'onaylandi' && pmAsamaDurum(pm, 'permi') === deger)
+    deger = (deger === 'basvurulacak') ? 'yok' : 'basvurulacak';
   pm.asamalar[kod] = deger;
   /* Permi onaylandigi ANDAKI ucus saatleri saklanir — gecerlilik
      penceresi bunlara gore kurulur. Ucus sonradan kaydirilirsa
@@ -28831,7 +28867,7 @@ function rosterGSUygula(liste, sessiz){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM='10.0.1';
+const APP_SURUM='10.0.2';
 const SURUM_TARIH = '31.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
