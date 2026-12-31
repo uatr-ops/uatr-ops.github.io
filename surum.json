@@ -1,7 +1,13 @@
 {
-  "surum": "10.0.0",
+  "surum": "10.0.1",
   "tarih": "31.12.2026",
   "degisiklikler": [
+    "CoLet-ApiX yalnız yeni sekmede açılır; OM'nin sekmesi yerinde kalır, yeniden uçuş çekmez",
+    "'FW ile OM farklı' ve 'FW'ye gitmedi' uyarıları tek kutuda: FW 2027 ve HO 2027 satırları, uçuşun yanında farklı alanın adı",
+    "FW'yle farklı bırakılan uçuş ('Olduğu gibi kalsın' / atla) her girişte yeniden sorulmaz; FW'deki değer değişirse sorulur",
+    "Günü ve saati geçen slot değiştirilmez: geliş geçtiyse revize mesajında geliş tarafı onaylı hâliyle kalır, yalnız kalkış saati, geceleme, varış meydanı ve servis kodunun ikinci harfi değişir",
+    "Toplu çekmede iki uçuşun aynı iç kimliği alması önlendi; böyle kalmış uçuş varsa girişte ayrılır, uçuş bilgisine dokunulmaz",
+    "OM → FW / HO ekranı ve uyarı kutusu bütün hesaplara açık; FW'ye yazma, elle kapatılmadıysa açık gelir",
     "Uçuşlar yalnız FLIGHT WATCH 2027'den çekilir ve yalnız oraya yazılır; FW 2026 (yedek ve asıl) artık kullanılmaz (FW_YAZ 1003 gerekir)",
     "OM'deki 2026 uçuşları olduğu gibi durur; taranmaz, 'FW'de yok' diye çıkmaz, FW 2027'ye karışmaz",
     "HANDLING ORDERS'ta yalnız SERVICE ORDERS DETAILS-2027 sayfasına yazılır",
