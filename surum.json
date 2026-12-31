@@ -1,7 +1,14 @@
 {
-  "surum": "9.99.1",
-  "tarih": "29.12.2026",
+  "surum": "10.0.0",
+  "tarih": "31.12.2026",
   "degisiklikler": [
+    "Uçuşlar yalnız FLIGHT WATCH 2027'den çekilir ve yalnız oraya yazılır; FW 2026 (yedek ve asıl) artık kullanılmaz (FW_YAZ 1003 gerekir)",
+    "OM'deki 2026 uçuşları olduğu gibi durur; taranmaz, 'FW'de yok' diye çıkmaz, FW 2027'ye karışmaz",
+    "HANDLING ORDERS'ta yalnız SERVICE ORDERS DETAILS-2027 sayfasına yazılır",
+    "CNX, CNX-REV, yeniden aktif, HANDLING / OVERFLIGHT, tarih ve ay, meydan, tescil, CLIENT, REQUESTED BY değişince HO için alttaki şerit alan adıyla haber verir; yalnız saat değişirse sormaz",
+    "HO'da OM'de değişen hücreler seçili gelir; bilerek farklı bırakılan hücre için 'HO'daki gibi kalsın' denebilir",
+    "FW'deki hücre bu arada elle değiştiyse OM üzerine yazmaz, yeniden taratır",
+    "FW ve HO'ya yazılan her hücrenin eski ve yeni değeri İşlem Kaydı'nda durur",
     "OM DOĞRU deyince asıl FLIGHT WATCH 2026'ya da yazılıyor; önce eski ve yeni değer gösterilip soruluyor (FW_YAZ 1002 gerekir)",
     "ARR ve DEP uçuş numarası (callsign) ayrı ayrı kaydediliyor; 1. bacaktaki artık 2. bacağı ezmiyor",
     "Aynı anda çalışan iki kişi artık birbirinin kaydını silmiyor: bulut kaydı birleştirilerek yazılıyor",
