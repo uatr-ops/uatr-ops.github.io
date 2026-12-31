@@ -1,7 +1,9 @@
 {
-  "surum": "10.0.2",
+  "surum": "10.0.3",
   "tarih": "31.12.2026",
   "degisiklikler": [
+    "PVT kodlu uçağın firması yalnız adından bulunur; kayıt yoksa listedeki ilk PVT firmanın ruhsat ve yetki tarihi kullanılmaz",
+    "Uçaklar listesinde firma kartı uçağın kendi firmasını gösterir; Firmalar listesinde tescille arama ve bağlı uçaklar da firmaya göre",
     "Münferit Permi: işaretli BAŞVURULDU'ya tekrar basınca başvuru geri alınır, CL'de PERMI BASVURULACAK yazar",
     "Günü ve saati geçen slot için iptal mesajı üretilmez (SLOT YANDI); onaylı slotun altında iptal için son saat yerel saatle görünür",
     "CoLet-ApiX yalnız yeni sekmede açılır; OM'nin sekmesi yerinde kalır, yeniden uçuş çekmez",

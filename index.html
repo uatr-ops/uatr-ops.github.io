@@ -25415,20 +25415,25 @@ function evOzetCiz(liste, ara){
       bulunan.forEach(function(rg){ kartlar.push(evUcakKarti(EVU[rg])); });
     }
   } else {
-    var kodlar = [], gor = {};
+    /* Firma, ucagin KOD ve ADINDAN bulunur; koda gore gruplanirsa butun PVT
+       ucaklar tek firma saniliyor ve alakasiz bir firmanin karti cikiyordu. */
+    var gor = {}, firmalar = [];
     liste.forEach(function(k){
-      var kod = String(k.firmaKod || '').toUpperCase();
-      if(!kod || gor[kod]) return;
-      gor[kod] = 1; kodlar.push(kod);
+      if(!k.firmaKod && !k.firmaAd) return;
+      var a = evFirmaAnahtar(k.firmaKod, k.firmaAd);
+      if(gor[a]) return;
+      gor[a] = 1; firmalar.push(k);
     });
-    if(kodlar.length && kodlar.length <= 3){
-      kodlar.forEach(function(kod){
-        var f = EVF[kod] || (typeof evFirmaBul === 'function' ? evFirmaBul(kod) : null);
-        if(f) kartlar.push(evFirmaKarti(f));
+    if(firmalar.length && firmalar.length <= 3){
+      firmalar.forEach(function(k){
+        var f = evFirmaBul(k.firmaKod, k.firmaAd);
+        kartlar.push(f ? evFirmaKarti(f) : evOzetKart('Firma · ' + tkEsc(k.firmaKod || ''), [
+          evOzetSatir('Firma', '<b>' + tkEsc(k.firmaAd || '—') + '</b>'),
+          evOzetSatir('Kayıt', '<span style="color:var(--danger);">Firmalar listesinde kaydı yok</span>') ], 'var(--danger)'));
       });
-    } else if(kodlar.length > 3){
+    } else if(firmalar.length > 3){
       kutu.innerHTML = '<div style="font-size:0.75rem;color:var(--muted);">' +
-        kodlar.length + ' farklı firma listeleniyor — firma bilgisini görmek için ' +
+        firmalar.length + ' farklı firma listeleniyor — firma bilgisini görmek için ' +
         'aramayı daraltın (tescil ya da firma adı yazın).</div>';
       return;
     }
@@ -25467,6 +25472,7 @@ function evRender(){
              'font-size:0.7rem;" title="Sıralamak için tıkla">' + s.ad + ok + '</th>';
     }).join('') + '<th style="width:70px;"></th></tr>';
 
+  var bagli = (ara && _evSekme === 'firma') ? evFirmaUcaklari() : {};
   var liste = evKayitlar().filter(function(k){
     if(ara){
       var hepsi = sutunlar.map(function(s){ return k[s.a]; }).join(' ').toUpperCase();
@@ -25474,10 +25480,7 @@ function evRender(){
          bagli oldugu firma listede kalir. Boylece firma bilgisine
          ulasmak icin once ucagi bulup kodunu ezberlemek gerekmez.   */
       if(_evSekme === 'firma'){
-        var regler = Object.keys(EVU).filter(function(rg){
-          var uu = EVU[rg];
-          return String(uu.firmaKod || '').toUpperCase() === String(k.kod || '').toUpperCase();
-        }).join(' ').toUpperCase();
+        var regler = (bagli[evFirmaAnahtar(k.kod, k.ad)] || []).map(function(uu){ return uu.reg; }).join(' ').toUpperCase();
         hepsi += ' ' + regler;
       }
       if(hepsi.indexOf(ara) < 0) return false;
@@ -25568,11 +25571,7 @@ function evAcilanIcerik(k){
   var td  = 'padding:3px 8px;border-bottom:1px solid var(--border);white-space:nowrap;';
 
   if(_evSekme === 'firma'){
-    var kod = String(k.kod || '').toUpperCase();
-    var ucaklar = Object.keys(EVU).map(function(r){ return EVU[r]; })
-      .filter(function(u){
-        return String(u.firmaKod || '').toUpperCase() === kod && kod;
-      })
+    var ucaklar = (evFirmaUcaklari()[evFirmaAnahtar(k.kod, k.ad)] || [])
       .sort(function(a, b){ return String(a.reg).localeCompare(String(b.reg), 'tr'); });
     if(!ucaklar.length)
       return '<div style="' + bas + '">Bu firmaya bağlı uçak yok.</div>';
@@ -25870,6 +25869,11 @@ function evUcakBul(reg){
   for(var i=0;i<k.length;i++) if(k[i].replace(/[^A-Z0-9]/g,'') === r) return EVU[k[i]];
   return null;
 }
+/* "PVT" bir firma kodu degil, ozel ucak etiketidir: yuzlerce firma ayni kodu
+   tasir. Bu yuzden PVT'de firma YALNIZ adindan bulunur; ad tutmuyorsa kayit
+   yok sayilir. Eskiden listedeki ilk PVT firma donuyor, onun ruhsati ve yetki
+   tarihi ucagin firmasininmis gibi kullaniliyordu.                            */
+function evOzelKodMu(kod){ return evNrm(kod) === 'PVT'; }
 function evFirmaBul(kod, ad){
   var a = evFirmaAnahtar(kod, ad);
   if(EVF[a]) return EVF[a];
@@ -25877,7 +25881,7 @@ function evFirmaBul(kod, ad){
   for(var i=0;i<k.length;i++){
     var f = EVF[k[i]];
     if(ad && evNrm(f.ad) === evNrm(ad)) return f;
-    if(kod && evNrm(f.kod) === evNrm(kod)) aday.push(f);
+    if(kod && !evOzelKodMu(kod) && evNrm(f.kod) === evNrm(kod)) aday.push(f);
     /* SADELESTIRILMIS ESLESME: "DC Aviation Al Futtaim L.L.C." ile
        "DC AVIATION AL FUTTAIM LLC" ayni firmadir. Noktalama ve sirket
        turu eki yuzunden firma kaydi bulunamiyor, hucre de firma yokmus
@@ -25887,6 +25891,16 @@ function evFirmaBul(kod, ad){
   }
   if(aday.length) return aday[0];
   return sadeAday || null;
+}
+
+/* Firma kaydina bagli ucaklar: { firma anahtari: [ucak, ...] } */
+function evFirmaUcaklari(){
+  var h = {};
+  Object.keys(EVU).forEach(function(r){
+    var u = EVU[r], f = evFirmaBul(u.firmaKod, u.firmaAd); if(!f) return;
+    var a = evFirmaAnahtar(f.kod, f.ad); (h[a] = h[a] || []).push(u);
+  });
+  return h;
 }
 
 /* Bir ucagin EN KRITIK evrak durumu — ucak + bagli firma birlikte */
@@ -28867,7 +28881,7 @@ function rosterGSUygula(liste, sessiz){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM='10.0.2';
+const APP_SURUM='10.0.3';
 const SURUM_TARIH = '31.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;
