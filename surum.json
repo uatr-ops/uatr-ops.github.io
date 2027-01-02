@@ -1,7 +1,13 @@
 {
-  "surum": "10.1.1",
-  "tarih": "31.12.2026",
+  "surum": "10.2.0",
+  "tarih": "02.01.2027",
   "degisiklikler": [
+    "Yeni açılan uçuş FW'den sonra HANDLING ORDERS'a da kendiliğinden eklenir (her bilgisayarda açık)",
+    "CHECKLIST A/C DOCS: süresi biten ya da eksik evrakın yanında GELDI ve ISTENDI işaretli evraklar da hücrede yazar",
+    "CHECKLIST sıkıştırıldı: A/C DOCS'tan REMARKS'a kadar yazılar küçük, sütunlar dar; ARR / DEP'te tarih üstte, saat altta",
+    "Overflight formu öneri veriyor: Requested By, Ref No, Uçuş No, Tescil, Operatör, Geldiği Yer ve Gideceği Yer; son girilenler üstte",
+    "Overflight'ta uçak kaydı olmayan tescilin operatörü, son uçuşundan dolar; elle yazdığın operatör tescil değişince ezilmez",
+    "Öneri listesi fareyle veya ok tuşuyla kaydırınca artık kapanmıyor (bütün formlarda)",
     "İç hat permi: yolcu sayısı OM'de değişince karar da değişir (eskiden ilk FW değerine bakıyordu, yolcu eklenen bacak OK kalabiliyordu)",
     "İç hat ferry bacağı artık sessizce OK yazmaz: 'ICHAT FERRY (YOLCU 0) — PERMI GEREKMEZ, GUNCEL GENDEC KONTROL ET' (turuncu)",
     "'Münferit permi gerekli' elle işaretlenirse ferry iç hatta da permi istenir; başlamış permi süreci ferry'de de görünür",
