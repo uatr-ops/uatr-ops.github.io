@@ -1,7 +1,13 @@
 {
-  "surum": "10.3.0",
+  "surum": "10.4.0",
   "tarih": "02.01.2027",
   "degisiklikler": [
+    "5916: overflight düzenlenince DEPARTURE boşalıp ARRIVAL'a kayıyordu, düzeltildi; penceredeki iki saatin ters yazan adı da düzeldi",
+    "Overflight iptalinde FW'nin handling bloğundaki A/B satırları da C / CR / P olur; eksik kalanı tarama ve açılış yakalar",
+    "CNX, CNX-REV ya da yeniden aktif yapınca FW 2027 ve HO 2027 hemen kontrol edilir, farklar söylenir",
+    "Geldiği Yer / Gideceği Yer yerine her yerde DEPARTURE / ARRIVAL",
+    "Overflight'ta permi numarası girilmişse PERMISSION yeşil olur",
+    "REVIZE uyarısı LT yazar; pencerede lokal ve UTC ayrı ayrı görünür",
     "CHECKLIST: SLOT, HANDLING, FUEL, CATERING ya da TRANSFER'de saat bildirildikten sonra uçuş değişirse hücrede kırmızı REVIZE uyarısı çıkar (eski saat → yeni saat); onaylı slot uçuşla doğrudan karşılaştırılır",
     "Yapılacaklar yenilendi: uçuş başına tek satır, yaklaşan uçuş üstte, yalnız eksik ve bekleyen işler; işe tıklayınca penceresi açılır, süre seçilir",
     "TRANSFER: ARR / DEP NOSHOW işaretlenir; kalkış notu hücrede her zaman görünür",
