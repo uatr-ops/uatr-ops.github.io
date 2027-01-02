@@ -1,7 +1,17 @@
 {
-  "surum": "10.2.0",
+  "surum": "10.3.0",
   "tarih": "02.01.2027",
   "degisiklikler": [
+    "CHECKLIST: SLOT, HANDLING, FUEL, CATERING ya da TRANSFER'de saat bildirildikten sonra uçuş değişirse hücrede kırmızı REVIZE uyarısı çıkar (eski saat → yeni saat); onaylı slot uçuşla doğrudan karşılaştırılır",
+    "Yapılacaklar yenilendi: uçuş başına tek satır, yaklaşan uçuş üstte, yalnız eksik ve bekleyen işler; işe tıklayınca penceresi açılır, süre seçilir",
+    "TRANSFER: ARR / DEP NOSHOW işaretlenir; kalkış notu hücrede her zaman görünür",
+    "Avcon Jet, Valljet ve Thalair uçuşlarında APIS kendiliğinden OK; CATERING'e teslim saati eklendi",
+    "Permi gerektirmeyen overflight formdan girilince CHECKLIST'e eklenmez, yalnız Uçuşlar'da durur; eklenmiş olanlar girişte kendiliğinden gizlenir (silinmez)",
+    "Permi gerektiren overflight CHECKLIST'e tarih ve saatiyle girer",
+    "Libya ve İsrail kuralı overflight'larda da çalışır: yolculu Libya üst uçuşu CHECKLIST'e girer",
+    "Uçuş araması tescile de bakar (OEHEJ ya da OE-HEJ); uçuş yalnız tarih süzgeci yüzünden gizliyse söylenir",
+    "BELGEDEN OKU: Arrival / Departure · STD / STA tablolu handling talebini ekran görüntüsünden, PDF'ten ya da yapıştırılan mailden okur",
+    "BELGEDEN OKU: uçuş OM'de zaten varsa UATR'sini ve farklı olan saat, yolcu, ekip bilgisini gösterir",
     "Yeni açılan uçuş FW'den sonra HANDLING ORDERS'a da kendiliğinden eklenir (her bilgisayarda açık)",
     "CHECKLIST A/C DOCS: süresi biten ya da eksik evrakın yanında GELDI ve ISTENDI işaretli evraklar da hücrede yazar",
     "CHECKLIST sıkıştırıldı: A/C DOCS'tan REMARKS'a kadar yazılar küçük, sütunlar dar; ARR / DEP'te tarih üstte, saat altta",
