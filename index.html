@@ -12495,10 +12495,9 @@ function pmUcusAnlik(uatr){
      ucusunda ayni yolcular iki bacakta da sayilirdi.                */
   var pax = 0, paxBelirsiz = false;
   bacaklar.forEach(function(u){
-    var ham = String(u._paxHam === undefined ? '' : u._paxHam).toUpperCase().trim();
-    if(/^\d+$/.test(ham)){ pax = Math.max(pax, parseInt(ham, 10)); return; }
-    if(typeof u.pax === 'number' && !isNaN(u.pax)){ pax = Math.max(pax, u.pax); return; }
-    if(ham) paxBelirsiz = true;
+    var n = bacakPax(u);
+    if(n !== null) pax = Math.max(pax, n);
+    else if(u._paxHam) paxBelirsiz = true;
   });
   return {
     arr: (k && k.arr) ? String(k.arr) : '',
@@ -13109,20 +13108,28 @@ function pmTarihGecerliMi(iso){
   return (kalan !== null && kalan >= 0);
 }
 
+/* Bacagin GUNCEL yolcu sayisi; belli degilse null. OM'deki deger esastir:
+   _paxHam ilk aktarimdaki FW yazisidir, OM'de degisen sayiyi EZEMEZ.
+   OM'de TBA yapilmissa (null) eski FW sayisina donulmez.               */
+function bacakPax(u){
+  if(typeof u.pax === 'number' && !isNaN(u.pax)) return u.pax;
+  var ham = String(u._paxHam === undefined ? '' : u._paxHam).trim();
+  return (u.pax === undefined && /^\d+$/.test(ham)) ? parseInt(ham, 10) : null;
+}
+/* Iki ucu da LT ise ic hat. Meydanlar biliniyorsa onlardan hesaplanir. */
+function bacakIchatMi(u){
+  var f = String(u._from || (u.tip === 'kalkis' ? u.havalimanıICAO : '') || '').toUpperCase(),
+      t = String(u._to   || (u.tip === 'inis'   ? u.havalimanıICAO : '') || '').toUpperCase();
+  return (f && t) ? (/^LT/.test(f) && /^LT/.test(t)) : !!u._ichat;
+}
 /* Bu UATR'nin bacaklarindan biri ichat mi, yolcu durumu ne? */
 function pmIchatDurum(uatr){
-  var bacaklar = U.filter(function(u){ return String(u.uatr) === String(uatr) && u._ichat; });
+  var bacaklar = U.filter(function(u){ return String(u.uatr) === String(uatr) && bacakIchatMi(u); });
   if(!bacaklar.length) return { ichat:false };
   var yolculu = false, belirsiz = false;
   bacaklar.forEach(function(u){
-    var ham = String(u._paxHam === undefined ? '' : u._paxHam).toUpperCase().trim();
-    if(/^\d+$/.test(ham)){ if(parseInt(ham,10) > 0) yolculu = true; return; }
-    if(ham === '' || ham === 'TBA' || ham === '?'){
-      if(typeof u.pax === 'number' && !isNaN(u.pax)){ if(u.pax > 0) yolculu = true; }
-      else belirsiz = true;
-      return;
-    }
-    belirsiz = true;
+    var n = bacakPax(u);
+    if(n === null) belirsiz = true; else if(n > 0) yolculu = true;
   });
   return { ichat:true, yolculu:yolculu, belirsiz:belirsiz };
 }
@@ -13840,14 +13847,19 @@ function pmPermiKarar(uatr){
   }
 
   /* Permi ALINMIS olanlar — hucrede yesil bilgi olarak gorunur */
-  var pOk = [];
+  var pOk = [], ferryNot = '';
 
   /* IC HAT (d) */
   if(ic.ichat){
     if(mat.ferry){
       /* FERRY IC HAT: otomasyon kaydi (firma + kuyruk + sigorta) guncelse
          sorun yoktur. Kirmizi uyari YOK — yolcu eklenirse permi gerekir,
-         o zaman asagidaki dala duser.                                  */
+         o zaman asagidaki dala duser. Hucre sessizce "OK" DEMEZ: sebebi
+         yazar. Permi sureci baslatilmissa onun durumu gosterilir.       */
+      var mF = pmPermiAsamaMetni(uatr, 'ICHAT');
+      if(pmAsamaOk(pm,'permi')) pOk.push(mF || 'ICHAT PERMI OK');
+      else if(mF)               p.push(mF);
+      else                      ferryNot = 'ICHAT FERRY (YOLCU 0) — PERMI GEREKMEZ, GUNCEL GENDEC KONTROL ET';
     } else {
       /* Ichat permi gerekiyor: "Münferit permi gerekli" kutusu kendiliginden
          isaretlenir, boylece Münferit Permi asamasi acilir ve permi
@@ -13881,6 +13893,11 @@ function pmPermiKarar(uatr){
   if(pOk.length){
     pmPermiKarar.seviye = 'yesil';
     return pOk.join(' / ') + (hmmsUyari ? ' / ' + hmmsUyari : '');
+  }
+
+  if(ferryNot){
+    pmPermiKarar.seviye = 'turuncu';
+    return ferryNot + (hmmsUyari ? ' / ' + hmmsUyari : '');
   }
 
   /* Permi gerekmeyen ucusta HMMS uyarisi varsa: ucus yapilabilir,
@@ -21786,6 +21803,8 @@ function pmOtomasyonPermiDurumu(uatr){
        gerekmez. TEK ISTISNA: tescil ICAO uyesi DEGILSE ferry de olsa
        her sartta permi alinir (orn. Man Adasi tescili).              */
     var ferryIc = !icaoUye ? false : (!ic.yolculu && !ic.belirsiz);
+    /* "Munferit permi gerekli" ELLE isaretlenmisse ferry de olsa permi istenir */
+    if(pm.permiGerek && pm._permiSecildi) ferryIc = false;
     return { otomasyon:true, permi:!ferryIc, ferry:ferryIc,
              durum:'d', ad:'IC HAT', icaoUye:icaoUye };
   }
@@ -29164,7 +29183,7 @@ function rosterGSUygula(liste, sessiz){
    Farklıysa yeni sürüm yayınlanmış demektir; sayfa kendiliğinden
    en son sürüme geçer. Tarayıcı önbelleğe takılmasın diye adrese
    zaman damgası eklenerek yüklenir. */
-const APP_SURUM='10.1.0';
+const APP_SURUM='10.1.1';
 const SURUM_TARIH = '31.12.2026';
 const SURUM_KONTROL_ARALIK = 10 * 60 * 1000;   // 10 dakikada bir
 let _surumNotTimer = null;

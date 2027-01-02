@@ -1,7 +1,10 @@
 {
-  "surum": "10.1.0",
+  "surum": "10.1.1",
   "tarih": "31.12.2026",
   "degisiklikler": [
+    "İç hat permi: yolcu sayısı OM'de değişince karar da değişir (eskiden ilk FW değerine bakıyordu, yolcu eklenen bacak OK kalabiliyordu)",
+    "İç hat ferry bacağı artık sessizce OK yazmaz: 'ICHAT FERRY (YOLCU 0) — PERMI GEREKMEZ, GUNCEL GENDEC KONTROL ET' (turuncu)",
+    "'Münferit permi gerekli' elle işaretlenirse ferry iç hatta da permi istenir; başlamış permi süreci ferry'de de görünür",
     "Uçak ve firma arşivi: 📦 ile arşive alınan kayıt aktif listede görünmez, permi ve CL kararında kullanılmaz; 'Arşivdekileri göster' ile bakılır, ↩ ile aktife alınır",
     "🔁 Yeni operatöre geçir: eski kayıt arşive gider, yeni kayıt boş onaylarla açılır; seçilen uçuşların operatörü değişir, firma, kuyruk, sigorta ve permi onayları sıfırlanır, AC sayfası düzeltilir",
     "Arşive alınma gününden önceki uçuşlar eski operatörün kaydıyla görünmeye devam eder",
