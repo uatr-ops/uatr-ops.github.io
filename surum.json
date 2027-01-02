@@ -1,7 +1,12 @@
 {
-  "surum": "10.4.0",
+  "surum": "10.5.0",
   "tarih": "02.01.2027",
   "degisiklikler": [
+    "CHECKLIST'te UATR'ye tıklayınca UÇUŞ DÜZENLE açılır",
+    "Uçuş düzenleyince CHECKLIST, takvim ve roster birlikte değişir; FW 2027 ve HO 2027'ye tek onayla yazılır",
+    "UATR numarası değişince CHECKLIST kaydı notları ve permisiyle yeni numaraya taşınır; dolu numara kabul edilmez",
+    "Açıp değiştirmeden kaydetmek artık veriyi değiştirmez (boş ARRIVAL'a LTBA yazılması, tek bacaklıya bacak eklenmesi düzeldi)",
+    "Silinen uçuş CHECKLIST'ten de kalkar",
     "5916: overflight düzenlenince DEPARTURE boşalıp ARRIVAL'a kayıyordu, düzeltildi; penceredeki iki saatin ters yazan adı da düzeldi",
     "Overflight iptalinde FW'nin handling bloğundaki A/B satırları da C / CR / P olur; eksik kalanı tarama ve açılış yakalar",
     "CNX, CNX-REV ya da yeniden aktif yapınca FW 2027 ve HO 2027 hemen kontrol edilir, farklar söylenir",
